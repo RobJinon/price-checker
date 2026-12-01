@@ -26,6 +26,17 @@ import { Product } from '@/data/mock-products';
 import { VendorCategory } from '@/data/mock-vendors';
 import { useProductLookup } from '@/hooks/use-product-lookup';
 
+function formatUpdatedDate(dateString: string): string {
+  if (!dateString) return '';
+  const date = new Date(`${dateString.split('T')[0]}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return dateString;
+  return date.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
 type ProductDetailDialogProps = {
   product: Product | null;
   onClose: () => void;
@@ -99,25 +110,28 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
     .sort((a, b) => a.unitPrice - b.unitPrice);
 
   const lowestEntry = sortedPrices[0];
+  const uniqueStoreCount = new Set(sortedPrices.map((entry) => entry.vendorId)).size;
 
   const sizeLabel = [liveProduct.unitSize, liveProduct.unit]
     .filter((value) => value !== null && value !== undefined && value !== '')
     .join(' ');
 
-  const handleSaveVendorPrice = (data: {
+  const handleSaveVendorPrice = async (data: {
     vendorName: string;
     vendorCategory?: VendorCategory;
     vendorLocation?: string;
     price: number;
+    packCount?: number;
   }) => {
-    upsertVendorPrice(
+    await upsertVendorPrice(
       liveProduct.id,
       {
         name: data.vendorName,
         category: data.vendorCategory,
         location: data.vendorLocation,
       },
-      data.price
+      data.price,
+      data.packCount
     );
     setIsAddingPrice(false);
   };
@@ -170,14 +184,15 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                     )}
 
                     {lowestEntry && (
-                      <View className="flex-row items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
+                      <View className="flex-row flex-wrap items-center justify-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
                         <Text className="text-xl font-extrabold text-emerald-500">
-                          ₱{lowestEntry.unitPrice.toFixed(2)}
-                          {lowestEntry.packCount > 1 ? '/pc' : ''}
+                          ₱{lowestEntry.price.toFixed(2)}
                         </Text>
                         <Text className="text-xs text-muted-foreground">
                           at {lowestEntry.vendor?.name ?? 'Unknown Store'}
-                          {lowestEntry.packCount > 1 ? ` (${lowestEntry.packCount}x)` : ''}
+                          {lowestEntry.packCount > 1
+                            ? ` (${lowestEntry.packCount}x • ₱${lowestEntry.unitPrice.toFixed(2)}/pc)`
+                            : ''}
                         </Text>
                       </View>
                     )}
@@ -190,15 +205,15 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                 nestedScrollEnabled
                 showsVerticalScrollIndicator
               >
-                <View className="gap-4 pr-1" onStartShouldSetResponder={() => true}>
+                <View className="gap-3 pr-1" onStartShouldSetResponder={() => true}>
                   <View className="gap-1.5">
                     <View className="flex-row items-center justify-between">
                       <Text className="text-xs font-semibold uppercase text-muted-foreground">
-                        Prices by Store ({sortedPrices.length})
+                        Prices by Store ( {uniqueStoreCount} stores )
                       </Text>
                       <Pressable
                         onPress={() => setIsAddingPrice(true)}
-                        className="flex-row items-center gap-1 rounded-md bg-secondary px-2.5 py-1 active:opacity-75"
+                        className="flex-row items-center gap-1 rounded-full bg-secondary px-2.5 py-1 active:opacity-75"
                       >
                         <Plus size={13} color="#10b981" />
                         <Text className="text-xs font-semibold text-emerald-500">Add Price</Text>
@@ -210,33 +225,69 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                         No store prices recorded yet. Tap "Add Price" to add one.
                       </Text>
                     ) : (
-                      <View className="my-2 gap-1">
-                        {sortedPrices.map((entry, index) => (
-                          <View
-                            key={`${entry.vendorId}-${entry.packCount}-${index}`}
-                            className="flex-row items-center justify-between rounded-md bg-secondary/60 px-3 py-2"
-                          >
-                            <View className="flex-1 pr-2">
-                              <Text className="text-sm font-medium text-foreground">
-                                {entry.vendor?.name ?? 'Unknown Store'}
-                              </Text>
-                              <Text className="text-[11px] text-muted-foreground">
-                                {entry.packCount > 1
-                                  ? `Bundle of ${entry.packCount} (₱${entry.unitPrice.toFixed(2)}/pc) • `
-                                  : ''}
-                                {entry.vendor?.location ? `${entry.vendor.location} • ` : ''}
-                                Updated {entry.updatedAt}
-                              </Text>
-                            </View>
-                            <Text
-                              className={`text-sm font-bold ${
-                                index === 0 ? 'text-emerald-500' : 'text-foreground'
+                      <View className="my-2 gap-2">
+                        {sortedPrices.map((entry, index) => {
+                          const isBest = index === 0;
+                          return (
+                            <View
+                              key={`${entry.vendorId}-${entry.packCount}-${index}`}
+                              className={`flex-row items-center justify-between rounded-xl border px-3.5 py-2.5 ${
+                                isBest
+                                  ? 'border-emerald-500/30 bg-emerald-500/10'
+                                  : 'border-border/60 bg-secondary/50'
                               }`}
                             >
-                              ₱{entry.price.toFixed(2)}
-                            </Text>
-                          </View>
-                        ))}
+                              <View className="flex-1 gap-0.5 pr-3">
+                                <View className="flex-row flex-wrap items-center gap-1.5">
+                                  <Text className="text-sm font-semibold text-foreground">
+                                    {entry.vendor?.name ?? 'Unknown Store'}
+                                  </Text>
+                                  {isBest && (
+                                    <View className="rounded-full bg-emerald-500/20 px-2 py-0">
+                                      <Text className="text-[10px] font-bold text-emerald-500">
+                                        Best
+                                      </Text>
+                                    </View>
+                                  )}
+                                </View>
+
+                                {Boolean(entry.vendor?.location) && (
+                                  <Text
+                                    className="text-xs text-muted-foreground/50"
+                                    numberOfLines={1}
+                                  >
+                                    {entry.vendor?.location}
+                                  </Text>
+                                )}
+
+                                {entry.packCount > 1 && (
+                                  <Text className="text-[11px] font-medium text-muted-foreground">
+                                    Bundle of {entry.packCount}
+                                  </Text>
+                                )}
+
+                                <Text className="text-[11px] text-muted-foreground/50">
+                                  Updated {formatUpdatedDate(entry.updatedAt)}
+                                </Text>
+                              </View>
+
+                              <View className="shrink-0 items-end">
+                                <Text
+                                  className={`font-mono text-base font-extrabold ${
+                                    isBest ? 'text-emerald-500' : 'text-foreground'
+                                  }`}
+                                >
+                                  ₱{entry.price.toFixed(2)}
+                                </Text>
+                                {entry.packCount > 1 && (
+                                  <Text className="text-[11px] font-medium text-muted-foreground">
+                                    ₱{entry.unitPrice.toFixed(2)}/pc
+                                  </Text>
+                                )}
+                              </View>
+                            </View>
+                          );
+                        })}
                       </View>
                     )}
                   </View>

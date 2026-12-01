@@ -66,7 +66,14 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
     .sort((a, b) => a.unitPrice - b.unitPrice);
   const lowestEntry = sortedPrices[0];
   const lowestVendor = lowestEntry ? getVendorById(lowestEntry.vendorId) : undefined;
-  const storeCount = sortedPrices.length;
+  const storeCount = new Set(sortedPrices.map((entry) => entry.vendorId)).size;
+  const optionCount = sortedPrices.length;
+  const comparisonLabel =
+    storeCount === 0
+      ? 'No stores listed'
+      : `Compared across ${storeCount} ${storeCount === 1 ? 'store' : 'stores'}${
+          optionCount > storeCount ? ` (${optionCount} options)` : ''
+        }`;
 
   const renderRightActions = () => (
     <View className="flex-row items-stretch pl-2">
@@ -117,12 +124,13 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
           {lowestEntry ? (
             <View className="items-end">
               <Text className="text-lg font-extrabold text-emerald-500">
-                ₱{lowestEntry.unitPrice.toFixed(2)}
-                {lowestEntry.packCount > 1 ? '/pc' : ''}
+                ₱{lowestEntry.price.toFixed(2)}
               </Text>
               <Text className="text-[11px] text-muted-foreground" numberOfLines={1}>
                 {lowestVendor?.name ?? 'Unknown Store'}
-                {lowestEntry.packCount > 1 ? ` (${lowestEntry.packCount}x)` : ''}
+                {lowestEntry.packCount > 1
+                  ? ` (${lowestEntry.packCount}x • ₱${lowestEntry.unitPrice.toFixed(2)}/pc)`
+                  : ''}
               </Text>
             </View>
           ) : (
@@ -137,9 +145,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
             <View className="flex-row items-center gap-1.5">
               <Store size={13} color="#10b981" />
               <Text className="text-xs font-medium text-muted-foreground">
-                {storeCount === 0
-                  ? 'No stores listed'
-                  : `Compared across ${storeCount} ${storeCount === 1 ? 'store' : 'stores'}`}
+                {comparisonLabel}
               </Text>
             </View>
             {product.barcodes[0] && (
