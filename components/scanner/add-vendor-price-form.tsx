@@ -23,6 +23,7 @@ type AddVendorPriceFormProps = {
     vendorCategory?: VendorCategory;
     vendorLocation?: string;
     price: number;
+    packCount?: number;
   }) => void;
   onCancel: () => void;
 };
@@ -38,14 +39,24 @@ export function AddVendorPriceForm({
   const [vendorCategory, setVendorCategory] = useState<VendorCategory>('supermarket');
   const [vendorLocation, setVendorLocation] = useState('');
   const [price, setPrice] = useState('');
+  const [packCount, setPackCount] = useState('1');
 
   const trimmedVendor = vendorName.trim();
   const matchedVendor = vendors.find(
     (v) => v.name.toLowerCase() === trimmedVendor.toLowerCase()
   );
   const isNewVendor = Boolean(trimmedVendor) && !matchedVendor;
+
+  const parsedPackCount = parseInt(packCount, 10);
+  const normalizedPackCount =
+    !Number.isNaN(parsedPackCount) && parsedPackCount >= 1 ? parsedPackCount : 1;
+
   const matchingExisting = matchedVendor
-    ? existingPrices.find((entry) => entry.vendorId === matchedVendor.id)
+    ? existingPrices.find(
+        (entry) =>
+          entry.vendorId === matchedVendor.id &&
+          (entry.packCount ?? 1) === normalizedPackCount
+      )
     : undefined;
 
   const handleSelectVendor = (selected: Vendor) => {
@@ -53,6 +64,7 @@ export function AddVendorPriceForm({
     const existing = existingPrices.find((entry) => entry.vendorId === selected.id);
     if (existing) {
       setPrice(existing.price.toString());
+      setPackCount(String(existing.packCount ?? 1));
     }
   };
 
@@ -66,6 +78,7 @@ export function AddVendorPriceForm({
       vendorCategory: isNewVendor ? vendorCategory : undefined,
       vendorLocation: isNewVendor ? vendorLocation : undefined,
       price: parsedPrice,
+      packCount: normalizedPackCount,
     });
   };
 
@@ -122,8 +135,8 @@ export function AddVendorPriceForm({
             )}
             {matchingExisting && matchedVendor && (
               <Text className="text-xs text-amber-500">
-                Current price at {matchedVendor.name}: ₱{matchingExisting.price.toFixed(2)}{' '}
-                (will overwrite)
+                Current {normalizedPackCount > 1 ? `${normalizedPackCount}-pack ` : ''}price at{' '}
+                {matchedVendor.name}: ₱{matchingExisting.price.toFixed(2)} (will overwrite)
               </Text>
             )}
           </View>
@@ -171,15 +184,27 @@ export function AddVendorPriceForm({
             </View>
           )}
 
-          <View className="gap-1.5">
-            <Label nativeID="vendor-price">Price (₱) *</Label>
-            <Input
-              aria-labelledby="vendor-price"
-              placeholder="0.00"
-              keyboardType="decimal-pad"
-              value={price}
-              onChangeText={setPrice}
-            />
+          <View className="flex-row gap-2">
+            <View className="flex-1 gap-1.5">
+              <Label nativeID="vendor-price">Price (₱) *</Label>
+              <Input
+                aria-labelledby="vendor-price"
+                placeholder="0.00"
+                keyboardType="decimal-pad"
+                value={price}
+                onChangeText={setPrice}
+              />
+            </View>
+            <View className="w-28 gap-1.5">
+              <Label nativeID="vendor-pack">Bundle Qty</Label>
+              <Input
+                aria-labelledby="vendor-pack"
+                placeholder="1"
+                keyboardType="number-pad"
+                value={packCount}
+                onChangeText={setPackCount}
+              />
+            </View>
           </View>
         </View>
       </ScrollView>

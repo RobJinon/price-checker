@@ -44,12 +44,13 @@ export function ManualAddProductDialog({
 
   const [barcode, setBarcode] = useState('');
   const [name, setName] = useState('');
-  const [quantity, setQuantity] = useState('');
+  const [unitSize, setUnitSize] = useState('');
   const [unit, setUnit] = useState('');
   const [vendorName, setVendorName] = useState('');
   const [vendorCategory, setVendorCategory] = useState<VendorCategory>('supermarket');
   const [vendorLocation, setVendorLocation] = useState('');
   const [price, setPrice] = useState('');
+  const [packCount, setPackCount] = useState('1');
   const [details, setDetails] = useState('');
 
   const animatedDialogStyle = useAnimatedStyle(() => ({
@@ -85,22 +86,26 @@ export function ManualAddProductDialog({
 
       setName(product.name);
       setBarcode(existingBarcode.startsWith('MANUAL-') ? '' : existingBarcode);
-      setQuantity(product.quantity !== null && product.quantity !== undefined ? String(product.quantity) : '');
+      setUnitSize(
+        product.unitSize !== null && product.unitSize !== undefined ? String(product.unitSize) : ''
+      );
       setUnit(product.unit ?? '');
       setVendorName(existingVendor?.name ?? '');
       setVendorCategory(existingVendor?.category ?? 'supermarket');
       setVendorLocation(existingVendor?.location ?? '');
       setPrice(firstPrice ? String(firstPrice.price) : '');
+      setPackCount(firstPrice?.packCount ? String(firstPrice.packCount) : '1');
       setDetails(product.details === 'No description provided.' ? '' : product.details);
     } else {
       setBarcode('');
       setName('');
-      setQuantity('');
+      setUnitSize('');
       setUnit('');
       setVendorName('');
       setVendorCategory('supermarket');
       setVendorLocation('');
       setPrice('');
+      setPackCount('1');
       setDetails('');
     }
   }, [open, product, vendors]);
@@ -111,8 +116,11 @@ export function ManualAddProductDialog({
   const isNewVendor = Boolean(vendorName.trim()) && !matchedVendor;
 
   const parsedPrice = parseFloat(price);
-  const parsedQuantity = parseFloat(quantity);
-  const normalizedQuantity = !Number.isNaN(parsedQuantity) ? parsedQuantity : null;
+  const parsedPackCount = parseInt(packCount, 10);
+  const normalizedPackCount =
+    !Number.isNaN(parsedPackCount) && parsedPackCount >= 1 ? parsedPackCount : 1;
+  const parsedUnitSize = parseFloat(unitSize);
+  const normalizedUnitSize = !Number.isNaN(parsedUnitSize) ? parsedUnitSize : null;
   const normalizedUnit = unit || null;
 
   const hasPriceInput = Boolean(vendorName.trim()) || Boolean(price.trim());
@@ -131,24 +139,26 @@ export function ManualAddProductDialog({
         await updateProduct(product.id, {
           name,
           barcode,
-          quantity: normalizedQuantity,
+          unitSize: normalizedUnitSize,
           unit: normalizedUnit,
           details,
           vendorName: vendorName.trim() || undefined,
           vendorCategory: isNewVendor ? vendorCategory : undefined,
           vendorLocation: isNewVendor ? vendorLocation : undefined,
           price: !Number.isNaN(parsedPrice) ? parsedPrice : undefined,
+          packCount: normalizedPackCount,
         });
       } else {
         await addProduct({
           barcode: barcode.trim() || `MANUAL-${Date.now()}`,
           name,
-          quantity: normalizedQuantity,
+          unitSize: normalizedUnitSize,
           unit: normalizedUnit,
           vendorName,
           vendorCategory: isNewVendor ? vendorCategory : undefined,
           vendorLocation: isNewVendor ? vendorLocation : undefined,
           price: parsedPrice,
+          packCount: normalizedPackCount,
           details,
         });
       }
@@ -201,13 +211,13 @@ export function ManualAddProductDialog({
 
             <View className="flex-row gap-2">
               <View className="flex-1 gap-1.5">
-                <Label nativeID="manual-product-quantity">Quantity</Label>
+                <Label nativeID="manual-product-unit-size">Unit Size</Label>
                 <Input
-                  aria-labelledby="manual-product-quantity"
+                  aria-labelledby="manual-product-unit-size"
                   placeholder="e.g. 155"
                   keyboardType="decimal-pad"
-                  value={quantity}
-                  onChangeText={setQuantity}
+                  value={unitSize}
+                  onChangeText={setUnitSize}
                 />
               </View>
               <View className="flex-1 gap-1.5">
@@ -240,15 +250,27 @@ export function ManualAddProductDialog({
               />
             </View>
 
-            <View className="gap-1.5">
-              <Label nativeID="manual-product-price">Price (₱) *</Label>
-              <Input
-                aria-labelledby="manual-product-price"
-                placeholder="0.00"
-                keyboardType="decimal-pad"
-                value={price}
-                onChangeText={setPrice}
-              />
+            <View className="flex-row gap-2">
+              <View className="flex-1 gap-1.5">
+                <Label nativeID="manual-product-price">Price (₱) *</Label>
+                <Input
+                  aria-labelledby="manual-product-price"
+                  placeholder="0.00"
+                  keyboardType="decimal-pad"
+                  value={price}
+                  onChangeText={setPrice}
+                />
+              </View>
+              <View className="w-28 gap-1.5">
+                <Label nativeID="manual-product-pack">Bundle Qty</Label>
+                <Input
+                  aria-labelledby="manual-product-pack"
+                  placeholder="1"
+                  keyboardType="number-pad"
+                  value={packCount}
+                  onChangeText={setPackCount}
+                />
+              </View>
             </View>
 
             <View className="gap-1.5">

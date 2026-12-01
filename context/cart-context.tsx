@@ -31,6 +31,7 @@ type CartContextValue = {
   clearCart: () => void;
   getItemUnitPrice: (item: CartItem) => {
     unitPrice: number;
+    packCount?: number;
     isStoreMatch: boolean;
     isOverridden: boolean;
   };
@@ -191,12 +192,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (selectedVendorId) {
-      const storePrice = product.prices.find(
-        (p) => p.vendorId === selectedVendorId
-      );
-      if (storePrice) {
+      const storePrices = product.prices
+        .filter((p) => p.vendorId === selectedVendorId)
+        .map((p) => {
+          const packCount = p.packCount ?? 1;
+          return {
+            unitPrice: p.price / packCount,
+            packCount,
+          };
+        })
+        .sort((a, b) => a.unitPrice - b.unitPrice);
+
+      const bestStorePrice = storePrices[0];
+      if (bestStorePrice) {
         return {
-          unitPrice: storePrice.price,
+          unitPrice: bestStorePrice.unitPrice,
+          packCount: bestStorePrice.packCount,
           isStoreMatch: true,
           isOverridden: false,
         };

@@ -119,12 +119,13 @@ export function ScannedProductDialog({
 
   const handleSaveNewProduct = async (data: {
     name: string;
-    quantity?: number | null;
+    unitSize?: number | null;
     unit?: string | null;
     vendorName: string;
     vendorCategory?: VendorCategory;
     vendorLocation?: string;
     price: number;
+    packCount?: number;
     details: string;
   }) => {
     const created = await addProduct({
@@ -140,6 +141,7 @@ export function ScannedProductDialog({
     vendorCategory?: VendorCategory;
     vendorLocation?: string;
     price: number;
+    packCount?: number;
   }) => {
     if (!liveProduct) return;
     await upsertVendorPrice(
@@ -149,23 +151,29 @@ export function ScannedProductDialog({
         category: data.vendorCategory,
         location: data.vendorLocation,
       },
-      data.price
+      data.price,
+      data.packCount
     );
     setIsAddingPrice(false);
   };
 
   const sortedPrices = liveProduct
     ? [...liveProduct.prices]
-        .sort((a, b) => a.price - b.price)
-        .map((entry) => ({
-          ...entry,
-          vendor: getVendorById(entry.vendorId),
-        }))
+        .map((entry) => {
+          const packCount = entry.packCount ?? 1;
+          return {
+            ...entry,
+            packCount,
+            unitPrice: entry.price / packCount,
+            vendor: getVendorById(entry.vendorId),
+          };
+        })
+        .sort((a, b) => a.unitPrice - b.unitPrice)
     : [];
   const lowestEntry = sortedPrices[0];
 
   const sizeLabel = liveProduct
-    ? [liveProduct.quantity, liveProduct.unit]
+    ? [liveProduct.unitSize, liveProduct.unit]
         .filter((value) => value !== null && value !== undefined && value !== '')
         .join(' ')
     : '';
@@ -217,16 +225,29 @@ export function ScannedProductDialog({
                       </Badge>
                     )}
 
-                    {lowestEntry && (
-                      <View className="flex-row items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
-                        <Text className="text-xl font-extrabold text-emerald-500">
-                          ₱{lowestEntry.price.toFixed(2)}
-                        </Text>
-                        <Text className="text-xs text-muted-foreground">
-                          at {lowestEntry.vendor?.name ?? 'Unknown Store'}
-                        </Text>
-                      </View>
-                    )}
+                    {sortedPrices.map((entry, index) => (
+                        <View
+                          key={`${entry.vendorId}-${index}`}
+                          className="flex-row items-center justify-between rounded-md bg-secondary/60 px-3 py-2"
+                        >
+                          <View className="flex-1 pr-2">
+                            <Text className="text-sm font-medium text-foreground">
+                              {entry.vendor?.name ?? 'Unknown Store'}
+                            </Text>
+                            <Text className="text-[11px] text-muted-foreground">
+                              {entry.vendor?.location ? `${entry.vendor.location} • ` : ''}
+                              Updated {entry.updatedAt}
+                            </Text>
+                          </View>
+                          <Text
+                            className={`text-sm font-bold ${
+                              index === 0 ? 'text-emerald-500' : 'text-foreground'
+                            }`}
+                          >
+                            ₱{entry.price.toFixed(2)}
+                          </Text>
+                        </View>
+                      ))}
                   </View>
                 </View>
               </DialogHeader>

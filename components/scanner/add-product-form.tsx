@@ -32,12 +32,13 @@ type AddProductFormProps = {
   barcodeType: string;
   onSave: (data: {
     name: string;
-    quantity?: number | null;
+    unitSize?: number | null;
     unit?: string | null;
     vendorName: string;
     vendorCategory?: VendorCategory;
     vendorLocation?: string;
     price: number;
+    packCount?: number;
     details: string;
   }) => void;
   onCancel: () => void;
@@ -51,12 +52,13 @@ export function AddProductForm({
 }: AddProductFormProps) {
   const { vendors } = useProducts();
   const [name, setName] = useState('');
-  const [quantity, setQuantity] = useState('');
+  const [unitSize, setUnitSize] = useState('');
   const [unit, setUnit] = useState('');
   const [vendorName, setVendorName] = useState('');
   const [vendorCategory, setVendorCategory] = useState<VendorCategory>('supermarket');
   const [vendorLocation, setVendorLocation] = useState('');
   const [price, setPrice] = useState('');
+  const [packCount, setPackCount] = useState('1');
   const [details, setDetails] = useState('');
 
   const { lookupStatus, lookupBarcode } = useProductLookup();
@@ -99,7 +101,7 @@ export function AddProductForm({
       const resolvedUnit = parsedFromQuantity.unit || parsedFromName.unit;
 
       if (resolvedQuantity) {
-        setQuantity((prev) => (prev.trim() ? prev : resolvedQuantity));
+        setUnitSize((prev) => (prev.trim() ? prev : resolvedQuantity));
       }
       if (resolvedUnit) {
         setUnit((prev) => (prev ? prev : resolvedUnit));
@@ -117,7 +119,11 @@ export function AddProductForm({
   const isNewVendor = Boolean(vendorName.trim()) && !matchedVendor;
 
   const parsedPrice = parseFloat(price);
-  const parsedQuantity = parseFloat(quantity);
+  const parsedUnitSize = parseFloat(unitSize);
+  const parsedPackCount = parseInt(packCount, 10);
+  const normalizedPackCount =
+    !Number.isNaN(parsedPackCount) && parsedPackCount >= 1 ? parsedPackCount : 1;
+
   const isValid =
     Boolean(name.trim()) &&
     Boolean(vendorName.trim()) &&
@@ -128,12 +134,13 @@ export function AddProductForm({
     if (!isValid) return;
     onSave({
       name,
-      quantity: !Number.isNaN(parsedQuantity) ? parsedQuantity : null,
+      unitSize: !Number.isNaN(parsedUnitSize) ? parsedUnitSize : null,
       unit: unit || null,
       vendorName,
       vendorCategory: isNewVendor ? vendorCategory : undefined,
       vendorLocation: isNewVendor ? vendorLocation : undefined,
       price: parsedPrice,
+      packCount: normalizedPackCount,
       details,
     });
   };
@@ -175,13 +182,13 @@ export function AddProductForm({
 
           <View className="flex-row gap-2">
             <View className="flex-1 gap-1.5">
-              <Label nativeID="product-quantity">Quantity</Label>
+              <Label nativeID="product-unit-size">Unit Size</Label>
               <Input
-                aria-labelledby="product-quantity"
+                aria-labelledby="product-unit-size"
                 placeholder="e.g. 155"
                 keyboardType="decimal-pad"
-                value={quantity}
-                onChangeText={setQuantity}
+                value={unitSize}
+                onChangeText={setUnitSize}
               />
             </View>
             <View className="flex-1 gap-1.5">
@@ -204,15 +211,27 @@ export function AddProductForm({
             />
           </View>
 
-          <View className="gap-1.5">
-            <Label nativeID="product-price">Price (₱) *</Label>
-            <Input
-              aria-labelledby="product-price"
-              placeholder="0.00"
-              keyboardType="decimal-pad"
-              value={price}
-              onChangeText={setPrice}
-            />
+          <View className="flex-row gap-2">
+            <View className="flex-1 gap-1.5">
+              <Label nativeID="product-price">Price (₱) *</Label>
+              <Input
+                aria-labelledby="product-price"
+                placeholder="0.00"
+                keyboardType="decimal-pad"
+                value={price}
+                onChangeText={setPrice}
+              />
+            </View>
+            <View className="w-28 gap-1.5">
+              <Label nativeID="product-pack">Bundle Qty</Label>
+              <Input
+                aria-labelledby="product-pack"
+                placeholder="1"
+                keyboardType="number-pad"
+                value={packCount}
+                onChangeText={setPackCount}
+              />
+            </View>
           </View>
 
           <View className="gap-1.5">

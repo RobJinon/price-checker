@@ -10,29 +10,30 @@ export type NewVendorInput = {
   description?: string;
   location?: string;
 };
-
 export type NewProductInput = {
   barcode: string;
   name: string;
-  quantity?: number | null;
+  unitSize?: number | null;
   unit?: string | null;
   vendorName: string;
   vendorCategory?: VendorCategory;
   vendorLocation?: string;
   price: number;
+  packCount?: number;
   details: string;
 };
 
 export type UpdateProductInput = {
   name: string;
   barcode?: string;
-  quantity?: number | null;
+  unitSize?: number | null;
   unit?: string | null;
   details: string;
   vendorName?: string;
   vendorCategory?: VendorCategory;
   vendorLocation?: string;
   price?: number;
+  packCount?: number;
 };
 
 type ProductsContextValue = {
@@ -52,7 +53,8 @@ type ProductsContextValue = {
   upsertVendorPrice: (
     productId: string,
     vendorInput: NewVendorInput,
-    price: number
+    price: number,
+    packCount?: number
   ) => Promise<void>;
 };
 
@@ -104,7 +106,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
 
       const pricesByProduct = new Map<
         string,
-        { vendorId: string; price: number; updatedAt: string }[]
+        { vendorId: string; price: number; packCount: number; updatedAt: string }[]
       >();
 
       for (const row of pricesRes.data ?? []) {
@@ -112,6 +114,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         list.push({
           vendorId: row.vendor_id,
           price: Number(row.price),
+          packCount: row.pack_count !== null && row.pack_count !== undefined ? Number(row.pack_count) : 1,
           updatedAt: row.updated_at,
         });
         pricesByProduct.set(row.product_id, list);
@@ -121,7 +124,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         id: row.id,
         barcodes: Array.isArray(row.barcodes) ? row.barcodes : [],
         name: row.name,
-        quantity: row.quantity !== null && row.quantity !== undefined ? Number(row.quantity) : null,
+        unitSize: row.unit_size !== null && row.unit_size !== undefined ? Number(row.unit_size) : null,
         unit: row.unit ?? null,
         details: row.details ?? '',
         prices: pricesByProduct.get(row.id) ?? [],
@@ -270,14 +273,15 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
     const productId = `prod_${Date.now()}`;
     const cleanName = input.name.trim();
     const cleanDetails = input.details.trim() || 'No description provided.';
-    const cleanQuantity = input.quantity ?? null;
+    const cleanUnitSize = input.unitSize ?? null;
     const cleanUnit = input.unit?.trim() || null;
+    const cleanPackCount = Math.max(1, Math.floor(input.packCount ?? 1));
 
     const { error: productError } = await supabase.from('products').insert({
       id: productId,
       barcodes: [normalizedBarcode],
       name: cleanName,
-      quantity: cleanQuantity,
+      unit_size: cleanUnitSize,
       unit: cleanUnit,
       details: cleanDetails,
     });
@@ -287,6 +291,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       product_id: productId,
       vendor_id: vendor.id,
       price: input.price,
+      pack_count: cleanPackCount,
       updated_at: today,
     });
     if (priceError) throw priceError;
@@ -295,13 +300,14 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       id: productId,
       barcodes: [normalizedBarcode],
       name: cleanName,
-      quantity: cleanQuantity,
+      unitSize: cleanUnitSize,
       unit: cleanUnit,
       details: cleanDetails,
       prices: [
         {
           vendorId: vendor.id,
           price: input.price,
+          packCount: cleanPackCount,
           updatedAt: today,
         },
       ],
@@ -328,7 +334,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       ]
       : existing.barcodes;
 
-    const cleanQuantity = input.quantity !== undefined ? input.quantity : existing.quantity ?? null;
+    const cleanUnitSize = input.unitSize !== undefined ? input.unitSize : existing.unitSize ?? null;
     const cleanUnit = input.unit !== undefined ? (input.unit?.trim() || null) : existing.unit ?? null;
 
     const { error } = await supabase
@@ -336,7 +342,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       .update({
         name: cleanName,
         barcodes: updatedBarcodes,
-        quantity: cleanQuantity,
+        unit_size: cleanUnitSize,
         unit: cleanUnit,
         details: cleanDetails,
       })
@@ -351,7 +357,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
             ...product,
             name: cleanName,
             barcodes: updatedBarcodes,
-            quantity: cleanQuantity,
+            unitSize: cleanUnitSize,
             unit: cleanUnit,
             details: cleanDetails,
           }
@@ -371,7 +377,8 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
           category: input.vendorCategory,
           location: input.vendorLocation,
         },
-        input.price
+        input.price,
+        input.packCount
       );
     }
   };
@@ -395,9 +402,11 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   const upsertVendorPrice = async (
     productId: string,
     vendorInput: NewVendorInput,
-    price: number
+    price: number,
+    packCount = 1
   ) => {
     const today = new Date().toISOString().split('T')[0];
+    const cleanPackCount = Math.max(1, Math.floor(packCount));
     const vendor = await findOrCreateVendor(vendorInput);
 
     const { data: existingRow, error: lookupError } = await supabase
@@ -405,6 +414,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       .select('id')
       .eq('product_id', productId)
       .eq('vendor_id', vendor.id)
+      .eq('pack_count', cleanPackCount)
       .maybeSingle();
 
     if (lookupError) throw lookupError;
@@ -420,6 +430,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         product_id: productId,
         vendor_id: vendor.id,
         price,
+        pack_count: cleanPackCount,
         updated_at: today,
       });
       if (error) throw error;
@@ -430,7 +441,8 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         if (product.id !== productId) return product;
 
         const existingIndex = product.prices.findIndex(
-          (entry) => entry.vendorId === vendor.id
+          (entry) =>
+            entry.vendorId === vendor.id && (entry.packCount ?? 1) === cleanPackCount
         );
 
         const updatedPrices = [...product.prices];
@@ -438,10 +450,16 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
           updatedPrices[existingIndex] = {
             vendorId: vendor.id,
             price,
+            packCount: cleanPackCount,
             updatedAt: today,
           };
         } else {
-          updatedPrices.push({ vendorId: vendor.id, price, updatedAt: today });
+          updatedPrices.push({
+            vendorId: vendor.id,
+            price,
+            packCount: cleanPackCount,
+            updatedAt: today,
+          });
         }
 
         return { ...product, prices: updatedPrices };

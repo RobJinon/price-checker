@@ -87,15 +87,20 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
   const liveProduct = products.find((p) => p.id === product.id) ?? product;
 
   const sortedPrices = [...liveProduct.prices]
-    .sort((a, b) => a.price - b.price)
-    .map((entry) => ({
-      ...entry,
-      vendor: getVendorById(entry.vendorId),
-    }));
+    .map((entry) => {
+      const packCount = entry.packCount ?? 1;
+      return {
+        ...entry,
+        packCount,
+        unitPrice: entry.price / packCount,
+        vendor: getVendorById(entry.vendorId),
+      };
+    })
+    .sort((a, b) => a.unitPrice - b.unitPrice);
 
   const lowestEntry = sortedPrices[0];
 
-  const sizeLabel = [liveProduct.quantity, liveProduct.unit]
+  const sizeLabel = [liveProduct.unitSize, liveProduct.unit]
     .filter((value) => value !== null && value !== undefined && value !== '')
     .join(' ');
 
@@ -167,10 +172,12 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                     {lowestEntry && (
                       <View className="flex-row items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
                         <Text className="text-xl font-extrabold text-emerald-500">
-                          ₱{lowestEntry.price.toFixed(2)}
+                          ₱{lowestEntry.unitPrice.toFixed(2)}
+                          {lowestEntry.packCount > 1 ? '/pc' : ''}
                         </Text>
                         <Text className="text-xs text-muted-foreground">
                           at {lowestEntry.vendor?.name ?? 'Unknown Store'}
+                          {lowestEntry.packCount > 1 ? ` (${lowestEntry.packCount}x)` : ''}
                         </Text>
                       </View>
                     )}
@@ -206,7 +213,7 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                       <View className="my-2 gap-1">
                         {sortedPrices.map((entry, index) => (
                           <View
-                            key={`${entry.vendorId}-${index}`}
+                            key={`${entry.vendorId}-${entry.packCount}-${index}`}
                             className="flex-row items-center justify-between rounded-md bg-secondary/60 px-3 py-2"
                           >
                             <View className="flex-1 pr-2">
@@ -214,6 +221,9 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                                 {entry.vendor?.name ?? 'Unknown Store'}
                               </Text>
                               <Text className="text-[11px] text-muted-foreground">
+                                {entry.packCount > 1
+                                  ? `Bundle of ${entry.packCount} (₱${entry.unitPrice.toFixed(2)}/pc) • `
+                                  : ''}
                                 {entry.vendor?.location ? `${entry.vendor.location} • ` : ''}
                                 Updated {entry.updatedAt}
                               </Text>
