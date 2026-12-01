@@ -1,14 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import {
+  CheckSquare,
   Minus,
   Plus,
   Scale,
   ShoppingBag,
   ShoppingCart,
+  Square,
   Store,
   Trash2,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -16,13 +18,25 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { CartItem, useCart, WeightUnit } from '@/context/cart-context';
+import {
+  CartItem,
+  convertMeasureValue,
+  normalizeDbWeightUnit,
+  useCart,
+  WeightUnit,
+} from '@/context/cart-context';
 import { useProducts } from '@/context/products-context';
 
 const WEIGHT_UNITS: WeightUnit[] = ['kg', 'g', 'L', 'mL'];
@@ -37,6 +51,7 @@ export default function CartScreen() {
     updateItemMeasure,
     setOverrideUnitPrice,
     removeFromCart,
+    removeManyFromCart,
     clearCart,
     getItemUnitPrice,
     totalAmount,
@@ -46,6 +61,51 @@ export default function CartScreen() {
   const [storePickerOpen, setStorePickerOpen] = useState(false);
   const [editingPriceItem, setEditingPriceItem] = useState<CartItem | null>(null);
   const [priceDraft, setPriceDraft] = useState('');
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (items.length === 0) {
+      setIsSelectionMode(false);
+      setSelectedItemIds([]);
+    } else {
+      setSelectedItemIds((prev) =>
+        prev.filter((id) => items.some((item) => item.id === id))
+      );
+    }
+  }, [items]);
+
+  const toggleSelectionMode = () => {
+    Haptics.selectionAsync();
+    setIsSelectionMode((prev) => {
+      if (prev) setSelectedItemIds([]);
+      return !prev;
+    });
+  };
+
+  const toggleItemSelected = (itemId: string) => {
+    Haptics.selectionAsync();
+    setSelectedItemIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    Haptics.selectionAsync();
+    if (selectedItemIds.length === items.length) {
+      setSelectedItemIds([]);
+    } else {
+      setSelectedItemIds(items.map((item) => item.id));
+    }
+  };
+
+  const handleBulkRemove = () => {
+    if (selectedItemIds.length === 0) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    removeManyFromCart(selectedItemIds);
+    setSelectedItemIds([]);
+    setIsSelectionMode(false);
+  };
 
   const activeVendor = selectedVendorId
     ? getVendorById(selectedVendorId)
@@ -93,20 +153,73 @@ export default function CartScreen() {
         <View>
           <Text className="text-xl font-bold text-foreground">Shopping Cart</Text>
           <Text className="text-xs text-muted-foreground">
-            {items.length} {items.length === 1 ? 'item' : 'items'} • Active trip
+            {isSelectionMode
+              ? `${selectedItemIds.length} of ${items.length} selected`
+              : `${items.length} ${items.length === 1 ? 'item' : 'items'} • Active trip`}
           </Text>
         </View>
 
         {items.length > 0 && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onPress={handleConfirmClear}
-            className="flex-row items-center gap-1.5 rounded-full px-3"
-          >
-            <Trash2 size={14} color="#ef4444" />
-            <Text className="text-xs font-medium text-destructive">Clear</Text>
-          </Button>
+          <View className="flex-row items-center gap-1.5">
+            {isSelectionMode ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={toggleSelectAll}
+                  className="rounded-full px-2.5"
+                >
+                  <Text className="text-xs font-medium text-foreground">
+                    {selectedItemIds.length === items.length ? 'None' : 'All'}
+                  </Text>
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={selectedItemIds.length === 0}
+                  onPress={handleBulkRemove}
+                  className="flex-row items-center gap-1 rounded-full px-3"
+                >
+                  <Trash2 size={13} color="#ffffff" />
+                  <Text className="text-xs font-semibold text-white">
+                    Remove ({selectedItemIds.length})
+                  </Text>
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={toggleSelectionMode}
+                  className="rounded-full px-2.5"
+                >
+                  <Text className="text-xs font-medium text-muted-foreground">Done</Text>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onPress={toggleSelectionMode}
+                  className="flex-row items-center gap-1.5 rounded-full px-3"
+                >
+                  <CheckSquare size={13} color="#a1a1aa" />
+                  <Text className="text-xs font-medium text-foreground">Select</Text>
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={handleConfirmClear}
+                  className="flex-row items-center gap-1.5 rounded-full px-2.5"
+                >
+                  <Trash2 size={14} color="#ef4444" />
+                  <Text className="text-xs font-medium text-destructive">Clear</Text>
+                </Button>
+              </>
+            )}
+          </View>
         )}
       </View>
 
@@ -169,200 +282,283 @@ export default function CartScreen() {
         >
           {items.map((item) => {
             const product = products.find((p) => p.id === item.productId);
-            const { unitPrice, isStoreMatch, isOverridden } =
+            const { unitPrice, packCount, isStoreMatch, isOverridden } =
               getItemUnitPrice(item);
             const subtotal = unitPrice * item.quantity;
-            const step = item.mode === 'qty' ? 1 : item.unit === 'g' || item.unit === 'mL' ? 100 : 0.25;
+            const step =
+              item.mode === 'qty'
+                ? Math.max(1, item.packCount ?? 1)
+                : item.unit === 'g' || item.unit === 'mL'
+                  ? 100
+                  : 0.25;
+            const isChecked = selectedItemIds.includes(item.id);
+            const normalizedDbUnit = normalizeDbWeightUnit(product?.unit);
+            const convertedDbSize =
+              product?.unitSize !== null &&
+              product?.unitSize !== undefined &&
+              product.unitSize > 0
+                ? normalizedDbUnit
+                  ? convertMeasureValue(Number(product.unitSize), normalizedDbUnit, item.unit)
+                  : Number(product.unitSize)
+                : null;
+            const dbSizeLabel =
+              convertedDbSize !== null
+                ? `${convertedDbSize} ${normalizedDbUnit ? item.unit : product?.unit ?? ''}`.trim()
+                : '';
 
             return (
-              <View
+              <Animated.View
                 key={item.id}
-                className="gap-3 rounded-2xl border border-border bg-card p-3.5"
+                layout={LinearTransition.springify().damping(18).stiffness(180)}
+                exiting={FadeOut.duration(180)}
               >
-                {/* Top Row: Product Name + Remove */}
-                <View className="flex-row items-start justify-between gap-2">
-                  <View className="flex-1">
-                    <Text className="text-base font-semibold text-foreground">
-                      {product?.name ?? 'Unknown Product'}
-                    </Text>
-
-                    <Pressable
-                      onPress={() => openPriceOverride(item)}
-                      className="mt-1 flex-row flex-wrap items-center gap-1.5"
-                    >
-                      {!isStoreMatch && !isOverridden && activeVendor ? (
-                        <>
-                          <Text className="text-xs font-medium text-amber-500">
-                            No price at this store
-                          </Text>
-                          <Badge variant="secondary" className="px-1.5 py-0">
-                            <Text className="text-[10px] text-muted-foreground">
-                              Tap to set
-                            </Text>
-                          </Badge>
-                        </>
-                      ) : (
-                        <>
-                          <Text className="text-xs font-medium text-emerald-500">
-                            ₱{unitPrice.toFixed(2)}
-                            {item.mode === 'weight' ? ` / ${item.unit}` : ' each'}
-                          </Text>
-
-                          {isOverridden && (
-                            <Badge variant="outline" className="px-1.5 py-0">
-                              <Text className="text-[10px] text-amber-400">
-                                Custom price
-                              </Text>
-                            </Badge>
-                          )}
-                        </>
-                      )}
-                    </Pressable>
-                  </View>
-
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => removeFromCart(item.id)}
-                    className="h-8 w-8 rounded-full p-0"
+                <ReanimatedSwipeable
+                  friction={2}
+                  rightThreshold={40}
+                  overshootRight={false}
+                  enabled={!isSelectionMode}
+                  renderRightActions={() => (
+                    <View className="flex-row items-stretch pl-2">
+                      <Pressable
+                        onPress={() => {
+                          Haptics.notificationAsync(
+                            Haptics.NotificationFeedbackType.Warning
+                          );
+                          removeFromCart(item.id);
+                        }}
+                        accessibilityLabel="Remove item from cart"
+                        className="w-20 items-center justify-center gap-1 rounded-2xl bg-destructive active:opacity-80"
+                      >
+                        <Trash2 size={18} color="#ffffff" />
+                        <Text className="text-xs font-semibold text-white">
+                          Remove
+                        </Text>
+                      </Pressable>
+                    </View>
+                  )}
+                >
+                  <Pressable
+                    onPress={
+                      isSelectionMode ? () => toggleItemSelected(item.id) : undefined
+                    }
+                    className={`gap-3 rounded-2xl border bg-card p-3.5 ${
+                      isSelectionMode && isChecked
+                        ? 'border-emerald-500 bg-emerald-500/5'
+                        : 'border-border'
+                    }`}
                   >
-                    <Trash2 size={15} color="#71717a" />
-                  </Button>
-                </View>
+                    {/* Top Row: Animated Bulk Checkbox + Product Name */}
+                    <View className="flex-row items-start gap-2.5">
+                      {isSelectionMode && (
+                        <Animated.View
+                          entering={FadeIn.duration(180)}
+                          exiting={FadeOut.duration(140)}
+                          className="pt-0.5"
+                        >
+                          <Pressable
+                            onPress={() => toggleItemSelected(item.id)}
+                            hitSlop={8}
+                          >
+                            {isChecked ? (
+                              <CheckSquare size={20} color="#10b981" />
+                            ) : (
+                              <Square size={20} color="#71717a" />
+                            )}
+                          </Pressable>
+                        </Animated.View>
+                      )}
 
-                {/* Mode Switcher: Quantity (pcs) vs Weight / Volume (meat, etc.) */}
-                <View className="flex-row items-center justify-between gap-2">
-                  <View className="flex-row rounded-lg bg-secondary p-0.5">
-                    <Pressable
-                      onPress={() => updateItemMeasure(item.id, 'qty')}
-                      className={`flex-row items-center gap-1 rounded-md px-2.5 py-1 ${
-                        item.mode === 'qty' ? 'bg-background shadow-xs' : ''
-                      }`}
-                    >
-                      <ShoppingBag
-                        size={12}
-                        color={item.mode === 'qty' ? '#10b981' : '#71717a'}
-                      />
-                      <Text
-                        className={`text-xs font-medium ${
-                          item.mode === 'qty'
-                            ? 'text-foreground'
-                            : 'text-muted-foreground'
-                        }`}
-                      >
-                        Qty
-                      </Text>
-                    </Pressable>
+                      <View className="flex-1">
+                        <Text className="text-base font-semibold text-foreground">
+                          {product?.name ?? 'Unknown Product'}
+                        </Text>
 
-                    <Pressable
-                      onPress={() => updateItemMeasure(item.id, 'weight')}
-                      className={`flex-row items-center gap-1 rounded-md px-2.5 py-1 ${
-                        item.mode === 'weight' ? 'bg-background shadow-xs' : ''
-                      }`}
-                    >
-                      <Scale
-                        size={12}
-                        color={item.mode === 'weight' ? '#10b981' : '#71717a'}
-                      />
-                      <Text
-                        className={`text-xs font-medium ${
-                          item.mode === 'weight'
-                            ? 'text-foreground'
-                            : 'text-muted-foreground'
-                        }`}
-                      >
-                        Weight / Vol
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  {/* Unit Selector when Weight / Volume is active */}
-                  {item.mode === 'weight' && (
-                    <View className="flex-row items-center gap-1">
-                      {WEIGHT_UNITS.map((unitOption) => (
                         <Pressable
-                          key={unitOption}
-                          onPress={() =>
-                            updateItemMeasure(item.id, 'weight', unitOption)
-                          }
-                          className={`rounded-md border px-2 py-0.5 ${
-                            item.unit === unitOption
-                              ? 'border-emerald-500 bg-emerald-500/15'
-                              : 'border-border bg-background'
+                          onPress={() => openPriceOverride(item)}
+                          className="mt-1 flex-row flex-wrap items-center gap-1.5"
+                        >
+                          {!isStoreMatch && !isOverridden && activeVendor ? (
+                            <>
+                              <Text className="text-xs font-medium text-amber-500">
+                                No price at this store
+                              </Text>
+                              <Badge variant="secondary" className="px-1.5 py-0">
+                                <Text className="text-[10px] text-muted-foreground">
+                                  Tap to set
+                                </Text>
+                              </Badge>
+                            </>
+                          ) : (
+                            <>
+                              <Text className="text-xs font-medium text-emerald-500">
+                                ₱{unitPrice.toFixed(2)}
+                                {item.mode === 'weight' ? ` / ${item.unit}` : ' each'}
+                              </Text>
+
+                              {item.mode === 'qty' && (item.packCount ?? 1) > 1 && (
+                                <Badge variant="secondary" className="px-1.5 py-0">
+                                  <Text className="text-[10px] text-muted-foreground">
+                                    {packCount}x bundle
+                                  </Text>
+                                </Badge>
+                              )}
+
+                              {item.mode === 'weight' && Boolean(dbSizeLabel) && (
+                                <Badge variant="secondary" className="px-1.5 py-0">
+                                  <Text className="text-[10px] text-muted-foreground">
+                                    Pack: {dbSizeLabel}
+                                  </Text>
+                                </Badge>
+                              )}
+
+                              {isOverridden && (
+                                <Badge variant="outline" className="px-1.5 py-0">
+                                  <Text className="text-[10px] text-amber-400">
+                                    Custom price
+                                  </Text>
+                                </Badge>
+                              )}
+                            </>
+                          )}
+                        </Pressable>
+                      </View>
+                    </View>
+
+                    {/* Mode Switcher: Quantity (pcs) vs Weight / Volume (meat, etc.) */}
+                    <View className="flex-row items-center justify-between gap-2">
+                      <View className="flex-row rounded-lg bg-secondary p-0.5">
+                        <Pressable
+                          onPress={() => updateItemMeasure(item.id, 'qty')}
+                          className={`flex-row items-center gap-1 rounded-md px-2.5 py-1 ${
+                            item.mode === 'qty' ? 'bg-background shadow-xs' : ''
                           }`}
                         >
+                          <ShoppingBag
+                            size={12}
+                            color={item.mode === 'qty' ? '#10b981' : '#71717a'}
+                          />
                           <Text
-                            className={`text-xs font-semibold ${
-                              item.unit === unitOption
-                                ? 'text-emerald-400'
+                            className={`text-xs font-medium ${
+                              item.mode === 'qty'
+                                ? 'text-foreground'
                                 : 'text-muted-foreground'
                             }`}
                           >
-                            {unitOption}
+                            Qty
                           </Text>
                         </Pressable>
-                      ))}
+
+                        <Pressable
+                          onPress={() => updateItemMeasure(item.id, 'weight')}
+                          className={`flex-row items-center gap-1 rounded-md px-2.5 py-1 ${
+                            item.mode === 'weight' ? 'bg-background shadow-xs' : ''
+                          }`}
+                        >
+                          <Scale
+                            size={12}
+                            color={item.mode === 'weight' ? '#10b981' : '#71717a'}
+                          />
+                          <Text
+                            className={`text-xs font-medium ${
+                              item.mode === 'weight'
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                            }`}
+                          >
+                            Weight / Vol
+                          </Text>
+                        </Pressable>
+                      </View>
+
+                      {/* Unit Selector when Weight / Volume is active */}
+                      {item.mode === 'weight' && (
+                        <View className="flex-row items-center gap-1">
+                          {WEIGHT_UNITS.map((unitOption) => (
+                            <Pressable
+                              key={unitOption}
+                              onPress={() =>
+                                updateItemMeasure(item.id, 'weight', unitOption)
+                              }
+                              className={`rounded-md border px-2 py-0.5 ${
+                                item.unit === unitOption
+                                  ? 'border-emerald-500 bg-emerald-500/15'
+                                  : 'border-border bg-background'
+                              }`}
+                            >
+                              <Text
+                                className={`text-xs font-semibold ${
+                                  item.unit === unitOption
+                                    ? 'text-emerald-400'
+                                    : 'text-muted-foreground'
+                                }`}
+                              >
+                                {unitOption}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      )}
                     </View>
-                  )}
-                </View>
 
-                {/* Bottom Row: Stepper + Direct Numeric Input + Line Subtotal */}
-                <View className="flex-row items-center justify-between border-t border-border/60 pt-2.5">
-                  <View className="flex-row items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        updateItemQuantity(item.id, item.quantity - step);
-                      }}
-                      className="h-8 w-8 rounded-full p-0"
-                    >
-                      <Minus size={14} color="#a1a1aa" />
-                    </Button>
+                    {/* Bottom Row: Stepper + Direct Numeric Input + Line Subtotal */}
+                    <View className="flex-row items-center justify-between border-t border-border/60 pt-2.5">
+                      <View className="flex-row items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            updateItemQuantity(item.id, item.quantity - step);
+                          }}
+                          className="h-8 w-8 rounded-full p-0"
+                        >
+                          <Minus size={14} color="#a1a1aa" />
+                        </Button>
 
-                    <View className="flex-row items-center gap-1">
-                      <Input
-                        keyboardType="decimal-pad"
-                        value={String(item.quantity)}
-                        onChangeText={(text) => {
-                          const cleaned = text.replace(/[^0-9.]/g, '');
-                          if (cleaned === '') return;
-                          const val = parseFloat(cleaned);
-                          if (!Number.isNaN(val)) {
-                            updateItemQuantity(item.id, val);
-                          }
-                        }}
-                        className="h-8 w-16 px-2 text-center font-mono text-xs font-bold"
-                      />
-                      <Text className="text-xs font-medium text-muted-foreground">
-                        {item.mode === 'qty' ? 'pcs' : item.unit}
-                      </Text>
+                        <View className="flex-row items-center gap-1">
+                          <Input
+                            keyboardType="decimal-pad"
+                            value={String(item.quantity)}
+                            onChangeText={(text) => {
+                              const cleaned = text.replace(/[^0-9.]/g, '');
+                              if (cleaned === '') return;
+                              const val = parseFloat(cleaned);
+                              if (!Number.isNaN(val)) {
+                                updateItemQuantity(item.id, val);
+                              }
+                            }}
+                            className="h-8 w-16 px-2 text-center font-mono text-xs font-bold"
+                          />
+                          <Text className="text-xs font-medium text-muted-foreground">
+                            {item.mode === 'qty' ? 'pcs' : item.unit}
+                          </Text>
+                        </View>
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            updateItemQuantity(item.id, item.quantity + step);
+                          }}
+                          className="h-8 w-8 rounded-full p-0"
+                        >
+                          <Plus size={14} color="#a1a1aa" />
+                        </Button>
+                      </View>
+
+                      <View className="items-end">
+                        <Text className="text-[10px] text-muted-foreground">
+                          Subtotal
+                        </Text>
+                        <Text className="font-mono text-base font-bold text-foreground">
+                          ₱{subtotal.toFixed(2)}
+                        </Text>
+                      </View>
                     </View>
-
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        updateItemQuantity(item.id, item.quantity + step);
-                      }}
-                      className="h-8 w-8 rounded-full p-0"
-                    >
-                      <Plus size={14} color="#a1a1aa" />
-                    </Button>
-                  </View>
-
-                  <View className="items-end">
-                    <Text className="text-[10px] text-muted-foreground">
-                      Subtotal
-                    </Text>
-                    <Text className="font-mono text-base font-bold text-foreground">
-                      ₱{subtotal.toFixed(2)}
-                    </Text>
-                  </View>
-                </View>
-              </View>
+                  </Pressable>
+                </ReanimatedSwipeable>
+              </Animated.View>
             );
           })}
         </ScrollView>

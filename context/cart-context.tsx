@@ -23,6 +23,7 @@ export type CartItem = {
   productId: string;
   mode: MeasureMode;
   quantity: number; // Integer count for 'qty', decimal amount (e.g. 1.35) for 'weight'
+  packCount: number; // 1 for single item, >1 when added as a store bundle (e.g. 5)
   unit: WeightUnit;
   overrideUnitPrice?: number; // Used if product has no recorded price for the selected store
 };
@@ -33,16 +34,18 @@ type CartContextValue = {
   items: CartItem[];
   addToCart: (
     product: Product,
-    options?: { mode?: MeasureMode; quantity?: number; unit?: WeightUnit }
+    options?: { mode?: MeasureMode; quantity?: number; unit?: WeightUnit; packCount?: number }
   ) => void;
   updateItemQuantity: (itemId: string, quantity: number) => void;
   updateItemMeasure: (itemId: string, mode: MeasureMode, unit?: WeightUnit) => void;
   setOverrideUnitPrice: (itemId: string, price: number | undefined) => void;
   removeFromCart: (itemId: string) => void;
+  removeManyFromCart: (itemIds: string[]) => void;
   clearCart: () => void;
   getItemUnitPrice: (item: CartItem) => {
     unitPrice: number;
-    packCount?: number;
+    packCount: number;
+    bundlePrice?: number;
     isStoreMatch: boolean;
     isOverridden: boolean;
   };
@@ -50,9 +53,80 @@ type CartContextValue = {
   totalItemsCount: number;
 };
 
+const WEIGHT_UNIT_FACTORS: Record<WeightUnit, number> = {
+  g: 1,
+  mL: 1,
+  kg: 1000,
+  L: 1000,
+};
+
+export function convertMeasureValue(
+  value: number,
+  fromUnit: WeightUnit,
+  toUnit: WeightUnit
+): number {
+  if (fromUnit === toUnit) return value;
+  const converted =
+    (value * WEIGHT_UNIT_FACTORS[fromUnit]) / WEIGHT_UNIT_FACTORS[toUnit];
+  return Math.round(converted * 10000) / 10000;
+}
+
+export function convertMeasureUnitPrice(
+  unitPrice: number,
+  fromUnit: WeightUnit,
+  toUnit: WeightUnit
+): number {
+  if (fromUnit === toUnit) return unitPrice;
+  const converted =
+    (unitPrice * WEIGHT_UNIT_FACTORS[toUnit]) / WEIGHT_UNIT_FACTORS[fromUnit];
+  return Math.round(converted * 1000000) / 1000000;
+}
+
+export function normalizeDbWeightUnit(rawUnit?: string | null): WeightUnit | null {
+  const normalized = rawUnit?.trim().toLowerCase();
+  if (normalized === 'g') return 'g';
+  if (normalized === 'kg') return 'kg';
+  if (normalized === 'ml') return 'mL';
+  if (normalized === 'l') return 'L';
+  return null;
+}
+
+export function resolveProductWeightDefaults(product?: Product): {
+  unit: WeightUnit;
+  quantity: number;
+} {
+  const unit = normalizeDbWeightUnit(product?.unit);
+  if (!unit) {
+    return { unit: 'kg', quantity: 0.5 };
+  }
+
+  const size =
+    product?.unitSize !== null && product?.unitSize !== undefined && product.unitSize > 0
+      ? Number(product.unitSize)
+      : unit === 'g' || unit === 'mL'
+        ? 100
+        : 1;
+
+  return { unit, quantity: size };
+}
+
+type PendingCartOptions = {
+  mode?: MeasureMode;
+  quantity?: number;
+  unit?: WeightUnit;
+  packCount?: number;
+};
+
 type PendingCartAdd = {
   product: Product;
-  options?: { mode?: MeasureMode; quantity?: number; unit?: WeightUnit };
+  options?: PendingCartOptions;
+};
+
+type PendingPackSelect = {
+  product: Product;
+  vendorId: string;
+  options?: PendingCartOptions;
+  choices: { packCount: number; price: number; unitPrice: number }[];
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -62,6 +136,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
   const [items, setItems] = useState<CartItem[]>([]);
   const [pendingAdd, setPendingAdd] = useState<PendingCartAdd | null>(null);
+  const [pendingPackSelect, setPendingPackSelect] = useState<PendingPackSelect | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
 
   const backdropOpacity = useSharedValue(0);
@@ -75,13 +150,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     transform: [{ translateY: sheetTranslateY.value }],
   }));
 
+  const activePrompt = pendingAdd || pendingPackSelect;
+
   useEffect(() => {
-    if (pendingAdd) {
+    if (activePrompt) {
       backdropOpacity.value = 0;
       sheetTranslateY.value = 360;
       setModalVisible(true);
     }
-  }, [pendingAdd, backdropOpacity, sheetTranslateY]);
+  }, [activePrompt, backdropOpacity, sheetTranslateY]);
 
   const handleModalShow = () => {
     backdropOpacity.value = withTiming(1, { duration: 200 });
@@ -100,6 +177,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (finished) {
           runOnJS(setModalVisible)(false);
           runOnJS(setPendingAdd)(null);
+          runOnJS(setPendingPackSelect)(null);
           if (onFinished) {
             runOnJS(onFinished)();
           }
@@ -110,16 +188,33 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const commitAddToCart = (
     product: Product,
-    options?: { mode?: MeasureMode; quantity?: number; unit?: WeightUnit }
+    options?: PendingCartOptions,
+    overrideVendorId?: string | null
   ) => {
+    const targetVendorId = overrideVendorId ?? selectedVendorId;
     const mode = options?.mode ?? 'qty';
-    const unit = options?.unit ?? 'kg';
-    const defaultQty = mode === 'qty' ? 1 : 0.5;
+    const weightDefaults = resolveProductWeightDefaults(product);
+    const unit = options?.unit ?? weightDefaults.unit;
+
+    // Determine packCount from explicit option or the vendor's price entry
+    let resolvedPackCount = options?.packCount;
+    if (resolvedPackCount === undefined && targetVendorId) {
+      const vendorEntries = product.prices.filter((p) => p.vendorId === targetVendorId);
+      if (vendorEntries.length === 1) {
+        resolvedPackCount = vendorEntries[0].packCount ?? 1;
+      }
+    }
+    const packCount = Math.max(1, resolvedPackCount ?? 1);
+
+    const defaultQty = mode === 'qty' ? packCount : weightDefaults.quantity;
     const addQty = options?.quantity ?? defaultQty;
 
     setItems((prev) => {
       const existingIndex = prev.findIndex(
-        (item) => item.productId === product.id && item.mode === mode
+        (item) =>
+          item.productId === product.id &&
+          item.mode === mode &&
+          (item.packCount ?? 1) === packCount
       );
 
       if (existingIndex >= 0 && mode === 'qty') {
@@ -136,22 +231,60 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         productId: product.id,
         mode,
         quantity: addQty,
+        packCount,
         unit,
       };
       return [newItem, ...prev];
     });
   };
 
-  const addToCart = (
+  const resolveVendorAndAdd = (
     product: Product,
-    options?: { mode?: MeasureMode; quantity?: number; unit?: WeightUnit }
+    vendorId: string,
+    options?: PendingCartOptions
   ) => {
+    if (options?.packCount !== undefined || (options?.mode ?? 'qty') !== 'qty') {
+      commitAddToCart(product, options, vendorId);
+      return;
+    }
+
+    const vendorChoices = product.prices
+      .filter((p) => p.vendorId === vendorId)
+      .map((p) => {
+        const count = p.packCount ?? 1;
+        return {
+          packCount: count,
+          price: p.price,
+          unitPrice: p.price / count,
+        };
+      })
+      .sort((a, b) => a.packCount - b.packCount);
+
+    if (vendorChoices.length > 1) {
+      setPendingPackSelect({
+        product,
+        vendorId,
+        options,
+        choices: vendorChoices,
+      });
+      return;
+    }
+
+    const singlePackCount = vendorChoices[0]?.packCount ?? 1;
+    commitAddToCart(product, { ...options, packCount: singlePackCount }, vendorId);
+  };
+
+  const addToCart = (product: Product, options?: PendingCartOptions) => {
     if ((items.length === 0 || !selectedVendorId) && vendors.length > 0) {
       setPendingAdd({ product, options });
       return;
     }
 
-    commitAddToCart(product, options);
+    if (selectedVendorId) {
+      resolveVendorAndAdd(product, selectedVendorId, options);
+    } else {
+      commitAddToCart(product, options);
+    }
   };
 
   const handleConfirmVendorForPending = (vendorId: string) => {
@@ -160,7 +293,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     closePrompt(() => {
       setSelectedVendorId(vendorId);
       if (itemToCommit) {
-        commitAddToCart(itemToCommit.product, itemToCommit.options);
+        resolveVendorAndAdd(itemToCommit.product, vendorId, itemToCommit.options);
+      }
+    });
+  };
+
+  const handleConfirmPackChoice = (packCount: number) => {
+    Haptics.selectionAsync();
+    const selection = pendingPackSelect;
+    closePrompt(() => {
+      if (selection) {
+        commitAddToCart(
+          selection.product,
+          { ...selection.options, packCount },
+          selection.vendorId
+        );
       }
     });
   };
@@ -186,21 +333,37 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== itemId) return item;
-        const nextUnit = unit ?? item.unit;
-        const nextQty =
-          item.mode === mode
-            ? item.quantity
-            : mode === 'qty'
-              ? Math.max(1, Math.round(item.quantity))
-              : item.quantity >= 1
-                ? item.quantity
-                : 0.5;
+        const product = products.find((p) => p.id === item.productId);
+        const weightDefaults = resolveProductWeightDefaults(product);
+
+        const nextUnit =
+          unit ?? (item.mode !== mode && mode === 'weight' ? weightDefaults.unit : item.unit);
+
+        let nextQty = item.quantity;
+        let nextOverridePrice = item.overrideUnitPrice;
+
+        if (item.mode !== mode) {
+          nextQty =
+            mode === 'qty'
+              ? Math.max(1, item.packCount ?? 1)
+              : weightDefaults.quantity;
+        } else if (mode === 'weight' && unit && unit !== item.unit) {
+          nextQty = convertMeasureValue(item.quantity, item.unit, unit);
+          if (typeof item.overrideUnitPrice === 'number') {
+            nextOverridePrice = convertMeasureUnitPrice(
+              item.overrideUnitPrice,
+              item.unit,
+              unit
+            );
+          }
+        }
 
         return {
           ...item,
           mode,
           unit: nextUnit,
           quantity: nextQty,
+          overrideUnitPrice: nextOverridePrice,
         };
       })
     );
@@ -218,14 +381,39 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems((prev) => prev.filter((item) => item.id !== itemId));
   };
 
+  const removeManyFromCart = (itemIds: string[]) => {
+    const idSet = new Set(itemIds);
+    setItems((prev) => prev.filter((item) => !idSet.has(item.id)));
+  };
+
   const clearCart = () => {
     setItems([]);
   };
 
+  const normalizeWeightUnitPrice = (
+    rawPerItemPrice: number,
+    product: Product,
+    targetUnit: WeightUnit
+  ): number => {
+    const baseSize = product.unitSize && product.unitSize > 0 ? Number(product.unitSize) : 1;
+    const rawProductUnit = product.unit?.trim().toLowerCase();
+    const perBaseUnit = rawPerItemPrice / baseSize;
+
+    if (rawProductUnit === 'kg' && targetUnit === 'g') return perBaseUnit / 1000;
+    if (rawProductUnit === 'g' && targetUnit === 'kg') return perBaseUnit * 1000;
+    if (rawProductUnit === 'l' && targetUnit === 'mL') return perBaseUnit / 1000;
+    if (rawProductUnit === 'ml' && targetUnit === 'L') return perBaseUnit * 1000;
+
+    return perBaseUnit;
+  };
+
   const getItemUnitPrice = (item: CartItem) => {
+    const itemPackCount = item.packCount ?? 1;
+
     if (typeof item.overrideUnitPrice === 'number' && !Number.isNaN(item.overrideUnitPrice)) {
       return {
         unitPrice: item.overrideUnitPrice,
+        packCount: itemPackCount,
         isStoreMatch: false,
         isOverridden: true,
       };
@@ -233,25 +421,33 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const product = products.find((p) => p.id === item.productId);
     if (!product || product.prices.length === 0) {
-      return { unitPrice: 0, isStoreMatch: false, isOverridden: false };
+      return { unitPrice: 0, packCount: itemPackCount, isStoreMatch: false, isOverridden: false };
     }
 
     if (selectedVendorId) {
-      const storePrices = product.prices
-        .filter((p) => p.vendorId === selectedVendorId)
-        .map((p) => {
-          const packCount = p.packCount ?? 1;
-          return {
-            unitPrice: p.price / packCount,
-            packCount,
-          };
-        })
-        .sort((a, b) => a.unitPrice - b.unitPrice);
+      const vendorPrices = product.prices.filter((p) => p.vendorId === selectedVendorId);
+      const exactPackEntry = vendorPrices.find(
+        (p) => (p.packCount ?? 1) === itemPackCount
+      );
 
-      const bestStorePrice = storePrices[0];
-      if (bestStorePrice) {
+      const matchedEntry =
+        exactPackEntry ??
+        [...vendorPrices].sort(
+          (a, b) => a.price / (a.packCount ?? 1) - b.price / (b.packCount ?? 1)
+        )[0];
+
+      if (matchedEntry) {
+        const count = matchedEntry.packCount ?? 1;
+        const perPiecePrice = matchedEntry.price / count;
+        const resolvedUnitPrice =
+          item.mode === 'weight'
+            ? normalizeWeightUnitPrice(perPiecePrice, product, item.unit)
+            : perPiecePrice;
+
         return {
-          unitPrice: bestStorePrice.unitPrice,
+          unitPrice: resolvedUnitPrice,
+          packCount: count,
+          bundlePrice: matchedEntry.price,
           isStoreMatch: true,
           isOverridden: false,
         };
@@ -260,6 +456,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     return {
       unitPrice: 0,
+      packCount: itemPackCount,
       isStoreMatch: false,
       isOverridden: false,
     };
@@ -290,6 +487,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         updateItemMeasure,
         setOverrideUnitPrice,
         removeFromCart,
+        removeManyFromCart,
         clearCart,
         getItemUnitPrice,
         totalAmount,
@@ -298,7 +496,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      {/* Store Selection Prompt when Cart is Empty */}
+      {/* Store Selection or Pack-Size Choice Prompt */}
       <Modal
         visible={modalVisible}
         transparent
@@ -319,64 +517,116 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             style={sheetAnimatedStyle}
             className="max-h-[75%] rounded-t-3xl border-t border-border bg-background p-5"
           >
-            <View className="mb-1 flex-row items-center gap-2">
-              <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
-                <Store size={16} color="#10b981" />
-              </View>
-              <Text className="text-lg font-bold text-foreground">
-                Where are you buying from?
-              </Text>
-            </View>
-            <Text className="mb-3 text-xs text-muted-foreground" numberOfLines={2}>
-              Choose a store to start your cart with{' '}
-              <Text className="font-semibold text-xs text-foreground">
-                {pendingAdd?.product.name}
-              </Text>
-              .
-            </Text>
+            {pendingPackSelect ? (
+              <>
+                <View className="mb-1 flex-row items-center gap-2">
+                  <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
+                    <Store size={16} color="#10b981" />
+                  </View>
+                  <Text className="text-lg font-bold text-foreground">
+                    Choose Pack Option
+                  </Text>
+                </View>
+                <Text className="mb-3 text-xs text-muted-foreground" numberOfLines={2}>
+                  This store sells{' '}
+                  <Text className="text-xs font-semibold text-foreground">
+                    {pendingPackSelect.product.name}
+                  </Text>{' '}
+                  in multiple pack sizes:
+                </Text>
 
-            <ScrollView className="gap-2">
-              {vendors.map((vendor) => {
-                const matchingPrices = (pendingAdd?.product.prices ?? [])
-                  .filter((p) => p.vendorId === vendor.id)
-                  .map((p) => {
-                    const packCount = p.packCount ?? 1;
-                    return { ...p, packCount, unitPrice: p.price / packCount };
-                  })
-                  .sort((a, b) => a.unitPrice - b.unitPrice);
-                const bestPrice = matchingPrices[0];
-
-                return (
-                  <Pressable
-                    key={vendor.id}
-                    onPress={() => handleConfirmVendorForPending(vendor.id)}
-                    className="mb-2 flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
-                  >
-                    <View className="flex-1 pr-3">
-                      <Text className="text-sm font-semibold text-foreground">
-                        {vendor.name}
-                      </Text>
-                      {Boolean(vendor.location) && (
-                        <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                          {vendor.location}
+                <ScrollView className="gap-2">
+                  {pendingPackSelect.choices.map((choice) => (
+                    <Pressable
+                      key={choice.packCount}
+                      onPress={() => handleConfirmPackChoice(choice.packCount)}
+                      className="mb-2 flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
+                    >
+                      <View className="flex-1 pr-3">
+                        <Text className="text-sm font-semibold text-foreground">
+                          {choice.packCount === 1
+                            ? 'Single Item (1 pc)'
+                            : `Bundle of ${choice.packCount} (${choice.packCount} pcs)`}
                         </Text>
-                      )}
-                    </View>
+                        <Text className="text-xs text-muted-foreground">
+                          {choice.packCount > 1
+                            ? `₱${choice.unitPrice.toFixed(2)} per piece`
+                            : 'Sold individually'}
+                        </Text>
+                      </View>
 
-                    {bestPrice ? (
                       <Badge className="bg-emerald-500/15">
                         <Text className="text-xs font-bold text-emerald-500">
-                          ₱{bestPrice.unitPrice.toFixed(2)}
-                          {bestPrice.packCount > 1 ? '/pc' : ''}
+                          ₱{choice.price.toFixed(2)}
                         </Text>
                       </Badge>
-                    ) : (
-                      <Text className="text-xs text-muted-foreground">No price</Text>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </>
+            ) : (
+              <>
+                <View className="mb-1 flex-row items-center gap-2">
+                  <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
+                    <Store size={16} color="#10b981" />
+                  </View>
+                  <Text className="text-lg font-bold text-foreground">
+                    Where are you buying from?
+                  </Text>
+                </View>
+                <Text className="mb-3 text-xs text-muted-foreground" numberOfLines={2}>
+                  Choose a store to start your cart with{' '}
+                  <Text className="text-xs font-semibold text-foreground">
+                    {pendingAdd?.product.name}
+                  </Text>
+                  .
+                </Text>
+
+                <ScrollView className="gap-2">
+                  {vendors.map((vendor) => {
+                    const matchingPrices = (pendingAdd?.product.prices ?? [])
+                      .filter((p) => p.vendorId === vendor.id)
+                      .map((p) => {
+                        const packCount = p.packCount ?? 1;
+                        return { ...p, packCount, unitPrice: p.price / packCount };
+                      })
+                      .sort((a, b) => a.unitPrice - b.unitPrice);
+                    const bestPrice = matchingPrices[0];
+
+                    return (
+                      <Pressable
+                        key={vendor.id}
+                        onPress={() => handleConfirmVendorForPending(vendor.id)}
+                        className="mb-2 flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
+                      >
+                        <View className="flex-1 pr-3">
+                          <Text className="text-sm font-semibold text-foreground">
+                            {vendor.name}
+                          </Text>
+                          {Boolean(vendor.location) && (
+                            <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                              {vendor.location}
+                            </Text>
+                          )}
+                        </View>
+
+                        {bestPrice ? (
+                          <Badge className="bg-emerald-500/15">
+                            <Text className="text-xs font-bold text-emerald-500">
+                              {matchingPrices.length > 1
+                                ? `${matchingPrices.length} pack options`
+                                : `₱${bestPrice.price.toFixed(2)}${bestPrice.packCount > 1 ? ` (${bestPrice.packCount}x)` : ''}`}
+                            </Text>
+                          </Badge>
+                        ) : (
+                          <Text className="text-xs text-muted-foreground">No price</Text>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </>
+            )}
           </Animated.View>
         </View>
       </Modal>
