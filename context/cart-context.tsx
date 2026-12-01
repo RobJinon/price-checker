@@ -1,6 +1,17 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
+import { Store } from 'lucide-react-native';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { Badge } from '@/components/ui/badge';
+import { Text } from '@/components/ui/text';
 import { useProducts } from '@/context/products-context';
 import { Product } from '@/data/mock-products';
 
@@ -39,7 +50,10 @@ type CartContextValue = {
   totalItemsCount: number;
 };
 
-const STORAGE_KEY = '@price_checker_cart_v1';
+type PendingCartAdd = {
+  product: Product;
+  options?: { mode?: MeasureMode; quantity?: number; unit?: WeightUnit };
+};
 
 const CartContext = createContext<CartContextValue | null>(null);
 
@@ -47,45 +61,54 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const { products, vendors } = useProducts();
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
   const [items, setItems] = useState<CartItem[]>([]);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const [pendingAdd, setPendingAdd] = useState<PendingCartAdd | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
 
-  // Load saved cart & active vendor on mount
+  const backdropOpacity = useSharedValue(0);
+  const sheetTranslateY = useSharedValue(360);
+
+  const backdropAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const sheetAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: sheetTranslateY.value }],
+  }));
+
   useEffect(() => {
-    (async () => {
-      try {
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.items)) setItems(parsed.items);
-          if (typeof parsed.selectedVendorId === 'string') {
-            setSelectedVendorId(parsed.selectedVendorId);
+    if (pendingAdd) {
+      backdropOpacity.value = 0;
+      sheetTranslateY.value = 360;
+      setModalVisible(true);
+    }
+  }, [pendingAdd, backdropOpacity, sheetTranslateY]);
+
+  const handleModalShow = () => {
+    backdropOpacity.value = withTiming(1, { duration: 200 });
+    sheetTranslateY.value = withTiming(0, {
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
+    });
+  };
+
+  const closePrompt = (onFinished?: () => void) => {
+    backdropOpacity.value = withTiming(0, { duration: 170 });
+    sheetTranslateY.value = withTiming(
+      360,
+      { duration: 200, easing: Easing.in(Easing.cubic) },
+      (finished) => {
+        if (finished) {
+          runOnJS(setModalVisible)(false);
+          runOnJS(setPendingAdd)(null);
+          if (onFinished) {
+            runOnJS(onFinished)();
           }
         }
-      } catch (err) {
-        console.warn('Failed to load cart from storage:', err);
-      } finally {
-        setIsHydrated(true);
       }
-    })();
-  }, []);
+    );
+  };
 
-  // Default to first available vendor once vendors load if none is selected
-  useEffect(() => {
-    if (isHydrated && !selectedVendorId && vendors.length > 0) {
-      setSelectedVendorId(vendors[0].id);
-    }
-  }, [isHydrated, selectedVendorId, vendors]);
-
-  // Persist cart changes
-  useEffect(() => {
-    if (!isHydrated) return;
-    AsyncStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ selectedVendorId, items })
-    ).catch(() => {});
-  }, [items, selectedVendorId, isHydrated]);
-
-  const addToCart = (
+  const commitAddToCart = (
     product: Product,
     options?: { mode?: MeasureMode; quantity?: number; unit?: WeightUnit }
   ) => {
@@ -95,7 +118,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const addQty = options?.quantity ?? defaultQty;
 
     setItems((prev) => {
-      // Merge with existing line item if it's the same product in 'qty' mode
       const existingIndex = prev.findIndex(
         (item) => item.productId === product.id && item.mode === mode
       );
@@ -117,6 +139,29 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         unit,
       };
       return [newItem, ...prev];
+    });
+  };
+
+  const addToCart = (
+    product: Product,
+    options?: { mode?: MeasureMode; quantity?: number; unit?: WeightUnit }
+  ) => {
+    if ((items.length === 0 || !selectedVendorId) && vendors.length > 0) {
+      setPendingAdd({ product, options });
+      return;
+    }
+
+    commitAddToCart(product, options);
+  };
+
+  const handleConfirmVendorForPending = (vendorId: string) => {
+    Haptics.selectionAsync();
+    const itemToCommit = pendingAdd;
+    closePrompt(() => {
+      setSelectedVendorId(vendorId);
+      if (itemToCommit) {
+        commitAddToCart(itemToCommit.product, itemToCommit.options);
+      }
     });
   };
 
@@ -207,7 +252,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (bestStorePrice) {
         return {
           unitPrice: bestStorePrice.unitPrice,
-          packCount: bestStorePrice.packCount,
           isStoreMatch: true,
           isOverridden: false,
         };
@@ -253,6 +297,89 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+
+      {/* Store Selection Prompt when Cart is Empty */}
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onShow={handleModalShow}
+        onRequestClose={() => closePrompt()}
+      >
+        <View className="flex-1 justify-end">
+          <Animated.View
+            style={backdropAnimatedStyle}
+            className="absolute inset-0 bg-black/60"
+          >
+            <Pressable className="flex-1" onPress={() => closePrompt()} />
+          </Animated.View>
+
+          <Animated.View
+            style={sheetAnimatedStyle}
+            className="max-h-[75%] rounded-t-3xl border-t border-border bg-background p-5"
+          >
+            <View className="mb-1 flex-row items-center gap-2">
+              <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
+                <Store size={16} color="#10b981" />
+              </View>
+              <Text className="text-lg font-bold text-foreground">
+                Where are you buying from?
+              </Text>
+            </View>
+            <Text className="mb-3 text-xs text-muted-foreground" numberOfLines={2}>
+              Choose a store to start your cart with{' '}
+              <Text className="font-semibold text-xs text-foreground">
+                {pendingAdd?.product.name}
+              </Text>
+              .
+            </Text>
+
+            <ScrollView className="gap-2">
+              {vendors.map((vendor) => {
+                const matchingPrices = (pendingAdd?.product.prices ?? [])
+                  .filter((p) => p.vendorId === vendor.id)
+                  .map((p) => {
+                    const packCount = p.packCount ?? 1;
+                    return { ...p, packCount, unitPrice: p.price / packCount };
+                  })
+                  .sort((a, b) => a.unitPrice - b.unitPrice);
+                const bestPrice = matchingPrices[0];
+
+                return (
+                  <Pressable
+                    key={vendor.id}
+                    onPress={() => handleConfirmVendorForPending(vendor.id)}
+                    className="mb-2 flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
+                  >
+                    <View className="flex-1 pr-3">
+                      <Text className="text-sm font-semibold text-foreground">
+                        {vendor.name}
+                      </Text>
+                      {Boolean(vendor.location) && (
+                        <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                          {vendor.location}
+                        </Text>
+                      )}
+                    </View>
+
+                    {bestPrice ? (
+                      <Badge className="bg-emerald-500/15">
+                        <Text className="text-xs font-bold text-emerald-500">
+                          ₱{bestPrice.unitPrice.toFixed(2)}
+                          {bestPrice.packCount > 1 ? '/pc' : ''}
+                        </Text>
+                      </Badge>
+                    ) : (
+                      <Text className="text-xs text-muted-foreground">No price</Text>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Animated.View>
+        </View>
+      </Modal>
     </CartContext.Provider>
   );
 }

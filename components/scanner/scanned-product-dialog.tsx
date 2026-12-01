@@ -225,29 +225,18 @@ export function ScannedProductDialog({
                       </Badge>
                     )}
 
-                    {sortedPrices.map((entry, index) => (
-                        <View
-                          key={`${entry.vendorId}-${index}`}
-                          className="flex-row items-center justify-between rounded-md bg-secondary/60 px-3 py-2"
-                        >
-                          <View className="flex-1 pr-2">
-                            <Text className="text-sm font-medium text-foreground">
-                              {entry.vendor?.name ?? 'Unknown Store'}
-                            </Text>
-                            <Text className="text-[11px] text-muted-foreground">
-                              {entry.vendor?.location ? `${entry.vendor.location} • ` : ''}
-                              Updated {entry.updatedAt}
-                            </Text>
-                          </View>
-                          <Text
-                            className={`text-sm font-bold ${
-                              index === 0 ? 'text-emerald-500' : 'text-foreground'
-                            }`}
-                          >
-                            ₱{entry.price.toFixed(2)}
-                          </Text>
-                        </View>
-                      ))}
+                    {lowestEntry && (
+                      <View className="flex-row items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
+                        <Text className="text-xl font-extrabold text-emerald-500">
+                          ₱{lowestEntry.unitPrice.toFixed(2)}
+                          {lowestEntry.packCount > 1 ? '/pc' : ''}
+                        </Text>
+                        <Text className="text-xs text-muted-foreground">
+                          at {lowestEntry.vendor?.name ?? 'Unknown Store'}
+                          {lowestEntry.packCount > 1 ? ` (${lowestEntry.packCount}x)` : ''}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 </View>
               </DialogHeader>
