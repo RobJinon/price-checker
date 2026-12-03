@@ -20,7 +20,7 @@ type ProductCardProps = {
 
 export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
   const { getVendorById, deleteProduct } = useProducts();
-  const { addToCart } = useCart();
+  const { addToCart, selectedVendorId } = useCart();
   const swipeableRef = useRef<SwipeableMethods>(null);
 
   const handleAddToCart = (e: { stopPropagation: () => void }) => {
@@ -65,7 +65,11 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
     })
     .sort((a, b) => a.unitPrice - b.unitPrice);
   const lowestEntry = sortedPrices[0];
-  const lowestVendor = lowestEntry ? getVendorById(lowestEntry.vendorId) : undefined;
+  const currentVendorEntry = selectedVendorId
+    ? sortedPrices.find((entry) => entry.vendorId === selectedVendorId)
+    : undefined;
+  const displayEntry = currentVendorEntry ?? lowestEntry;
+  const displayVendor = displayEntry ? getVendorById(displayEntry.vendorId) : undefined;
   const storeCount = new Set(sortedPrices.map((entry) => entry.vendorId)).size;
   const optionCount = sortedPrices.length;
   const comparisonLabel =
@@ -121,15 +125,15 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
             )}
           </View>
 
-          {lowestEntry ? (
+          {displayEntry ? (
             <View className="items-end">
               <Text className="text-lg font-extrabold text-emerald-500">
-                ₱{lowestEntry.price.toFixed(2)}
+                ₱{displayEntry.price.toFixed(2)}
               </Text>
               <Text className="text-[11px] text-muted-foreground" numberOfLines={1}>
-                {lowestVendor?.name ?? 'Unknown Store'}
-                {lowestEntry.packCount > 1
-                  ? ` (${lowestEntry.packCount}x • ₱${lowestEntry.unitPrice.toFixed(2)}/pc)`
+                {displayVendor?.name ?? 'Unknown Store'}
+                {displayEntry.packCount > 1
+                  ? ` (${displayEntry.packCount}x • ₱${displayEntry.unitPrice.toFixed(2)}/pc)`
                   : ''}
               </Text>
             </View>
@@ -159,7 +163,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
             )}
           </View>
 
-          {lowestEntry && (
+          {displayEntry && (
             <Pressable
               onPress={handleAddToCart}
               className="shrink-0 flex-row items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-2 active:bg-emerald-600"

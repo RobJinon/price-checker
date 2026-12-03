@@ -44,7 +44,7 @@ type ProductDetailDialogProps = {
 
 export function ProductDetailDialog({ product, onClose }: ProductDetailDialogProps) {
   const { products, getVendorById, upsertVendorPrice } = useProducts();
-  const { addToCart } = useCart();
+  const { addToCart, selectedVendorId } = useCart();
   const [isAddingPrice, setIsAddingPrice] = useState(false);
   const keyboardOffset = useSharedValue(0);
   const { lookupBarcode } = useProductLookup();
@@ -69,12 +69,12 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
       showSub.remove();
       hideSub.remove();
     };
-  }, []);
+  }, [keyboardOffset]);
 
   useEffect(() => {
     setIsAddingPrice(false);
     keyboardOffset.value = 0;
-  }, [product?.id]);
+  }, [product?.id, keyboardOffset]);
 
   useEffect(() => {
     const barcode = product?.barcodes[0];
@@ -97,7 +97,7 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
 
   const liveProduct = products.find((p) => p.id === product.id) ?? product;
 
-  const sortedPrices = [...liveProduct.prices]
+  const pricesByUnitPrice = [...liveProduct.prices]
     .map((entry) => {
       const packCount = entry.packCount ?? 1;
       return {
@@ -109,7 +109,18 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
     })
     .sort((a, b) => a.unitPrice - b.unitPrice);
 
-  const lowestEntry = sortedPrices[0];
+  const lowestEntry = pricesByUnitPrice[0];
+  const sortedPrices = selectedVendorId
+    ? [...pricesByUnitPrice].sort((a, b) => {
+        const aSelected = a.vendorId === selectedVendorId ? 0 : 1;
+        const bSelected = b.vendorId === selectedVendorId ? 0 : 1;
+        return aSelected - bSelected;
+      })
+    : pricesByUnitPrice;
+  const currentVendorEntry = selectedVendorId
+    ? sortedPrices.find((entry) => entry.vendorId === selectedVendorId)
+    : undefined;
+  const headerEntry = currentVendorEntry ?? lowestEntry;
   const uniqueStoreCount = new Set(sortedPrices.map((entry) => entry.vendorId)).size;
 
   const sizeLabel = [liveProduct.unitSize, liveProduct.unit]
@@ -183,15 +194,18 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                       </Badge>
                     )}
 
-                    {lowestEntry && (
+                    {headerEntry && (
                       <View className="flex-row flex-wrap items-center justify-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
                         <Text className="text-xl font-extrabold text-emerald-500">
-                          ₱{lowestEntry.price.toFixed(2)}
+                          ₱{headerEntry.price.toFixed(2)}
                         </Text>
                         <Text className="text-xs text-muted-foreground">
-                          at {lowestEntry.vendor?.name ?? 'Unknown Store'}
-                          {lowestEntry.packCount > 1
-                            ? ` (${lowestEntry.packCount}x • ₱${lowestEntry.unitPrice.toFixed(2)}/pc)`
+                          at{' '}
+                          <Text className="text-xs font-medium text-foreground">
+                            {headerEntry.vendor?.name ?? 'Unknown Store'}
+                          </Text>
+                          {headerEntry.packCount > 1
+                            ? ` (${headerEntry.packCount}x • ₱${headerEntry.unitPrice.toFixed(2)}/pc)`
                             : ''}
                         </Text>
                       </View>
@@ -209,7 +223,8 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                   <View className="gap-1.5">
                     <View className="flex-row items-center justify-between">
                       <Text className="text-xs font-semibold uppercase text-muted-foreground">
-                        Prices by Store ( {uniqueStoreCount} stores )
+                        Prices by Store ( {uniqueStoreCount}{' '}
+                        {uniqueStoreCount === 1 ? 'store' : 'stores'} )
                       </Text>
                       <Pressable
                         onPress={() => setIsAddingPrice(true)}
@@ -227,7 +242,12 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                     ) : (
                       <View className="my-2 gap-2">
                         {sortedPrices.map((entry, index) => {
-                          const isBest = index === 0;
+                          const isBest =
+                            lowestEntry !== undefined &&
+                            entry.unitPrice === lowestEntry.unitPrice;
+                          const isCurrentStore = Boolean(
+                            selectedVendorId && entry.vendorId === selectedVendorId
+                          );
                           return (
                             <View
                               key={`${entry.vendorId}-${entry.packCount}-${index}`}
@@ -242,6 +262,13 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                                   <Text className="text-sm font-semibold text-foreground">
                                     {entry.vendor?.name ?? 'Unknown Store'}
                                   </Text>
+                                  {isCurrentStore && (
+                                    <View className="rounded-full bg-secondary px-2 py-0">
+                                      <Text className="text-[10px] font-semibold text-muted-foreground">
+                                        Current
+                                      </Text>
+                                    </View>
+                                  )}
                                   {isBest && (
                                     <View className="rounded-full bg-emerald-500/20 px-2 py-0">
                                       <Text className="text-[10px] font-bold text-emerald-500">

@@ -60,7 +60,7 @@ export function ScannedProductDialog({
   onProductCreated,
 }: ScannedProductDialogProps) {
   const { products, getVendorById, addProduct, upsertVendorPrice } = useProducts();
-  const { addToCart } = useCart();
+  const { addToCart, selectedVendorId } = useCart();
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [isAddingPrice, setIsAddingPrice] = useState(false);
   const keyboardOffset = useSharedValue(0);
@@ -157,7 +157,7 @@ export function ScannedProductDialog({
     setIsAddingPrice(false);
   };
 
-  const sortedPrices = liveProduct
+  const pricesByUnitPrice = liveProduct
     ? [...liveProduct.prices]
         .map((entry) => {
           const packCount = entry.packCount ?? 1;
@@ -171,7 +171,18 @@ export function ScannedProductDialog({
         .sort((a, b) => a.unitPrice - b.unitPrice)
     : [];
 
-  const lowestEntry = sortedPrices[0];
+  const lowestEntry = pricesByUnitPrice[0];
+  const sortedPrices = selectedVendorId
+    ? [...pricesByUnitPrice].sort((a, b) => {
+        const aSelected = a.vendorId === selectedVendorId ? 0 : 1;
+        const bSelected = b.vendorId === selectedVendorId ? 0 : 1;
+        return aSelected - bSelected;
+      })
+    : pricesByUnitPrice;
+  const currentVendorEntry = selectedVendorId
+    ? sortedPrices.find((entry) => entry.vendorId === selectedVendorId)
+    : undefined;
+  const headerEntry = currentVendorEntry ?? lowestEntry;
   const uniqueStoreCount = new Set(sortedPrices.map((entry) => entry.vendorId)).size;
 
   const sizeLabel = liveProduct
@@ -227,15 +238,18 @@ export function ScannedProductDialog({
                       </Badge>
                     )}
 
-                    {lowestEntry && (
+                    {headerEntry && (
                       <View className="flex-row flex-wrap items-center justify-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
                         <Text className="text-xl font-extrabold text-emerald-500">
-                          ₱{lowestEntry.price.toFixed(2)}
+                          ₱{headerEntry.price.toFixed(2)}
                         </Text>
                         <Text className="text-xs text-muted-foreground">
-                          at {lowestEntry.vendor?.name ?? 'Unknown Store'}
-                          {lowestEntry.packCount > 1
-                            ? ` (${lowestEntry.packCount}x • ₱${lowestEntry.unitPrice.toFixed(2)}/pc)`
+                          at{' '}
+                          <Text className='text-xs font-semibold'>
+                            {headerEntry.vendor?.name ?? 'Unknown Store'}
+                          </Text>
+                          {headerEntry.packCount > 1
+                            ? ` (${headerEntry.packCount}x • ₱${headerEntry.unitPrice.toFixed(2)}/pc)`
                             : ''}
                         </Text>
                       </View>
@@ -272,7 +286,12 @@ export function ScannedProductDialog({
                     ) : (
                       <View className="my-2 gap-2">
                         {sortedPrices.map((entry, index) => {
-                          const isBest = index === 0;
+                          const isBest =
+                            lowestEntry !== undefined &&
+                            entry.unitPrice === lowestEntry.unitPrice;
+                          const isCurrentStore = Boolean(
+                            selectedVendorId && entry.vendorId === selectedVendorId
+                          );
                           return (
                             <View
                               key={`${entry.vendorId}-${entry.packCount}-${index}`}
@@ -287,6 +306,13 @@ export function ScannedProductDialog({
                                   <Text className="text-sm font-semibold text-foreground">
                                     {entry.vendor?.name ?? 'Unknown Store'}
                                   </Text>
+                                  {isCurrentStore && (
+                                    <View className="rounded-full bg-secondary px-2 py-0">
+                                      <Text className="text-[10px] font-semibold text-muted-foreground">
+                                        Current
+                                      </Text>
+                                    </View>
+                                  )}
                                   {isBest && (
                                     <View className="rounded-full bg-emerald-500/20 px-2 py-0">
                                       <Text className="text-[10px] font-bold text-emerald-500">
