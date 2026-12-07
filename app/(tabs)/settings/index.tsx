@@ -122,7 +122,7 @@ export default function SettingsScreen() {
     { label: 'Use shopping cart & calculate totals', status: 'unlocked' as const },
     { label: 'Browse saved products & stores', status: 'unlocked' as const },
     {
-      label: 'Add, edit & delete products, stores, and prices',
+      label: 'Add & edit products, stores, and prices',
       status: canEdit
         ? ('unlocked' as const)
         : isAccountBanned
@@ -132,7 +132,10 @@ export default function SettingsScreen() {
             : ('locked' as const),
     },
     ...(canManageUsers
-      ? [{ label: 'Approve users, assign roles & moderate accounts', status: 'unlocked' as const }]
+      ? [
+          { label: 'Delete products & stores', status: 'unlocked' as const },
+          { label: 'Approve users, assign roles & moderate accounts', status: 'unlocked' as const },
+        ]
       : []),
   ];
 

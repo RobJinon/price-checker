@@ -22,7 +22,7 @@ type ProductCardProps = {
 
 export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
   const { showAlert, showConfirm } = useAlertDialog();
-  const { canEdit } = useAuth();
+  const { canEdit, canDeleteProduct } = useAuth();
   const { getVendorById, deleteProduct } = useProducts();
   const { addToCart, selectedVendorId } = useCart();
   const swipeableRef = useRef<SwipeableMethods>(null);
@@ -40,7 +40,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
   };
 
   const handleDelete = () => {
-    if (!canEdit) return;
+    if (!canDeleteProduct) return;
     swipeableRef.current?.close();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     showConfirm({
@@ -89,20 +89,24 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
       <Pressable
         onPress={handleEdit}
         accessibilityLabel="Edit product"
-        className="w-16 items-center justify-center gap-1 rounded-l-xl bg-secondary active:opacity-80"
+        className={`w-16 items-center justify-center gap-1 bg-secondary active:opacity-80 ${
+          canDeleteProduct ? 'rounded-l-xl' : 'rounded-xl'
+        }`}
       >
         <Pencil size={16} color="#e4e4e7" />
         <Text className="text-[11px] font-semibold text-secondary-foreground">Edit</Text>
       </Pressable>
 
-      <Pressable
-        onPress={handleDelete}
-        accessibilityLabel="Delete product"
-        className="w-16 items-center justify-center gap-1 rounded-r-xl bg-destructive active:opacity-80"
-      >
-        <Trash2 size={16} color="#ffffff" />
-        <Text className="text-[11px] font-semibold text-white">Delete</Text>
-      </Pressable>
+      {canDeleteProduct && (
+        <Pressable
+          onPress={handleDelete}
+          accessibilityLabel="Delete product"
+          className="w-16 items-center justify-center gap-1 rounded-r-xl bg-destructive active:opacity-80"
+        >
+          <Trash2 size={16} color="#ffffff" />
+          <Text className="text-[11px] font-semibold text-white">Delete</Text>
+        </Pressable>
+      )}
     </View>
   );
 

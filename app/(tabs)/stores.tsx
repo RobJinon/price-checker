@@ -21,7 +21,7 @@ import { useProducts } from '@/context/products-context';
 import { Vendor, VENDOR_CATEGORIES, VendorCategory } from '@/data/mock-vendors';
 
 export default function StoresScreen() {
-  const { isAuthenticated, canEdit, requireAuth } = useAuth();
+  const { isAuthenticated, canEdit, canDeleteVendor, requireAuth } = useAuth();
   const { vendors, products, deleteVendor } = useProducts();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,7 +80,7 @@ export default function StoresScreen() {
   };
 
   const handleConfirmDelete = () => {
-    if (!vendorToDelete) return;
+    if (!canDeleteVendor || !vendorToDelete) return;
     deleteVendor(vendorToDelete.id);
     setVendorToDelete(null);
   };
@@ -189,8 +189,11 @@ export default function StoresScreen() {
             vendor={item}
             productCount={productCountByVendor[item.id] ?? 0}
             readOnly={!canEdit}
+            canDelete={canDeleteVendor}
             onEdit={handleOpenEdit}
-            onDelete={setVendorToDelete}
+            onDelete={(vendor) => {
+              if (canDeleteVendor) setVendorToDelete(vendor);
+            }}
           />
         )}
         ListEmptyComponent={
@@ -216,7 +219,7 @@ export default function StoresScreen() {
       />
 
       {/* Delete Confirmation Dialog */}
-      {canEdit && vendorToDelete && (
+      {canDeleteVendor && vendorToDelete && (
         <Dialog
           open
           onOpenChange={(open) => {
