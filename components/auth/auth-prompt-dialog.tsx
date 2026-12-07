@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Clock, Lock, RefreshCw } from 'lucide-react-native';
+import { Ban, Clock, Lock, RefreshCw } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -21,6 +21,7 @@ export function AuthPromptDialog() {
     user,
     isAuthenticated,
     isApproved,
+    isBanned,
     isCheckingApproval,
     isSigningIn,
     authPrompt,
@@ -38,7 +39,8 @@ export function AuthPromptDialog() {
 
   if (!authPrompt.open) return null;
 
-  const isPendingApproval = isAuthenticated && !isApproved;
+  const isAccountBanned = isAuthenticated && isBanned;
+  const isPendingApproval = isAuthenticated && !isApproved && !isBanned;
 
   const handleCheckStatus = async () => {
     setCheckedPending(false);
@@ -59,6 +61,8 @@ export function AuthPromptDialog() {
     ? `Your account${user?.email ? ` (${user.email})` : ''} is signed in, but needs approval before you can ${authPrompt.feature}. You can still scan barcodes, browse prices, and use your cart.`
     : `Your account${user?.email ? ` (${user.email})` : ''} is signed in, but needs approval before you can add, edit, or delete products, stores, and prices.`;
 
+  const bannedDescription = `Your account${user?.email ? ` (${user.email})` : ''} has been suspended from making catalog changes. Contact an administrator if you believe this is a mistake.`;
+
   return (
     <Dialog
       open={authPrompt.open}
@@ -72,30 +76,48 @@ export function AuthPromptDialog() {
         <DialogHeader className="items-center gap-3">
           <View
             className={`h-12 w-12 items-center justify-center rounded-full ${
-              isPendingApproval ? 'bg-amber-500/15' : 'bg-emerald-500/15'
+              isAccountBanned
+                ? 'bg-destructive/15'
+                : isPendingApproval
+                  ? 'bg-amber-500/15'
+                  : 'bg-emerald-500/15'
             }`}
           >
-            {isPendingApproval ? (
+            {isAccountBanned ? (
+              <Ban size={22} color="#ef4444" />
+            ) : isPendingApproval ? (
               <Clock size={22} color="#f59e0b" />
             ) : (
               <Lock size={22} color="#10b981" />
             )}
           </View>
           <DialogTitle className="text-center">
-            {isPendingApproval ? 'Pending Approval' : 'Sign in to Unlock'}
+            {isAccountBanned
+              ? 'Account Suspended'
+              : isPendingApproval
+                ? 'Pending Approval'
+                : 'Sign in to Unlock'}
           </DialogTitle>
           <DialogDescription className="text-center leading-5">
-            {isPendingApproval ? pendingDescription : guestDescription}
+            {isAccountBanned
+              ? bannedDescription
+              : isPendingApproval
+                ? pendingDescription
+                : guestDescription}
           </DialogDescription>
           {isPendingApproval && checkedPending && (
             <Text className="text-center text-xs font-medium text-amber-500">
-              Still pending approval. Ask the admin to approve your email, then try again.
+              Still pending approval. Ask an admin to approve your email, then try again.
             </Text>
           )}
         </DialogHeader>
 
         <DialogFooter className="mt-2 flex-col gap-2">
-          {isPendingApproval ? (
+          {isAccountBanned ? (
+            <Button variant="outline" onPress={closeAuthPrompt} className="w-full">
+              <Text>Close</Text>
+            </Button>
+          ) : isPendingApproval ? (
             <>
               <Button
                 variant="outline"

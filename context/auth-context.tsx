@@ -51,6 +51,38 @@ async function resolveRedirectUri(): Promise<string> {
   return defaultUrl;
 }
 
+export type UserRole = 'owner' | 'developer' | 'admin' | 'editor';
+export type UserAccessStatus = 'approved' | 'pending' | 'banned';
+
+export const ROLE_RANK: Record<UserRole, number> = {
+  owner: 4,
+  developer: 3,
+  admin: 2,
+  editor: 1,
+};
+
+export const ROLE_OPTIONS: { value: UserRole; label: string; description: string }[] = [
+  { value: 'editor', label: 'Editor', description: 'Can add, edit & delete products, stores, and prices' },
+  { value: 'admin', label: 'Admin', description: 'Catalog access + can manage Editors and new users' },
+  { value: 'developer', label: 'Developer', description: 'Catalog access + can manage Admins & Editors' },
+  { value: 'owner', label: 'Owner', description: 'Full access including managing all roles' },
+];
+
+export function formatRoleLabel(role: UserRole | null | undefined): string {
+  switch (role) {
+    case 'owner':
+      return 'Owner';
+    case 'developer':
+      return 'Developer';
+    case 'admin':
+      return 'Admin';
+    case 'editor':
+      return 'Editor';
+    default:
+      return 'Member';
+  }
+}
+
 type AuthPromptState = {
   open: boolean;
   feature?: string;
@@ -59,9 +91,13 @@ type AuthPromptState = {
 type AuthContextValue = {
   session: Session | null;
   user: User | null;
+  role: UserRole | null;
+  accessStatus: UserAccessStatus | null;
   isAuthenticated: boolean;
   isApproved: boolean;
+  isBanned: boolean;
   canEdit: boolean;
+  canManageUsers: boolean;
   isLoading: boolean;
   isCheckingApproval: boolean;
   isSigningIn: boolean;
@@ -104,7 +140,10 @@ function parseCallbackParams(url: string): Record<string, string> {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
+  const [accessStatus, setAccessStatus] = useState<UserAccessStatus | null>(null);
   const [isApproved, setIsApproved] = useState(false);
+  const [isBanned, setIsBanned] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckingApproval, setIsCheckingApproval] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -113,14 +152,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshApproval = useCallback(async (): Promise<boolean> => {
     setIsCheckingApproval(true);
     try {
-      const { data, error } = await supabase.rpc('is_approved_user');
-      if (error) {
-        console.error('Failed to check account approval status:', error);
+      const { data, error } = await supabase.rpc('get_my_access');
+
+      if (!error) {
+        const row = Array.isArray(data) ? data[0] : data;
+        const approved = Boolean(row?.is_approved);
+        const banned = Boolean(row?.is_banned);
+        const resolvedRole = (row?.role as UserRole | null) ?? null;
+        const resolvedStatus = (row?.status as UserAccessStatus | null) ?? 'pending';
+
+        setIsApproved(approved);
+        setIsBanned(banned);
+        setRole(resolvedRole);
+        setAccessStatus(resolvedStatus);
+
+        if (approved && !banned) {
+          setAuthPrompt({ open: false });
+        }
+        return approved && !banned;
+      }
+
+      // Fallback if get_my_access() SQL migration has not been run yet
+      const { data: fallbackData, error: fallbackError } = await supabase.rpc('is_approved_user');
+      if (fallbackError) {
+        console.error('Failed to check account approval status:', fallbackError);
         setIsApproved(false);
+        setIsBanned(false);
+        setRole(null);
+        setAccessStatus('pending');
         return false;
       }
-      const approved = Boolean(data);
+
+      const approved = Boolean(fallbackData);
       setIsApproved(approved);
+      setIsBanned(false);
+      setRole(approved ? 'editor' : null);
+      setAccessStatus(approved ? 'approved' : 'pending');
       if (approved) {
         setAuthPrompt({ open: false });
       }
@@ -128,6 +195,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error('Unexpected error checking account approval:', error);
       setIsApproved(false);
+      setIsBanned(false);
+      setRole(null);
+      setAccessStatus('pending');
       return false;
     } finally {
       setIsCheckingApproval(false);
@@ -161,6 +231,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(nextSession);
       if (!nextSession?.user) {
         setIsApproved(false);
+        setIsBanned(false);
+        setRole(null);
+        setAccessStatus(null);
         setIsCheckingApproval(false);
       }
     });
@@ -174,6 +247,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!session?.user) {
       setIsApproved(false);
+      setIsBanned(false);
+      setRole(null);
+      setAccessStatus(null);
       setIsCheckingApproval(false);
       return;
     }
@@ -277,6 +353,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       setIsApproved(false);
+      setIsBanned(false);
+      setRole(null);
+      setAccessStatus(null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
       console.error('Sign-out failed:', error);
@@ -286,7 +365,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isAuthenticated = Boolean(session?.user);
-  const canEdit = isAuthenticated && isApproved;
+  const canEdit = isAuthenticated && isApproved && !isBanned;
+  const canManageUsers =
+    canEdit && (role === 'owner' || role === 'developer' || role === 'admin');
 
   const requireAuth = useCallback(
     (action: () => void, feature?: string) => {
@@ -305,9 +386,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         session,
         user: session?.user ?? null,
+        role,
+        accessStatus,
         isAuthenticated,
         isApproved,
+        isBanned,
         canEdit,
+        canManageUsers,
         isLoading,
         isCheckingApproval,
         isSigningIn,
