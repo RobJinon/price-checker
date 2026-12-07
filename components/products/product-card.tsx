@@ -13,6 +13,10 @@ import { useAuth } from '@/context/auth-context';
 import { useCart } from '@/context/cart-context';
 import { useProducts } from '@/context/products-context';
 import { Product } from '@/data/mock-products';
+import {
+  analyzeProductPrices,
+  formatPriceComparisonLabel,
+} from '@/lib/product-pricing';
 
 type ProductCardProps = {
   product: Product;
@@ -63,26 +67,12 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
     });
   };
 
-  const sortedPrices = [...product.prices]
-    .map((entry) => {
-      const packCount = entry.packCount ?? 1;
-      return { ...entry, packCount, unitPrice: entry.price / packCount };
-    })
-    .sort((a, b) => a.unitPrice - b.unitPrice);
-  const lowestEntry = sortedPrices[0];
-  const currentVendorEntry = selectedVendorId
-    ? sortedPrices.find((entry) => entry.vendorId === selectedVendorId)
-    : undefined;
-  const displayEntry = currentVendorEntry ?? lowestEntry;
-  const displayVendor = displayEntry ? getVendorById(displayEntry.vendorId) : undefined;
-  const storeCount = new Set(sortedPrices.map((entry) => entry.vendorId)).size;
-  const optionCount = sortedPrices.length;
-  const comparisonLabel =
-    storeCount === 0
-      ? 'No stores listed'
-      : `Compared across ${storeCount} ${storeCount === 1 ? 'store' : 'stores'}${
-          optionCount > storeCount ? ` (${optionCount} options)` : ''
-        }`;
+  const {
+    headerEntry: displayEntry,
+    uniqueStoreCount,
+    optionCount,
+  } = analyzeProductPrices(product.prices, getVendorById, selectedVendorId);
+  const comparisonLabel = formatPriceComparisonLabel(uniqueStoreCount, optionCount);
 
   const renderRightActions = () => (
     <View className="flex-row items-stretch pl-2">
@@ -141,7 +131,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
                 ₱{displayEntry.price.toFixed(2)}
               </Text>
               <Text className="text-[11px] text-muted-foreground" numberOfLines={1}>
-                {displayVendor?.name ?? 'Unknown Store'}
+                {displayEntry.vendor?.name ?? 'Unknown Store'}
                 {displayEntry.packCount > 1
                   ? ` (${displayEntry.packCount}x • ₱${displayEntry.unitPrice.toFixed(2)}/pc)`
                   : ''}
