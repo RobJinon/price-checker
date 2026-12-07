@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleIcon } from '@/components/auth/google-icon';
@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
+import { useAlertDialog } from '@/context/alert-dialog-context';
 import { formatRoleLabel, useAuth } from '@/context/auth-context';
 import { supabase } from '@/utils/supabase';
 
@@ -40,6 +41,7 @@ function getInitials(name?: string, email?: string): string {
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { showConfirm } = useAlertDialog();
   const {
     user,
     role,
@@ -105,20 +107,14 @@ export default function SettingsScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert(
-      'Sign Out',
-      'Return to guest mode? You will still be able to scan barcodes, browse prices, and use your cart.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: () => {
-            void signOut();
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Sign Out',
+      description:
+        'Return to guest mode? You will still be able to scan barcodes, browse prices, and use your cart.',
+      confirmLabel: 'Sign Out',
+      destructive: true,
+      onConfirm: signOut,
+    });
   };
 
   const accessItems = [

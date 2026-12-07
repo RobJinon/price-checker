@@ -39,8 +39,8 @@ export function AuthPromptDialog() {
 
   if (!authPrompt.open) return null;
 
-  const isAccountBanned = isAuthenticated && isBanned;
-  const isPendingApproval = isAuthenticated && !isApproved && !isBanned;
+  const isAccountBanned = authPrompt.mode === 'banned' || (isAuthenticated && isBanned);
+  const isPendingApproval = !isAccountBanned && isAuthenticated && !isApproved;
 
   const handleCheckStatus = async () => {
     setCheckedPending(false);
@@ -61,7 +61,8 @@ export function AuthPromptDialog() {
     ? `Your account${user?.email ? ` (${user.email})` : ''} is signed in, but needs approval before you can ${authPrompt.feature}. You can still scan barcodes, browse prices, and use your cart.`
     : `Your account${user?.email ? ` (${user.email})` : ''} is signed in, but needs approval before you can add, edit, or delete products, stores, and prices.`;
 
-  const bannedDescription = `Your account${user?.email ? ` (${user.email})` : ''} has been suspended from making catalog changes. Contact an administrator if you believe this is a mistake.`;
+  const bannedDescription =
+    'Your account has been banned. Please contact support to request an unban. You can still scan barcodes, browse prices, and use your cart as a guest.';
 
   return (
     <Dialog
@@ -93,7 +94,7 @@ export function AuthPromptDialog() {
           </View>
           <DialogTitle className="text-center">
             {isAccountBanned
-              ? 'Account Suspended'
+              ? 'Account Banned'
               : isPendingApproval
                 ? 'Pending Approval'
                 : 'Sign in to Unlock'}
@@ -116,22 +117,26 @@ export function AuthPromptDialog() {
           {isAccountBanned ? (
             <>
               <Button
-                variant="outline"
                 onPress={signInWithGoogle}
                 disabled={isSigningIn}
-                className="w-full flex-row items-center justify-center gap-2"
+                className="w-full flex-row items-center justify-center gap-2.5"
               >
                 {isSigningIn ? (
                   <ActivityIndicator size="small" color="#10b981" />
                 ) : (
-                  <ArrowLeftRight size={15} color="#a1a1aa" />
+                  <GoogleIcon size={18} />
                 )}
                 <Text className="font-semibold">
-                  {isSigningIn ? 'Switching...' : 'Switch User'}
+                  {isSigningIn ? 'Signing in...' : 'Login with Another Account'}
                 </Text>
               </Button>
-              <Button variant="ghost" disabled={isSigningIn} onPress={closeAuthPrompt} className="w-full">
-                <Text className="text-muted-foreground">Close</Text>
+              <Button
+                variant="outline"
+                disabled={isSigningIn}
+                onPress={closeAuthPrompt}
+                className="w-full"
+              >
+                <Text>Go Back</Text>
               </Button>
             </>
           ) : isPendingApproval ? (

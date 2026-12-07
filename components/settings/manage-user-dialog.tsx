@@ -11,7 +11,6 @@ import {
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   Platform,
   Pressable,
@@ -40,6 +39,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
+import { useAlertDialog } from '@/context/alert-dialog-context';
 import {
   formatRoleLabel,
   ROLE_OPTIONS,
@@ -70,6 +70,7 @@ export function ManageUserDialog({
   onClose,
   onUpdated,
 }: ManageUserDialogProps) {
+  const { showAlert, showConfirm } = useAlertDialog();
   const { user: currentUser, role: callerRole } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>('editor');
   const [noteDraft, setNoteDraft] = useState('');
@@ -145,64 +146,60 @@ export function ManageUserDialog({
       await onUpdated();
       onClose();
     } catch (error) {
-      console.error('Failed to update user access:', error);
+      console.warn('Failed to update user access:', error);
       const message =
         error instanceof Error ? error.message : 'Could not update user access.';
-      Alert.alert('Update Failed', message);
+      showAlert({
+        title: 'Update Failed',
+        description: message,
+        destructive: true,
+      });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleConfirmBan = () => {
-    Alert.alert(
-      'Ban User',
-      `Ban ${targetUser.full_name || targetUser.email}? Their active sessions will be revoked and they will be blocked from signing in or making changes.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Ban User',
-          style: 'destructive',
-          onPress: () => {
-            void runAccessUpdate('banned');
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Ban User',
+      description: `Ban ${targetUser.full_name || targetUser.email}? Their active sessions will be revoked and they will be blocked from signing in or making changes.`,
+      confirmLabel: 'Ban User',
+      destructive: true,
+      onConfirm: () => runAccessUpdate('banned'),
+    });
   };
 
   const handleConfirmDelete = () => {
-    Alert.alert(
-      'Delete User Permanently',
-      `Permanently remove ${targetUser.full_name || targetUser.email} from approved users and Supabase Auth? This cannot be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete User',
-          style: 'destructive',
-          onPress: async () => {
-            setIsSubmitting(true);
-            try {
-              const { error } = await supabase.rpc('admin_delete_user', {
-                target_email: targetUser.email,
-              });
-              if (error) throw error;
+    showConfirm({
+      title: 'Delete User Permanently',
+      description: `Permanently remove ${targetUser.full_name || targetUser.email} from approved users and Supabase Auth? This cannot be undone.`,
+      confirmLabel: 'Delete User',
+      destructive: true,
+      onConfirm: async () => {
+        setIsSubmitting(true);
+        try {
+          const { error } = await supabase.rpc('admin_delete_user', {
+            target_email: targetUser.email,
+          });
+          if (error) throw error;
 
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-              await onUpdated();
-              onClose();
-            } catch (error) {
-              console.error('Failed to delete user:', error);
-              const message =
-                error instanceof Error ? error.message : 'Could not delete user.';
-              Alert.alert('Delete Failed', message);
-            } finally {
-              setIsSubmitting(false);
-            }
-          },
-        },
-      ]
-    );
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          await onUpdated();
+          onClose();
+        } catch (error) {
+          console.warn('Failed to delete user:', error);
+          const message =
+            error instanceof Error ? error.message : 'Could not delete user.';
+          showAlert({
+            title: 'Delete Failed',
+            description: message,
+            destructive: true,
+          });
+        } finally {
+          setIsSubmitting(false);
+        }
+      },
+    });
   };
 
   const statusBadge =

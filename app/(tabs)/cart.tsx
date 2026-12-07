@@ -12,8 +12,8 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
-  Alert,
-  Modal,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   View,
@@ -23,13 +23,25 @@ import Animated, {
   FadeIn,
   FadeOut,
   LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { useAlertDialog } from '@/context/alert-dialog-context';
 import {
   CartItem,
   convertMeasureValue,
@@ -42,6 +54,7 @@ import { useProducts } from '@/context/products-context';
 const WEIGHT_UNITS: WeightUnit[] = ['kg', 'g', 'L', 'mL'];
 
 export default function CartScreen() {
+  const { showConfirm } = useAlertDialog();
   const { products, vendors, getVendorById } = useProducts();
   const {
     selectedVendorId,
@@ -63,6 +76,28 @@ export default function CartScreen() {
   const [priceDraft, setPriceDraft] = useState('');
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const keyboardOffset = useSharedValue(0);
+
+  const animatedPriceDialogStyle = useAnimatedStyle(() => ({
+    marginBottom: keyboardOffset.value,
+  }));
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      keyboardOffset.value = withTiming(e.endCoordinates.height, { duration: 250 });
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      keyboardOffset.value = withTiming(0, { duration: 200 });
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [keyboardOffset]);
 
   useEffect(() => {
     if (items.length === 0) {
@@ -112,21 +147,16 @@ export default function CartScreen() {
     : undefined;
 
   const handleConfirmClear = () => {
-    Alert.alert(
-      'Clear Cart',
-      'Remove all items from your shopping cart?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear',
-          style: 'destructive',
-          onPress: () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            clearCart();
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Clear Cart',
+      description: 'Remove all items from your shopping cart?',
+      confirmLabel: 'Clear',
+      destructive: true,
+      onConfirm: () => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        clearCart();
+      },
+    });
   };
 
   const openPriceOverride = (item: CartItem) => {
@@ -587,29 +617,18 @@ export default function CartScreen() {
         </View>
       )}
 
-      {/* Store / Vendor Selection Modal */}
-      <Modal
-        visible={storePickerOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setStorePickerOpen(false)}
-      >
-        <Pressable
-          onPress={() => setStorePickerOpen(false)}
-          className="flex-1 justify-end bg-black/60"
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            className="max-h-[70%] rounded-t-3xl border-t border-border bg-background p-5"
-          >
-            <Text className="text-lg font-bold text-foreground">
-              Select Store / Vendor
-            </Text>
-            <Text className="mb-3 text-xs text-muted-foreground">
+      {/* Store / Vendor Selection Dialog */}
+      <Dialog open={storePickerOpen} onOpenChange={setStorePickerOpen}>
+        <DialogContent className="max-h-[75vh] w-[92vw] max-w-md">
+          <DialogHeader>
+            <DialogTitle>Select Store / Vendor</DialogTitle>
+            <DialogDescription>
               Cart prices will match the store you are currently shopping at.
-            </Text>
+            </DialogDescription>
+          </DialogHeader>
 
-            <ScrollView className="gap-2">
+          <ScrollView className="max-h-96" showsVerticalScrollIndicator={false}>
+            <View className="gap-2">
               {vendors.map((vendor) => {
                 const isSelected = vendor.id === selectedVendorId;
                 return (
@@ -620,7 +639,7 @@ export default function CartScreen() {
                       setSelectedVendorId(vendor.id);
                       setStorePickerOpen(false);
                     }}
-                    className={`mb-2 flex-row items-center justify-between rounded-xl border px-4 py-3 ${
+                    className={`flex-row items-center justify-between rounded-xl border px-4 py-3 ${
                       isSelected
                         ? 'border-emerald-500 bg-emerald-500/10'
                         : 'border-border bg-card'
@@ -646,55 +665,57 @@ export default function CartScreen() {
                   </Pressable>
                 );
               })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* Custom Unit Price Override Modal */}
-      <Modal
-        visible={Boolean(editingPriceItem)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditingPriceItem(null)}
-      >
-        <Pressable
-          onPress={() => setEditingPriceItem(null)}
-          className="flex-1 items-center justify-center bg-black/60 px-6"
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            className="w-full gap-3 rounded-2xl border border-border bg-background p-5"
-          >
-            <Text className="text-base font-bold text-foreground">
-              Set Unit Price
-            </Text>
-            <Text className="text-xs text-muted-foreground">
-              Enter the shelf price (per piece or per{' '}
-              {editingPriceItem?.unit ?? 'kg'}). Leave blank to reset.
-            </Text>
-            <Input
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              value={priceDraft}
-              onChangeText={setPriceDraft}
-              autoFocus
-            />
-            <View className="flex-row justify-end gap-2 pt-1">
-              <Button
-                size="sm"
-                variant="ghost"
-                onPress={() => setEditingPriceItem(null)}
-              >
-                <Text>Cancel</Text>
-              </Button>
-              <Button size="sm" onPress={savePriceOverride}>
-                <Text>Save Price</Text>
-              </Button>
             </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+          </ScrollView>
+        </DialogContent>
+      </Dialog>
+
+      {/* Custom Unit Price Override Dialog */}
+      {editingPriceItem && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditingPriceItem(null);
+          }}
+        >
+          <DialogContent className="max-h-full w-[90vw] max-w-sm border-0 bg-transparent p-0 shadow-none">
+            <Animated.View
+              style={animatedPriceDialogStyle}
+              className="gap-4 rounded-lg border border-border bg-background p-6 shadow-lg"
+            >
+              <DialogHeader>
+                <DialogTitle>Set Unit Price</DialogTitle>
+                <DialogDescription>
+                  Enter the shelf price (per piece or per{' '}
+                  {editingPriceItem.unit ?? 'kg'}). Leave blank to reset.
+                </DialogDescription>
+              </DialogHeader>
+
+              <Input
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                value={priceDraft}
+                onChangeText={setPriceDraft}
+                autoFocus
+              />
+
+              <DialogFooter className="flex-row gap-2.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onPress={() => setEditingPriceItem(null)}
+                  className="flex-1"
+                >
+                  <Text>Cancel</Text>
+                </Button>
+                <Button size="sm" onPress={savePriceOverride} className="flex-1">
+                  <Text>Save Price</Text>
+                </Button>
+              </DialogFooter>
+            </Animated.View>
+          </DialogContent>
+        </Dialog>
+      )}
     </SafeAreaView>
   );
 }

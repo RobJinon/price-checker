@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { CheckCircle2, UserPlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -20,6 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
+import { useAlertDialog } from '@/context/alert-dialog-context';
 import { ROLE_OPTIONS, ROLE_RANK, useAuth, UserRole } from '@/context/auth-context';
 import { supabase } from '@/utils/supabase';
 
@@ -34,6 +35,7 @@ export function AddApprovedEmailDialog({
   onClose,
   onAdded,
 }: AddApprovedEmailDialogProps) {
+  const { showAlert } = useAlertDialog();
   const { role: callerRole } = useAuth();
   const [email, setEmail] = useState('');
   const [selectedRole, setSelectedRole] = useState<UserRole>('editor');
@@ -83,7 +85,11 @@ export function AddApprovedEmailDialog({
   const handleSubmit = async () => {
     const cleaned = email.trim().toLowerCase();
     if (!cleaned || !cleaned.includes('@')) {
-      Alert.alert('Invalid Email', 'Please enter a valid Google email address.');
+      showAlert({
+        title: 'Invalid Email',
+        description: 'Please enter a valid Google email address.',
+        destructive: true,
+      });
       return;
     }
 
@@ -102,10 +108,14 @@ export function AddApprovedEmailDialog({
       await onAdded();
       onClose();
     } catch (error) {
-      console.error('Failed to pre-approve email:', error);
+      console.warn('Failed to pre-approve email:', error);
       const message =
         error instanceof Error ? error.message : 'Could not approve this email address.';
-      Alert.alert('Approval Failed', message);
+      showAlert({
+        title: 'Approval Failed',
+        description: message,
+        destructive: true,
+      });
     } finally {
       setIsSubmitting(false);
     }

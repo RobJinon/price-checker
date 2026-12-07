@@ -1,16 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import { Store } from 'lucide-react-native';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
-import Animated, {
-  Easing,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { createContext, useContext, useMemo, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Text } from '@/components/ui/text';
 import { useProducts } from '@/context/products-context';
 import { Product } from '@/data/mock-products';
@@ -137,53 +137,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [pendingAdd, setPendingAdd] = useState<PendingCartAdd | null>(null);
   const [pendingPackSelect, setPendingPackSelect] = useState<PendingPackSelect | null>(null);
-  const [modalVisible, setModalVisible] = useState(false);
-
-  const backdropOpacity = useSharedValue(0);
-  const sheetTranslateY = useSharedValue(360);
-
-  const backdropAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: backdropOpacity.value,
-  }));
-
-  const sheetAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: sheetTranslateY.value }],
-  }));
 
   const activePrompt = pendingAdd || pendingPackSelect;
 
-  useEffect(() => {
-    if (activePrompt) {
-      backdropOpacity.value = 0;
-      sheetTranslateY.value = 360;
-      setModalVisible(true);
-    }
-  }, [activePrompt, backdropOpacity, sheetTranslateY]);
-
-  const handleModalShow = () => {
-    backdropOpacity.value = withTiming(1, { duration: 200 });
-    sheetTranslateY.value = withTiming(0, {
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
-    });
-  };
-
   const closePrompt = (onFinished?: () => void) => {
-    backdropOpacity.value = withTiming(0, { duration: 170 });
-    sheetTranslateY.value = withTiming(
-      360,
-      { duration: 200, easing: Easing.in(Easing.cubic) },
-      (finished) => {
-        if (finished) {
-          runOnJS(setModalVisible)(false);
-          runOnJS(setPendingAdd)(null);
-          runOnJS(setPendingPackSelect)(null);
-          if (onFinished) {
-            runOnJS(onFinished)();
-          }
-        }
-      }
-    );
+    setPendingAdd(null);
+    setPendingPackSelect(null);
+    if (onFinished) {
+      onFinished();
+    }
   };
 
   const commitAddToCart = (
@@ -496,140 +458,132 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      {/* Store Selection or Pack-Size Choice Prompt */}
-      <Modal
-        visible={modalVisible}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onShow={handleModalShow}
-        onRequestClose={() => closePrompt()}
-      >
-        <View className="flex-1 justify-end">
-          <Animated.View
-            style={backdropAnimatedStyle}
-            className="absolute inset-0 bg-black/60"
-          >
-            <Pressable className="flex-1" onPress={() => closePrompt()} />
-          </Animated.View>
-
-          <Animated.View
-            style={sheetAnimatedStyle}
-            className="max-h-[75%] rounded-t-3xl border-t border-border bg-background p-5"
-          >
+      {/* Store Selection or Pack-Size Choice Dialog */}
+      {Boolean(activePrompt) && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) closePrompt();
+          }}
+        >
+          <DialogContent className="max-h-[75vh] w-[92vw] max-w-md">
             {pendingPackSelect ? (
               <>
-                <View className="mb-1 flex-row items-center gap-2">
-                  <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
-                    <Store size={16} color="#10b981" />
+                <DialogHeader>
+                  <View className="flex-row items-center gap-2 pr-6">
+                    <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
+                      <Store size={16} color="#10b981" />
+                    </View>
+                    <DialogTitle>Choose Pack Option</DialogTitle>
                   </View>
-                  <Text className="text-lg font-bold text-foreground">
-                    Choose Pack Option
-                  </Text>
-                </View>
-                <Text className="mb-3 text-xs text-muted-foreground" numberOfLines={2}>
-                  This store sells{' '}
-                  <Text className="text-xs font-semibold text-foreground">
-                    {pendingPackSelect.product.name}
-                  </Text>{' '}
-                  in multiple pack sizes:
-                </Text>
+                  <DialogDescription numberOfLines={2}>
+                    This store sells{' '}
+                    <Text className="text-xs font-semibold text-foreground">
+                      {pendingPackSelect.product.name}
+                    </Text>{' '}
+                    in multiple pack sizes:
+                  </DialogDescription>
+                </DialogHeader>
 
-                <ScrollView className="gap-2">
-                  {pendingPackSelect.choices.map((choice) => (
-                    <Pressable
-                      key={choice.packCount}
-                      onPress={() => handleConfirmPackChoice(choice.packCount)}
-                      className="mb-2 flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
-                    >
-                      <View className="flex-1 pr-3">
-                        <Text className="text-sm font-semibold text-foreground">
-                          {choice.packCount === 1
-                            ? 'Single Item (1 pc)'
-                            : `Bundle of ${choice.packCount} (${choice.packCount} pcs)`}
-                        </Text>
-                        <Text className="text-xs text-muted-foreground">
-                          {choice.packCount > 1
-                            ? `₱${choice.unitPrice.toFixed(2)} per piece`
-                            : 'Sold individually'}
-                        </Text>
-                      </View>
+                <ScrollView className="max-h-96" showsVerticalScrollIndicator={false}>
+                  <View className="gap-2">
+                    {pendingPackSelect.choices.map((choice) => (
+                      <Pressable
+                        key={choice.packCount}
+                        onPress={() => handleConfirmPackChoice(choice.packCount)}
+                        className="flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
+                      >
+                        <View className="flex-1 pr-3">
+                          <Text className="text-sm font-semibold text-foreground">
+                            {choice.packCount === 1
+                              ? 'Single Item (1 pc)'
+                              : `Bundle of ${choice.packCount} (${choice.packCount} pcs)`}
+                          </Text>
+                          <Text className="text-xs text-muted-foreground">
+                            {choice.packCount > 1
+                              ? `₱${choice.unitPrice.toFixed(2)} per piece`
+                              : 'Sold individually'}
+                          </Text>
+                        </View>
 
-                      <Badge className="bg-emerald-500/15">
-                        <Text className="text-xs font-bold text-emerald-500">
-                          ₱{choice.price.toFixed(2)}
-                        </Text>
-                      </Badge>
-                    </Pressable>
-                  ))}
+                        <Badge className="bg-emerald-500/15">
+                          <Text className="text-xs font-bold text-emerald-500">
+                            ₱{choice.price.toFixed(2)}
+                          </Text>
+                        </Badge>
+                      </Pressable>
+                    ))}
+                  </View>
                 </ScrollView>
               </>
             ) : (
               <>
-                <View className="mb-1 flex-row items-center gap-2">
-                  <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
-                    <Store size={16} color="#10b981" />
+                <DialogHeader>
+                  <View className="flex-row items-center gap-2 pr-6">
+                    <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
+                      <Store size={16} color="#10b981" />
+                    </View>
+                    <DialogTitle>Where are you buying from?</DialogTitle>
                   </View>
-                  <Text className="text-lg font-bold text-foreground">
-                    Where are you buying from?
-                  </Text>
-                </View>
-                <Text className="mb-3 text-xs text-muted-foreground" numberOfLines={2}>
-                  Choose a store to start your cart with{' '}
-                  <Text className="text-xs font-semibold text-foreground">
-                    {pendingAdd?.product.name}
-                  </Text>
-                  .
-                </Text>
+                  <DialogDescription numberOfLines={2}>
+                    Choose a store to start your cart with{' '}
+                    <Text className="text-xs font-semibold text-foreground">
+                      {pendingAdd?.product.name}
+                    </Text>
+                    .
+                  </DialogDescription>
+                </DialogHeader>
 
-                <ScrollView className="gap-2">
-                  {vendors.map((vendor) => {
-                    const matchingPrices = (pendingAdd?.product.prices ?? [])
-                      .filter((p) => p.vendorId === vendor.id)
-                      .map((p) => {
-                        const packCount = p.packCount ?? 1;
-                        return { ...p, packCount, unitPrice: p.price / packCount };
-                      })
-                      .sort((a, b) => a.unitPrice - b.unitPrice);
-                    const bestPrice = matchingPrices[0];
+                <ScrollView className="max-h-96" showsVerticalScrollIndicator={false}>
+                  <View className="gap-2">
+                    {vendors.map((vendor) => {
+                      const matchingPrices = (pendingAdd?.product.prices ?? [])
+                        .filter((p) => p.vendorId === vendor.id)
+                        .map((p) => {
+                          const packCount = p.packCount ?? 1;
+                          return { ...p, packCount, unitPrice: p.price / packCount };
+                        })
+                        .sort((a, b) => a.unitPrice - b.unitPrice);
+                      const bestPrice = matchingPrices[0];
 
-                    return (
-                      <Pressable
-                        key={vendor.id}
-                        onPress={() => handleConfirmVendorForPending(vendor.id)}
-                        className="mb-2 flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
-                      >
-                        <View className="flex-1 pr-3">
-                          <Text className="text-sm font-semibold text-foreground">
-                            {vendor.name}
-                          </Text>
-                          {Boolean(vendor.location) && (
-                            <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                              {vendor.location}
+                      return (
+                        <Pressable
+                          key={vendor.id}
+                          onPress={() => handleConfirmVendorForPending(vendor.id)}
+                          className="flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
+                        >
+                          <View className="flex-1 pr-3">
+                            <Text className="text-sm font-semibold text-foreground">
+                              {vendor.name}
                             </Text>
+                            {Boolean(vendor.location) && (
+                              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                                {vendor.location}
+                              </Text>
+                            )}
+                          </View>
+
+                          {bestPrice ? (
+                            <Badge className="bg-emerald-500/15">
+                              <Text className="text-xs font-bold text-emerald-500">
+                                {matchingPrices.length > 1
+                                  ? `${matchingPrices.length} pack options`
+                                  : `₱${bestPrice.price.toFixed(2)}${bestPrice.packCount > 1 ? ` (${bestPrice.packCount}x)` : ''}`}
+                              </Text>
+                            </Badge>
+                          ) : (
+                            <Text className="text-xs text-muted-foreground">No price</Text>
                           )}
-                        </View>
-
-                        {bestPrice ? (
-                          <Badge className="bg-emerald-500/15">
-                            <Text className="text-xs font-bold text-emerald-500">
-                              {matchingPrices.length > 1
-                                ? `${matchingPrices.length} pack options`
-                                : `₱${bestPrice.price.toFixed(2)}${bestPrice.packCount > 1 ? ` (${bestPrice.packCount}x)` : ''}`}
-                            </Text>
-                          </Badge>
-                        ) : (
-                          <Text className="text-xs text-muted-foreground">No price</Text>
-                        )}
-                      </Pressable>
-                    );
-                  })}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </ScrollView>
               </>
             )}
-          </Animated.View>
-        </View>
-      </Modal>
+          </DialogContent>
+        </Dialog>
+      )}
     </CartContext.Provider>
   );
 }
