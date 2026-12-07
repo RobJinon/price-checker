@@ -1,61 +1,31 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import {
-  ArrowLeft,
-  ChevronRight,
-  Lock,
-  Search,
-  UserCheck,
-  UserPlus,
-  Users,
-  X,
-} from 'lucide-react-native';
+import { ArrowLeft, Lock, UserPlus, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddApprovedEmailDialog } from '@/components/settings/add-approved-email-dialog';
 import { ManageUserDialog } from '@/components/settings/manage-user-dialog';
+import { ManagedUserCard } from '@/components/settings/managed-user-card';
 import { ManagedUser } from '@/components/settings/user-management-types';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+import { UsersFilterBar } from '@/components/settings/users-filter-bar';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useAlertDialog } from '@/context/alert-dialog-context';
-import { formatRoleLabel, useAuth, UserAccessStatus, UserRole } from '@/context/auth-context';
+import { useAuth } from '@/context/auth-context';
+import {
+  countUsersByStatus,
+  filterManagedUsers,
+  UserStatusFilter,
+} from '@/lib/user-helpers';
 import { supabase } from '@/utils/supabase';
-
-type StatusFilter = 'all' | UserAccessStatus;
-
-function getInitials(name?: string | null, email?: string): string {
-  const source = name?.trim() || email?.trim() || 'U';
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
-}
-
-function getRoleBadgeStyle(role: UserRole): { bg: string; text: string } {
-  switch (role) {
-    case 'owner':
-      return { bg: 'bg-purple-500/15', text: 'text-purple-500' };
-    case 'developer':
-      return { bg: 'bg-sky-500/15', text: 'text-sky-500' };
-    case 'admin':
-      return { bg: 'bg-emerald-500/15', text: 'text-emerald-500' };
-    default:
-      return { bg: 'bg-secondary', text: 'text-secondary-foreground' };
-  }
-}
 
 export default function UserManagementScreen() {
   const router = useRouter();
@@ -66,7 +36,7 @@ export default function UserManagementScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>('all');
   const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null);
   const [isAddEmailOpen, setIsAddEmailOpen] = useState(false);
   const [quickApprovingEmail, setQuickApprovingEmail] = useState<string | null>(null);
@@ -102,31 +72,12 @@ export default function UserManagementScreen() {
     await loadUsers(true);
   }, [loadUsers]);
 
-  const counts = useMemo(() => {
-    let pending = 0;
-    let approved = 0;
-    let banned = 0;
-    for (const u of users) {
-      if (u.status === 'pending') pending += 1;
-      else if (u.status === 'approved') approved += 1;
-      else if (u.status === 'banned') banned += 1;
-    }
-    return { all: users.length, pending, approved, banned };
-  }, [users]);
+  const counts = useMemo(() => countUsersByStatus(users), [users]);
 
-  const filteredUsers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return users.filter((u) => {
-      if (statusFilter !== 'all' && u.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        u.email.toLowerCase().includes(q) ||
-        (u.full_name?.toLowerCase().includes(q) ?? false) ||
-        u.role.toLowerCase().includes(q) ||
-        (u.note?.toLowerCase().includes(q) ?? false)
-      );
-    });
-  }, [users, searchQuery, statusFilter]);
+  const filteredUsers = useMemo(
+    () => filterManagedUsers(users, searchQuery, statusFilter),
+    [users, searchQuery, statusFilter]
+  );
 
   const handleQuickApprove = async (target: ManagedUser) => {
     setQuickApprovingEmail(target.email);
@@ -184,13 +135,6 @@ export default function UserManagementScreen() {
     );
   }
 
-  const filters: { key: StatusFilter; label: string; count: number }[] = [
-    { key: 'all', label: 'All', count: counts.all },
-    { key: 'pending', label: 'Pending', count: counts.pending },
-    { key: 'approved', label: 'Approved', count: counts.approved },
-    { key: 'banned', label: 'Banned', count: counts.banned },
-  ];
-
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
@@ -221,57 +165,13 @@ export default function UserManagementScreen() {
         </Button>
       </View>
 
-      {/* Search & Status Filters */}
-      <View className="gap-2.5 border-b border-border px-4 py-3">
-        <View className="relative justify-center">
-          <View className="absolute left-3 z-10">
-            <Search size={16} color="#71717a" />
-          </View>
-          <Input
-            className="pl-9 pr-9"
-            placeholder="Search name, email, role, or note..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 && (
-            <Pressable
-              onPress={() => setSearchQuery('')}
-              className="absolute right-3 z-10 p-1"
-            >
-              <X size={16} color="#71717a" />
-            </Pressable>
-          )}
-        </View>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-1.5">
-            {filters.map((f) => {
-              const active = statusFilter === f.key;
-              return (
-                <Pressable
-                  key={f.key}
-                  onPress={() => setStatusFilter(f.key)}
-                  className={`rounded-full border px-3 py-1 ${
-                    active
-                      ? 'border-primary bg-primary'
-                      : 'border-border bg-secondary'
-                  }`}
-                >
-                  <Text
-                    className={`text-xs ${
-                      active
-                        ? 'font-semibold text-primary-foreground'
-                        : 'text-secondary-foreground'
-                    }`}
-                  >
-                    {f.label} ({f.count})
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </ScrollView>
-      </View>
+      <UsersFilterBar
+        searchQuery={searchQuery}
+        onChangeSearchQuery={setSearchQuery}
+        statusFilter={statusFilter}
+        onSelectStatusFilter={setStatusFilter}
+        counts={counts}
+      />
 
       {/* Users List */}
       {isLoading ? (
@@ -297,107 +197,18 @@ export default function UserManagementScreen() {
           refreshControl={
             <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
           }
-          renderItem={({ item }) => {
-            const isSelf =
-              Boolean(currentUser?.email) &&
-              currentUser!.email!.toLowerCase() === item.email.toLowerCase();
-            const roleBadge = getRoleBadgeStyle(item.role);
-            const statusBadge =
-              item.status === 'approved'
-                ? { label: 'Approved', bg: 'bg-emerald-500/15', text: 'text-emerald-500' }
-                : item.status === 'banned'
-                  ? { label: 'Banned', bg: 'bg-destructive/15', text: 'text-destructive' }
-                  : { label: 'Pending', bg: 'bg-amber-500/15', text: 'text-amber-500' };
-            const isApprovingThis = quickApprovingEmail === item.email;
-
-            return (
-              <Pressable
-                onPress={() => setSelectedUser(item)}
-                className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:opacity-85"
-              >
-                <Avatar
-                  alt={item.full_name || item.email}
-                  className="size-11 border border-border"
-                >
-                  {item.avatar_url ? (
-                    <AvatarImage source={{ uri: item.avatar_url }} />
-                  ) : null}
-                  <AvatarFallback>
-                    <Text className="text-xs font-bold text-foreground">
-                      {getInitials(item.full_name, item.email)}
-                    </Text>
-                  </AvatarFallback>
-                </Avatar>
-
-                <View className="flex-1 gap-0.5">
-                  <View className="flex-row items-center gap-1.5">
-                    <Text
-                      className="shrink text-base font-semibold text-card-foreground"
-                      numberOfLines={1}
-                    >
-                      {item.full_name || item.email}
-                    </Text>
-                    {isSelf && (
-                      <Badge variant="outline" className="px-1.5 py-0">
-                        <Text className="text-[10px] text-muted-foreground">You</Text>
-                      </Badge>
-                    )}
-                  </View>
-
-                  {Boolean(item.full_name) && (
-                    <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                      {item.email}
-                    </Text>
-                  )}
-
-                  <View className="mt-1.5 flex-row flex-wrap items-center gap-1.5">
-                    <Badge className={`px-2 py-0.5 ${statusBadge.bg}`}>
-                      <Text className={`text-[11px] font-semibold ${statusBadge.text}`}>
-                        {statusBadge.label}
-                      </Text>
-                    </Badge>
-
-                    {item.status !== 'pending' && (
-                      <Badge className={`px-2 py-0.5 ${roleBadge.bg}`}>
-                        <Text className={`text-[11px] font-semibold ${roleBadge.text}`}>
-                          {formatRoleLabel(item.role)}
-                        </Text>
-                      </Badge>
-                    )}
-
-                    {Boolean(item.note) && (
-                      <Text
-                        className="text-xs text-muted-foreground"
-                        numberOfLines={1}
-                      >
-                        • {item.note}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-
-                {item.status === 'pending' && !isSelf ? (
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      void handleQuickApprove(item);
-                    }}
-                    disabled={isApprovingThis}
-                    className="flex-row items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 active:bg-emerald-600"
-                  >
-                    {isApprovingThis ? (
-                      <ActivityIndicator size="small" color="#000000" />
-                    ) : (
-                      <UserCheck size={14} color="#000000" />
-                    )}
-                    <Text className="text-xs font-bold text-black">Approve</Text>
-                  </Pressable>
-                ) : (
-                  <ChevronRight size={18} color="#71717a" />
-                )}
-              </Pressable>
-            );
-          }}
+          renderItem={({ item }) => (
+            <ManagedUserCard
+              item={item}
+              isSelf={
+                Boolean(currentUser?.email) &&
+                currentUser!.email!.toLowerCase() === item.email.toLowerCase()
+              }
+              isApproving={quickApprovingEmail === item.email}
+              onPress={setSelectedUser}
+              onQuickApprove={(target) => void handleQuickApprove(target)}
+            />
+          )}
           ListEmptyComponent={
             <View className="items-center justify-center gap-2 py-16">
               <Users size={36} color="#71717a" />
