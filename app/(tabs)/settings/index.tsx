@@ -1,6 +1,9 @@
 import * as Haptics from 'expo-haptics';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
+  Ban,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Lock,
   LogOut,
@@ -8,18 +11,22 @@ import {
   Settings,
   ShieldCheck,
   User,
+  Users,
 } from 'lucide-react-native';
-import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleIcon } from '@/components/auth/google-icon';
+import { ManagedUser } from '@/components/settings/user-management-types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import { useAuth } from '@/context/auth-context';
+import { formatRoleLabel, useAuth } from '@/context/auth-context';
+import { supabase } from '@/utils/supabase';
 
 function getInitials(name?: string, email?: string): string {
   const source = name?.trim() || email?.trim() || 'U';
@@ -31,11 +38,15 @@ function getInitials(name?: string, email?: string): string {
 }
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const {
     user,
+    role,
     isAuthenticated,
     isApproved,
+    isBanned,
     canEdit,
+    canManageUsers,
     isLoading,
     isCheckingApproval,
     isSigningIn,
@@ -43,6 +54,34 @@ export default function SettingsScreen() {
     signOut,
     refreshApproval,
   } = useAuth();
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!canManageUsers) {
+        setPendingCount(0);
+        return;
+      }
+
+      let isMounted = true;
+      void (async () => {
+        try {
+          const { data, error } = await supabase.rpc('admin_list_users');
+          if (!isMounted || error) return;
+          const count = ((data ?? []) as ManagedUser[]).filter(
+            (u) => u.status === 'pending'
+          ).length;
+          setPendingCount(count);
+        } catch {
+          // Non-critical badge count lookup
+        }
+      })();
+
+      return () => {
+        isMounted = false;
+      };
+    }, [canManageUsers])
+  );
 
   const displayName =
     (user?.user_metadata?.full_name as string | undefined) ||
@@ -52,7 +91,8 @@ export default function SettingsScreen() {
     (user?.user_metadata?.avatar_url as string | undefined) ||
     (user?.user_metadata?.picture as string | undefined);
 
-  const isPendingApproval = isAuthenticated && !isApproved;
+  const isAccountBanned = isAuthenticated && isBanned;
+  const isPendingApproval = isAuthenticated && !isApproved && !isBanned;
 
   const handleRefreshApproval = async () => {
     const approved = await refreshApproval();
@@ -88,23 +128,32 @@ export default function SettingsScreen() {
       label: 'Add, edit & delete products, stores, and prices',
       status: canEdit
         ? ('unlocked' as const)
-        : isPendingApproval
-          ? ('pending' as const)
-          : ('locked' as const),
+        : isAccountBanned
+          ? ('banned' as const)
+          : isPendingApproval
+            ? ('pending' as const)
+            : ('locked' as const),
     },
+    ...(canManageUsers
+      ? [{ label: 'Approve users, assign roles & moderate accounts', status: 'unlocked' as const }]
+      : []),
   ];
 
   const badgeLabel = canEdit
-    ? 'Full Access'
-    : isPendingApproval
-      ? 'Pending Approval'
-      : 'Guest Mode';
+    ? formatRoleLabel(role)
+    : isAccountBanned
+      ? 'Suspended'
+      : isPendingApproval
+        ? 'Pending Approval'
+        : 'Guest Mode';
 
   const accountDescription = canEdit
-    ? 'Signed in and approved. All catalog management features are unlocked.'
-    : isPendingApproval
-      ? 'Signed in with Google. Your account is waiting for approval to edit products and stores.'
-      : 'Sign in with Google to add, edit, and delete products, stores, and prices.';
+    ? `Signed in and approved as ${formatRoleLabel(role)}. All catalog management features are unlocked.`
+    : isAccountBanned
+      ? 'This account has been suspended from making catalog changes.'
+      : isPendingApproval
+        ? 'Signed in with Google. Your account is waiting for approval to edit products and stores.'
+        : 'Sign in with Google to add, edit, and delete products, stores, and prices.';
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
@@ -131,18 +180,22 @@ export default function SettingsScreen() {
                 className={
                   canEdit
                     ? 'bg-emerald-500/15'
-                    : isPendingApproval
-                      ? 'bg-amber-500/15'
-                      : undefined
+                    : isAccountBanned
+                      ? 'bg-destructive/15'
+                      : isPendingApproval
+                        ? 'bg-amber-500/15'
+                        : undefined
                 }
               >
                 <Text
                   className={
                     canEdit
                       ? 'text-xs font-semibold text-emerald-500'
-                      : isPendingApproval
-                        ? 'text-xs font-semibold text-amber-500'
-                        : 'text-xs font-medium text-muted-foreground'
+                      : isAccountBanned
+                        ? 'text-xs font-semibold text-destructive'
+                        : isPendingApproval
+                          ? 'text-xs font-semibold text-amber-500'
+                          : 'text-xs font-medium text-muted-foreground'
                   }
                 >
                   {badgeLabel}
@@ -163,7 +216,11 @@ export default function SettingsScreen() {
                   <Avatar
                     alt={displayName}
                     className={`size-12 border ${
-                      canEdit ? 'border-emerald-500/40' : 'border-amber-500/40'
+                      canEdit
+                        ? 'border-emerald-500/40'
+                        : isAccountBanned
+                          ? 'border-destructive/50'
+                          : 'border-amber-500/40'
                     }`}
                   >
                     {avatarUrl ? <AvatarImage source={{ uri: avatarUrl }} /> : null}
@@ -185,6 +242,21 @@ export default function SettingsScreen() {
                     )}
                   </View>
                 </View>
+
+                {isAccountBanned && (
+                  <View className="flex-row items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3">
+                    <Ban size={16} color="#ef4444" style={{ marginTop: 2 }} />
+                    <View className="flex-1 gap-0.5">
+                      <Text className="text-xs font-semibold text-destructive">
+                        Account Suspended
+                      </Text>
+                      <Text className="text-xs leading-4 text-muted-foreground">
+                        An administrator has restricted this account. You can still scan barcodes
+                        and use the shopping cart.
+                      </Text>
+                    </View>
+                  </View>
+                )}
 
                 {isPendingApproval && (
                   <View className="gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
@@ -266,6 +338,42 @@ export default function SettingsScreen() {
           </CardContent>
         </Card>
 
+        {/* Administration Menu (Owner / Developer / Admin only) */}
+        {canManageUsers && (
+          <View className="gap-2">
+            <Text className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Administration
+            </Text>
+            <Pressable
+              onPress={() => router.push('/(tabs)/settings/users')}
+              className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:opacity-80"
+            >
+              <View className="h-10 w-10 items-center justify-center rounded-full bg-emerald-500/15">
+                <Users size={18} color="#10b981" />
+              </View>
+
+              <View className="flex-1 gap-0.5">
+                <Text className="text-sm font-semibold text-card-foreground">
+                  User Management
+                </Text>
+                <Text className="text-xs text-muted-foreground">
+                  Approve users, assign roles, ban or delete accounts
+                </Text>
+              </View>
+
+              {pendingCount > 0 && (
+                <Badge className="bg-amber-500/15">
+                  <Text className="text-xs font-bold text-amber-500">
+                    {pendingCount} pending
+                  </Text>
+                </Badge>
+              )}
+
+              <ChevronRight size={18} color="#71717a" />
+            </Pressable>
+          </View>
+        )}
+
         {/* Feature Access Summary */}
         <Card className="gap-3 py-5">
           <CardHeader className="px-5">
@@ -279,6 +387,8 @@ export default function SettingsScreen() {
               <View key={item.label} className="flex-row items-center gap-2.5">
                 {item.status === 'unlocked' ? (
                   <CheckCircle2 size={16} color="#10b981" />
+                ) : item.status === 'banned' ? (
+                  <Ban size={15} color="#ef4444" />
                 ) : item.status === 'pending' ? (
                   <Clock size={15} color="#f59e0b" />
                 ) : (
