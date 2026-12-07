@@ -294,6 +294,42 @@ export default function SettingsScreen() {
 
                 <Separator />
 
+                {/* Feature Access */}
+                <View className="gap-2">
+                  <View className="flex-row items-center gap-1.5">
+                    <ShieldCheck size={14} color="#10b981" />
+                    <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Feature Access
+                    </Text>
+                  </View>
+                  <View className="gap-2">
+                    {accessItems.map((item) => (
+                      <View key={item.label} className="flex-row items-center gap-2.5">
+                        {item.status === 'unlocked' ? (
+                          <CheckCircle2 size={15} color="#10b981" />
+                        ) : item.status === 'banned' ? (
+                          <Ban size={14} color="#ef4444" />
+                        ) : item.status === 'pending' ? (
+                          <Clock size={14} color="#f59e0b" />
+                        ) : (
+                          <Lock size={14} color="#71717a" />
+                        )}
+                        <Text
+                          className={
+                            item.status === 'unlocked'
+                              ? 'flex-1 text-xs text-foreground'
+                              : 'flex-1 text-xs text-muted-foreground'
+                          }
+                        >
+                          {item.label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                <Separator />
+
                 <Button
                   variant="outline"
                   onPress={handleSignOut}
@@ -318,6 +354,44 @@ export default function SettingsScreen() {
                     </Text>
                   </View>
                 </View>
+
+                <Separator />
+
+                {/* Feature Access */}
+                <View className="gap-2">
+                  <View className="flex-row items-center gap-1.5">
+                    <ShieldCheck size={14} color="#10b981" />
+                    <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Feature Access
+                    </Text>
+                  </View>
+                  <View className="gap-2">
+                    {accessItems.map((item) => (
+                      <View key={item.label} className="flex-row items-center gap-2.5">
+                        {item.status === 'unlocked' ? (
+                          <CheckCircle2 size={15} color="#10b981" />
+                        ) : item.status === 'banned' ? (
+                          <Ban size={14} color="#ef4444" />
+                        ) : item.status === 'pending' ? (
+                          <Clock size={14} color="#f59e0b" />
+                        ) : (
+                          <Lock size={14} color="#71717a" />
+                        )}
+                        <Text
+                          className={
+                            item.status === 'unlocked'
+                              ? 'flex-1 text-xs text-foreground'
+                              : 'flex-1 text-xs text-muted-foreground'
+                          }
+                        >
+                          {item.label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                <Separator />
 
                 <Button
                   onPress={signInWithGoogle}
@@ -373,40 +447,6 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         )}
-
-        {/* Feature Access Summary */}
-        <Card className="gap-3 py-5">
-          <CardHeader className="px-5">
-            <View className="flex-row items-center gap-2">
-              <ShieldCheck size={16} color="#10b981" />
-              <CardTitle className="text-base">Feature Access</CardTitle>
-            </View>
-          </CardHeader>
-          <CardContent className="gap-2.5 px-5">
-            {accessItems.map((item) => (
-              <View key={item.label} className="flex-row items-center gap-2.5">
-                {item.status === 'unlocked' ? (
-                  <CheckCircle2 size={16} color="#10b981" />
-                ) : item.status === 'banned' ? (
-                  <Ban size={15} color="#ef4444" />
-                ) : item.status === 'pending' ? (
-                  <Clock size={15} color="#f59e0b" />
-                ) : (
-                  <Lock size={15} color="#71717a" />
-                )}
-                <Text
-                  className={
-                    item.status === 'unlocked'
-                      ? 'flex-1 text-sm text-foreground'
-                      : 'flex-1 text-sm text-muted-foreground'
-                  }
-                >
-                  {item.label}
-                </Text>
-              </View>
-            ))}
-          </CardContent>
-        </Card>
 
         {/* Upcoming Preferences */}
         <Card className="gap-2 py-5">
