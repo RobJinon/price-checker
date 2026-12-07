@@ -1,13 +1,11 @@
 import * as Haptics from 'expo-haptics';
-import { Lock, Plus, ShoppingCart } from 'lucide-react-native';
+import { Lock, ShoppingCart } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Image, Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { ProductDialogHeader } from '@/components/products/product-dialog-header';
+import { ProductStorePricesSection } from '@/components/products/product-store-prices-section';
 import { AddProductForm } from '@/components/scanner/add-product-form';
 import { AddVendorPriceForm } from '@/components/scanner/add-vendor-price-form';
 import { Badge } from '@/components/ui/badge';
@@ -27,18 +25,9 @@ import { useCart } from '@/context/cart-context';
 import { useProducts } from '@/context/products-context';
 import { Product } from '@/data/mock-products';
 import { VendorCategory } from '@/data/mock-vendors';
-import { useProductLookup } from '@/hooks/use-product-lookup';
-
-function formatUpdatedDate(dateString: string): string {
-  if (!dateString) return '';
-  const date = new Date(`${dateString.split('T')[0]}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return dateString;
-  return date.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+import { useKeyboardDialogOffset } from '@/hooks/use-keyboard-dialog-offset';
+import { useOffProductImage } from '@/hooks/use-off-product-image';
+import { analyzeProductPrices, formatProductSize } from '@/lib/product-pricing';
 
 export type ScannedDetails = {
   result: {
@@ -65,57 +54,20 @@ export function ScannedProductDialog({
   const { addToCart, selectedVendorId } = useCart();
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [isAddingPrice, setIsAddingPrice] = useState(false);
-  const keyboardOffset = useSharedValue(0);
-  const { lookupBarcode } = useProductLookup();
-  const [offImageUrl, setOffImageUrl] = useState<string | null>(null);
-
-  const animatedDialogStyle = useAnimatedStyle(() => ({
-    marginBottom: keyboardOffset.value,
-  }));
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent, (e) => {
-      keyboardOffset.value = withTiming(e.endCoordinates.height, { duration: 250 });
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      keyboardOffset.value = withTiming(0, { duration: 200 });
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [keyboardOffset]);
+  const { animatedDialogStyle, resetKeyboardOffset } = useKeyboardDialogOffset();
+  const { imageUrl: offImageUrl, clearImage: clearOffImage } = useOffProductImage(
+    scannedDetails?.result.data
+  );
 
   useEffect(() => {
     setIsAddingProduct(false);
     setIsAddingPrice(false);
-    keyboardOffset.value = 0;
-  }, [scannedDetails?.result.data, keyboardOffset]);
+    resetKeyboardOffset();
+  }, [scannedDetails?.result.data, resetKeyboardOffset]);
 
   const liveProduct = scannedDetails?.product
     ? (products.find((p) => p.id === scannedDetails.product?.id) ?? scannedDetails.product)
     : null;
-
-  useEffect(() => {
-    const barcode = scannedDetails?.result.data;
-    setOffImageUrl(null);
-    if (!barcode) return;
-
-    let isMounted = true;
-    lookupBarcode(barcode).then((offProduct) => {
-      if (isMounted) {
-        setOffImageUrl(offProduct?.imageUrl ?? null);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [scannedDetails?.result.data, lookupBarcode]);
 
   if (!scannedDetails) return null;
 
@@ -159,39 +111,9 @@ export function ScannedProductDialog({
     setIsAddingPrice(false);
   };
 
-  const pricesByUnitPrice = liveProduct
-    ? [...liveProduct.prices]
-        .map((entry) => {
-          const packCount = entry.packCount ?? 1;
-          return {
-            ...entry,
-            packCount,
-            unitPrice: entry.price / packCount,
-            vendor: getVendorById(entry.vendorId),
-          };
-        })
-        .sort((a, b) => a.unitPrice - b.unitPrice)
-    : [];
-
-  const lowestEntry = pricesByUnitPrice[0];
-  const sortedPrices = selectedVendorId
-    ? [...pricesByUnitPrice].sort((a, b) => {
-        const aSelected = a.vendorId === selectedVendorId ? 0 : 1;
-        const bSelected = b.vendorId === selectedVendorId ? 0 : 1;
-        return aSelected - bSelected;
-      })
-    : pricesByUnitPrice;
-  const currentVendorEntry = selectedVendorId
-    ? sortedPrices.find((entry) => entry.vendorId === selectedVendorId)
-    : undefined;
-  const headerEntry = currentVendorEntry ?? lowestEntry;
-  const uniqueStoreCount = new Set(sortedPrices.map((entry) => entry.vendorId)).size;
-
-  const sizeLabel = liveProduct
-    ? [liveProduct.unitSize, liveProduct.unit]
-        .filter((value) => value !== null && value !== undefined && value !== '')
-        .join(' ')
-    : '';
+  const { sortedPrices, lowestEntry, headerEntry, uniqueStoreCount } =
+    analyzeProductPrices(liveProduct?.prices ?? [], getVendorById, selectedVendorId);
+  const sizeLabel = formatProductSize(liveProduct);
 
   return (
     <Dialog
@@ -214,51 +136,14 @@ export function ScannedProductDialog({
             />
           ) : liveProduct ? (
             <>
-              <DialogHeader>
-                <View className="flex-col items-center gap-3">
-                  {offImageUrl && (
-                    <View className="h-24 w-24 overflow-hidden rounded-2xl border border-border bg-white p-2">
-                      <Image
-                        source={{ uri: offImageUrl }}
-                        className="h-full w-full"
-                        resizeMode="contain"
-                        onError={() => setOffImageUrl(null)}
-                      />
-                    </View>
-                  )}
-
-                  <View className="w-full items-center gap-2">
-                    <DialogTitle className="text-center leading-snug">
-                      {liveProduct.name}
-                    </DialogTitle>
-
-                    {Boolean(sizeLabel) && (
-                      <Badge variant="outline">
-                        <Text className="text-xs font-medium text-muted-foreground">
-                          {sizeLabel}
-                        </Text>
-                      </Badge>
-                    )}
-
-                    {headerEntry && (
-                      <View className="flex-row flex-wrap items-center justify-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
-                        <Text className="text-xl font-extrabold text-emerald-500">
-                          ₱{headerEntry.price.toFixed(2)}
-                        </Text>
-                        <Text className="text-xs text-muted-foreground">
-                          at{' '}
-                          <Text className='text-xs font-semibold'>
-                            {headerEntry.vendor?.name ?? 'Unknown Store'}
-                          </Text>
-                          {headerEntry.packCount > 1
-                            ? ` (${headerEntry.packCount}x • ₱${headerEntry.unitPrice.toFixed(2)}/pc)`
-                            : ''}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </DialogHeader>
+              <ProductDialogHeader
+                name={liveProduct.name}
+                imageUrl={offImageUrl}
+                onImageError={clearOffImage}
+                sizeLabel={sizeLabel}
+                headerEntry={headerEntry}
+                storeNameClassName="text-xs font-semibold"
+              />
 
               <ScrollView
                 className="my-4 max-h-full flex-shrink"
@@ -266,122 +151,17 @@ export function ScannedProductDialog({
                 showsVerticalScrollIndicator
               >
                 <View className="gap-3 pr-1" onStartShouldSetResponder={() => true}>
-                  <View className="gap-1.5">
-                    <View className="flex-row items-center justify-between">
-                      <Text className="text-xs font-semibold uppercase text-muted-foreground">
-                        Prices by Store ( {uniqueStoreCount}{' '}
-                        {uniqueStoreCount === 1 ? 'store' : 'stores'} )
-                      </Text>
-                      <Pressable
-                        onPress={() =>
-                          requireAuth(() => setIsAddingPrice(true), 'add or update store prices')
-                        }
-                        className="flex-row items-center gap-1 rounded-full bg-secondary px-2.5 py-1 active:opacity-75"
-                      >
-                        {canEdit ? (
-                          <Plus size={13} color="#10b981" />
-                        ) : (
-                          <Lock size={12} color="#71717a" />
-                        )}
-                        <Text
-                          className={
-                            canEdit
-                              ? 'text-xs font-semibold text-emerald-500'
-                              : 'text-xs font-semibold text-muted-foreground'
-                          }
-                        >
-                          Add Price
-                        </Text>
-                      </Pressable>
-                    </View>
-
-                    {sortedPrices.length === 0 ? (
-                      <Text className="py-2 text-xs text-muted-foreground">
-                        {canEdit
-                          ? 'No store prices recorded yet. Tap "Add Price" to add one.'
-                          : isAuthenticated
-                            ? 'No store prices recorded yet. Approval is required to add prices.'
-                            : 'No store prices recorded yet. Sign in to add one.'}
-                      </Text>
-                    ) : (
-                      <View className="my-2 gap-2">
-                        {sortedPrices.map((entry, index) => {
-                          const isBest =
-                            lowestEntry !== undefined &&
-                            entry.unitPrice === lowestEntry.unitPrice;
-                          const isCurrentStore = Boolean(
-                            selectedVendorId && entry.vendorId === selectedVendorId
-                          );
-                          return (
-                            <View
-                              key={`${entry.vendorId}-${entry.packCount}-${index}`}
-                              className={`flex-row items-center justify-between rounded-xl border px-3.5 py-2.5 ${
-                                isBest
-                                  ? 'border-emerald-500/30 bg-emerald-500/10'
-                                  : 'border-border/60 bg-secondary/50'
-                              }`}
-                            >
-                              <View className="flex-1 gap-0.5 pr-3">
-                                <View className="flex-row flex-wrap items-center gap-1.5">
-                                  <Text className="text-sm font-semibold text-foreground">
-                                    {entry.vendor?.name ?? 'Unknown Store'}
-                                  </Text>
-                                  {isCurrentStore && (
-                                    <View className="rounded-full bg-secondary px-2 py-0">
-                                      <Text className="text-[10px] font-semibold text-muted-foreground">
-                                        Current
-                                      </Text>
-                                    </View>
-                                  )}
-                                  {isBest && (
-                                    <View className="rounded-full bg-emerald-500/20 px-2 py-0">
-                                      <Text className="text-[10px] font-bold text-emerald-500">
-                                        Best
-                                      </Text>
-                                    </View>
-                                  )}
-                                </View>
-
-                                {Boolean(entry.vendor?.location) && (
-                                  <Text
-                                    className="text-xs text-muted-foreground/50"
-                                    numberOfLines={1}
-                                  >
-                                    {entry.vendor?.location}
-                                  </Text>
-                                )}
-
-                                {entry.packCount > 1 && (
-                                  <Text className="text-[11px] font-medium text-muted-foreground">
-                                    Bundle of {entry.packCount}
-                                  </Text>
-                                )}
-
-                                <Text className="text-[11px] text-muted-foreground/50">
-                                  Updated {formatUpdatedDate(entry.updatedAt)}
-                                </Text>
-                              </View>
-
-                              <View className="shrink-0 items-end">
-                                <Text
-                                  className={`font-mono text-base font-extrabold ${
-                                    isBest ? 'text-emerald-500' : 'text-foreground'
-                                  }`}
-                                >
-                                  ₱{entry.price.toFixed(2)}
-                                </Text>
-                                {entry.packCount > 1 && (
-                                  <Text className="text-[11px] font-medium text-muted-foreground">
-                                    ₱{entry.unitPrice.toFixed(2)}/pc
-                                  </Text>
-                                )}
-                              </View>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    )}
-                  </View>
+                  <ProductStorePricesSection
+                    sortedPrices={sortedPrices}
+                    lowestEntry={lowestEntry}
+                    selectedVendorId={selectedVendorId}
+                    uniqueStoreCount={uniqueStoreCount}
+                    canEdit={canEdit}
+                    isAuthenticated={isAuthenticated}
+                    onPressAddPrice={() =>
+                      requireAuth(() => setIsAddingPrice(true), 'add or update store prices')
+                    }
+                  />
 
                   <Separator />
 
