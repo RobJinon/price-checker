@@ -80,7 +80,7 @@ function buildVendorId(name: string, existingIds: Set<string>): string {
 }
 
 export function ProductsProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, canEdit } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -89,13 +89,16 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
     if (!isAuthenticated) {
       throw new Error('Authentication required. Please sign in with Google.');
     }
+    if (!canEdit) {
+      throw new Error('Your account is pending approval before making changes.');
+    }
     const {
       data: { session },
     } = await supabase.auth.getSession();
     if (!session?.user) {
       throw new Error('Your session has expired. Please sign in with Google again.');
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, canEdit]);
 
   const refreshData = useCallback(async () => {
     setIsLoading(true);

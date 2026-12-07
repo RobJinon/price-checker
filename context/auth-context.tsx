@@ -60,11 +60,15 @@ type AuthContextValue = {
   session: Session | null;
   user: User | null;
   isAuthenticated: boolean;
+  isApproved: boolean;
+  canEdit: boolean;
   isLoading: boolean;
+  isCheckingApproval: boolean;
   isSigningIn: boolean;
   authPrompt: AuthPromptState;
   signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
+  refreshApproval: () => Promise<boolean>;
   openAuthPrompt: (feature?: string) => void;
   closeAuthPrompt: () => void;
   requireAuth: (action: () => void, feature?: string) => void;
@@ -100,9 +104,35 @@ function parseCallbackParams(url: string): Record<string, string> {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [isApproved, setIsApproved] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCheckingApproval, setIsCheckingApproval] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authPrompt, setAuthPrompt] = useState<AuthPromptState>({ open: false });
+
+  const refreshApproval = useCallback(async (): Promise<boolean> => {
+    setIsCheckingApproval(true);
+    try {
+      const { data, error } = await supabase.rpc('is_approved_user');
+      if (error) {
+        console.error('Failed to check account approval status:', error);
+        setIsApproved(false);
+        return false;
+      }
+      const approved = Boolean(data);
+      setIsApproved(approved);
+      if (approved) {
+        setAuthPrompt({ open: false });
+      }
+      return approved;
+    } catch (error) {
+      console.error('Unexpected error checking account approval:', error);
+      setIsApproved(false);
+      return false;
+    } finally {
+      setIsCheckingApproval(false);
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -129,8 +159,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
-      if (nextSession?.user) {
-        setAuthPrompt({ open: false });
+      if (!nextSession?.user) {
+        setIsApproved(false);
+        setIsCheckingApproval(false);
       }
     });
 
@@ -139,6 +170,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!session?.user) {
+      setIsApproved(false);
+      setIsCheckingApproval(false);
+      return;
+    }
+
+    void refreshApproval();
+  }, [session?.user?.id, refreshApproval]);
 
   const openAuthPrompt = useCallback((feature?: string) => {
     setAuthPrompt({ open: true, feature });
@@ -216,8 +257,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Google sign-in completed without returning session credentials.');
       }
 
+      const approved = await refreshApproval();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setAuthPrompt({ open: false });
+      setAuthPrompt((prev) => (approved || !prev.feature ? { open: false } : prev));
       return true;
     } catch (error) {
       console.error('Google sign-in failed:', error);
@@ -228,12 +270,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsSigningIn(false);
     }
-  }, [isSigningIn]);
+  }, [isSigningIn, refreshApproval]);
 
   const signOut = useCallback(async () => {
     try {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+      setIsApproved(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
       console.error('Sign-out failed:', error);
@@ -243,17 +286,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isAuthenticated = Boolean(session?.user);
+  const canEdit = isAuthenticated && isApproved;
 
   const requireAuth = useCallback(
     (action: () => void, feature?: string) => {
-      if (isAuthenticated) {
+      if (canEdit) {
         action();
       } else {
         Haptics.selectionAsync();
         openAuthPrompt(feature);
       }
     },
-    [isAuthenticated, openAuthPrompt]
+    [canEdit, openAuthPrompt]
   );
 
   return (
@@ -262,11 +306,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         session,
         user: session?.user ?? null,
         isAuthenticated,
+        isApproved,
+        canEdit,
         isLoading,
+        isCheckingApproval,
         isSigningIn,
         authPrompt,
         signInWithGoogle,
         signOut,
+        refreshApproval,
         openAuthPrompt,
         closeAuthPrompt,
         requireAuth,

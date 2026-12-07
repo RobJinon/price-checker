@@ -21,7 +21,7 @@ import { useProducts } from '@/context/products-context';
 import { Vendor, VENDOR_CATEGORIES, VendorCategory } from '@/data/mock-vendors';
 
 export default function StoresScreen() {
-  const { isAuthenticated, requireAuth } = useAuth();
+  const { isAuthenticated, canEdit, requireAuth } = useAuth();
   const { vendors, products, deleteVendor } = useProducts();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -97,10 +97,10 @@ export default function StoresScreen() {
         </View>
         <Button
           size="sm"
-          variant={isAuthenticated ? 'default' : 'outline'}
+          variant={canEdit ? 'default' : 'outline'}
           onPress={() => requireAuth(handleOpenAdd, 'add new stores')}
         >
-          {isAuthenticated ? <Plus size={16} /> : <Lock size={14} color="#71717a" />}
+          {canEdit ? <Plus size={16} /> : <Lock size={14} color="#71717a" />}
           <Text>Add Store</Text>
         </Button>
       </View>
@@ -188,7 +188,7 @@ export default function StoresScreen() {
           <VendorCard
             vendor={item}
             productCount={productCountByVendor[item.id] ?? 0}
-            readOnly={!isAuthenticated}
+            readOnly={!canEdit}
             onEdit={handleOpenEdit}
             onDelete={setVendorToDelete}
           />
@@ -198,9 +198,11 @@ export default function StoresScreen() {
             <Store size={36} color="#71717a" />
             <Text className="text-base font-semibold text-foreground">No stores found</Text>
             <Text className="text-center text-xs text-muted-foreground">
-              {isAuthenticated
+              {canEdit
                 ? 'Try clearing your search filter or add a new store.'
-                : 'Try clearing your search filter or sign in to add a new store.'}
+                : isAuthenticated
+                  ? 'Try clearing your search filter. Approval is required to add stores.'
+                  : 'Try clearing your search filter or sign in to add a new store.'}
             </Text>
           </View>
         }
@@ -208,13 +210,13 @@ export default function StoresScreen() {
 
       {/* Add / Edit Store Dialog */}
       <VendorFormDialog
-        open={isAuthenticated && isFormOpen}
+        open={canEdit && isFormOpen}
         editingVendor={editingVendor}
         onClose={() => setIsFormOpen(false)}
       />
 
       {/* Delete Confirmation Dialog */}
-      {isAuthenticated && vendorToDelete && (
+      {canEdit && vendorToDelete && (
         <Dialog
           open
           onOpenChange={(open) => {

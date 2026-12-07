@@ -40,7 +40,7 @@ const ZOOM_LEVELS = [
 
 export default function ScannerScreen() {
   const router = useRouter();
-  const { user, isAuthenticated, openAuthPrompt } = useAuth();
+  const { user, isAuthenticated, canEdit, openAuthPrompt } = useAuth();
   const { findProductByBarcode } = useProducts();
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
@@ -179,7 +179,9 @@ export default function ScannerScreen() {
           >
             <Avatar
               alt={(user.user_metadata?.full_name as string | undefined) || 'Account'}
-              className="size-9 border border-emerald-500/40"
+              className={`size-9 border ${
+                canEdit ? 'border-emerald-500/40' : 'border-amber-500/50'
+              }`}
             >
               {(user.user_metadata?.avatar_url || user.user_metadata?.picture) ? (
                 <AvatarImage

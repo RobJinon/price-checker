@@ -20,7 +20,7 @@ type ProductCardProps = {
 };
 
 export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
-  const { isAuthenticated } = useAuth();
+  const { canEdit } = useAuth();
   const { getVendorById, deleteProduct } = useProducts();
   const { addToCart, selectedVendorId } = useCart();
   const swipeableRef = useRef<SwipeableMethods>(null);
@@ -32,13 +32,13 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
   };
 
   const handleEdit = () => {
-    if (!isAuthenticated) return;
+    if (!canEdit) return;
     swipeableRef.current?.close();
     onEdit?.(product);
   };
 
   const handleDelete = () => {
-    if (!isAuthenticated) return;
+    if (!canEdit) return;
     swipeableRef.current?.close();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     Alert.alert(
@@ -111,8 +111,8 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
       friction={2}
       rightThreshold={40}
       overshootRight={false}
-      enabled={isAuthenticated}
-      renderRightActions={isAuthenticated ? renderRightActions : undefined}
+      enabled={canEdit}
+      renderRightActions={canEdit ? renderRightActions : undefined}
     >
       <Pressable
         onPress={() => onPress(product)}

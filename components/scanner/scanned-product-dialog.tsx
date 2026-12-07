@@ -60,7 +60,7 @@ export function ScannedProductDialog({
   onClose,
   onProductCreated,
 }: ScannedProductDialogProps) {
-  const { isAuthenticated, requireAuth } = useAuth();
+  const { isAuthenticated, canEdit, requireAuth } = useAuth();
   const { products, getVendorById, addProduct, upsertVendorPrice } = useProducts();
   const { addToCart, selectedVendorId } = useCart();
   const [isAddingProduct, setIsAddingProduct] = useState(false);
@@ -278,14 +278,14 @@ export function ScannedProductDialog({
                         }
                         className="flex-row items-center gap-1 rounded-full bg-secondary px-2.5 py-1 active:opacity-75"
                       >
-                        {isAuthenticated ? (
+                        {canEdit ? (
                           <Plus size={13} color="#10b981" />
                         ) : (
                           <Lock size={12} color="#71717a" />
                         )}
                         <Text
                           className={
-                            isAuthenticated
+                            canEdit
                               ? 'text-xs font-semibold text-emerald-500'
                               : 'text-xs font-semibold text-muted-foreground'
                           }
@@ -297,9 +297,11 @@ export function ScannedProductDialog({
 
                     {sortedPrices.length === 0 ? (
                       <Text className="py-2 text-xs text-muted-foreground">
-                        {isAuthenticated
+                        {canEdit
                           ? 'No store prices recorded yet. Tap "Add Price" to add one.'
-                          : 'No store prices recorded yet. Sign in to add one.'}
+                          : isAuthenticated
+                            ? 'No store prices recorded yet. Approval is required to add prices.'
+                            : 'No store prices recorded yet. Sign in to add one.'}
                       </Text>
                     ) : (
                       <View className="my-2 gap-2">
@@ -449,14 +451,20 @@ export function ScannedProductDialog({
                   <Text>Scan Again</Text>
                 </Button>
                 <Button
-                  variant={isAuthenticated ? 'default' : 'secondary'}
+                  variant={canEdit ? 'default' : 'secondary'}
                   className="flex-1"
                   onPress={() =>
                     requireAuth(() => setIsAddingProduct(true), 'add new products')
                   }
                 >
-                  {!isAuthenticated && <Lock size={14} color="#71717a" />}
-                  <Text>{isAuthenticated ? 'Add Product' : 'Sign in to Add'}</Text>
+                  {!canEdit && <Lock size={14} color="#71717a" />}
+                  <Text>
+                    {canEdit
+                      ? 'Add Product'
+                      : isAuthenticated
+                        ? 'Pending Approval'
+                        : 'Sign in to Add'}
+                  </Text>
                 </Button>
               </DialogFooter>
             </>
