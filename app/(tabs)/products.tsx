@@ -1,4 +1,4 @@
-import { MoonStar, Package, Plus, Search, Sun, X } from 'lucide-react-native';
+import { Lock, MoonStar, Package, Plus, Search, Sun, X } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
@@ -10,6 +10,7 @@ import { ProductDetailDialog } from '@/components/products/product-detail-dialog
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { useAuth } from '@/context/auth-context';
 import { useProducts } from '@/context/products-context';
 import { Product } from '@/data/mock-products';
 
@@ -19,6 +20,7 @@ const THEME_ICONS = {
 };
 
 export default function ProductsScreen() {
+  const { isAuthenticated, requireAuth } = useAuth();
   const { products, vendors, getVendorById } = useProducts();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,8 +77,17 @@ export default function ProductsScreen() {
         </View>
 
         <View className="flex-row items-center gap-2">
-          <Button size="sm" onPress={() => setIsAddOpen(true)}>
-            <Plus size={16}/>
+          <Button
+            size="sm"
+            variant={isAuthenticated ? 'default' : 'outline'}
+            onPress={() =>
+              requireAuth(() => {
+                setEditingProduct(null);
+                setIsAddOpen(true);
+              }, 'add new products')
+            }
+          >
+            {isAuthenticated ? <Plus size={16} /> : <Lock size={14} color="#71717a" />}
             <Text>Add Product</Text>
           </Button>
         </View>
@@ -165,10 +176,14 @@ export default function ProductsScreen() {
           <ProductCard
             product={item}
             onPress={setSelectedProduct}
-            onEdit={(product) => {
-              setEditingProduct(product);
-              setIsAddOpen(true);
-            }}
+            onEdit={
+              isAuthenticated
+                ? (product) => {
+                    setEditingProduct(product);
+                    setIsAddOpen(true);
+                  }
+                : undefined
+            }
           />
         )}
         ListEmptyComponent={
@@ -176,7 +191,9 @@ export default function ProductsScreen() {
             <Package size={36} color="#71717a" />
             <Text className="text-base font-semibold text-foreground">No products found</Text>
             <Text className="text-center text-xs text-muted-foreground">
-              Scan a barcode or tap "Add Product" to track an item.
+              {isAuthenticated
+                ? 'Scan a barcode or tap "Add Product" to track an item.'
+                : 'Try clearing your search filter or sign in to add new products.'}
             </Text>
           </View>
         }
@@ -190,7 +207,7 @@ export default function ProductsScreen() {
 
       {/* Manual Add / Edit Product Dialog */}
       <ManualAddProductDialog
-        open={isAddOpen}
+        open={isAuthenticated && isAddOpen}
         product={editingProduct}
         onClose={() => {
           setIsAddOpen(false);

@@ -1,4 +1,4 @@
-import { Plus, Search, Store, X } from 'lucide-react-native';
+import { Lock, Plus, Search, Store, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,10 +16,12 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { useAuth } from '@/context/auth-context';
 import { useProducts } from '@/context/products-context';
 import { Vendor, VENDOR_CATEGORIES, VendorCategory } from '@/data/mock-vendors';
 
 export default function StoresScreen() {
+  const { isAuthenticated, requireAuth } = useAuth();
   const { vendors, products, deleteVendor } = useProducts();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -93,8 +95,12 @@ export default function StoresScreen() {
             {vendors.length} {vendors.length === 1 ? 'store' : 'stores'} tracked
           </Text>
         </View>
-        <Button size="sm" onPress={handleOpenAdd}>
-          <Plus size={16} />
+        <Button
+          size="sm"
+          variant={isAuthenticated ? 'default' : 'outline'}
+          onPress={() => requireAuth(handleOpenAdd, 'add new stores')}
+        >
+          {isAuthenticated ? <Plus size={16} /> : <Lock size={14} color="#71717a" />}
           <Text>Add Store</Text>
         </Button>
       </View>
@@ -182,6 +188,7 @@ export default function StoresScreen() {
           <VendorCard
             vendor={item}
             productCount={productCountByVendor[item.id] ?? 0}
+            readOnly={!isAuthenticated}
             onEdit={handleOpenEdit}
             onDelete={setVendorToDelete}
           />
@@ -191,7 +198,9 @@ export default function StoresScreen() {
             <Store size={36} color="#71717a" />
             <Text className="text-base font-semibold text-foreground">No stores found</Text>
             <Text className="text-center text-xs text-muted-foreground">
-              Try clearing your search filter or add a new store.
+              {isAuthenticated
+                ? 'Try clearing your search filter or add a new store.'
+                : 'Try clearing your search filter or sign in to add a new store.'}
             </Text>
           </View>
         }
@@ -199,13 +208,13 @@ export default function StoresScreen() {
 
       {/* Add / Edit Store Dialog */}
       <VendorFormDialog
-        open={isFormOpen}
+        open={isAuthenticated && isFormOpen}
         editingVendor={editingVendor}
         onClose={() => setIsFormOpen(false)}
       />
 
       {/* Delete Confirmation Dialog */}
-      {vendorToDelete && (
+      {isAuthenticated && vendorToDelete && (
         <Dialog
           open
           onOpenChange={(open) => {

@@ -1,6 +1,6 @@
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   GestureResponderEvent,
@@ -17,6 +17,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GoogleIcon } from '@/components/auth/google-icon';
 import { CameraControls } from '@/components/scanner/camera-controls';
 import { FocusIndicator } from '@/components/scanner/focus-indicator';
 import {
@@ -24,8 +25,10 @@ import {
   ScannedProductDialog,
 } from '@/components/scanner/scanned-product-dialog';
 import { ViewfinderOverlay } from '@/components/scanner/viewfinder-overlay';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { useAuth } from '@/context/auth-context';
 import { useProducts } from '@/context/products-context';
 
 const ZOOM_LEVELS = [
@@ -36,6 +39,8 @@ const ZOOM_LEVELS = [
 ];
 
 export default function ScannerScreen() {
+  const router = useRouter();
+  const { user, isAuthenticated, openAuthPrompt } = useAuth();
   const { findProductByBarcode } = useProducts();
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
@@ -165,6 +170,45 @@ export default function ScannerScreen() {
           <Text className="text-xl font-bold text-foreground">Barcode Scanner</Text>
           <Text className="text-xs text-muted-foreground">Scan product barcode</Text>
         </View>
+
+        {isAuthenticated && user ? (
+          <Pressable
+            onPress={() => router.push('/(tabs)/settings')}
+            accessibilityLabel="Account settings"
+            className="active:opacity-80"
+          >
+            <Avatar
+              alt={(user.user_metadata?.full_name as string | undefined) || 'Account'}
+              className="size-9 border border-emerald-500/40"
+            >
+              {(user.user_metadata?.avatar_url || user.user_metadata?.picture) ? (
+                <AvatarImage
+                  source={{
+                    uri: (user.user_metadata?.avatar_url ||
+                      user.user_metadata?.picture) as string,
+                  }}
+                />
+              ) : null}
+              <AvatarFallback>
+                <Text className="text-xs font-bold text-foreground">
+                  {((user.user_metadata?.full_name as string | undefined) || user.email || 'U')
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </Text>
+              </AvatarFallback>
+            </Avatar>
+          </Pressable>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onPress={() => openAuthPrompt()}
+            className="rounded-full px-3"
+          >
+            <GoogleIcon size={14} />
+            <Text className="text-xs font-semibold">Sign in</Text>
+          </Button>
+        )}
       </View>
 
       {/* 1:1 Square Camera & Overlay Wrapper */}

@@ -8,6 +8,7 @@ import ReanimatedSwipeable, {
 
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
+import { useAuth } from '@/context/auth-context';
 import { useCart } from '@/context/cart-context';
 import { useProducts } from '@/context/products-context';
 import { Product } from '@/data/mock-products';
@@ -19,6 +20,7 @@ type ProductCardProps = {
 };
 
 export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
+  const { isAuthenticated } = useAuth();
   const { getVendorById, deleteProduct } = useProducts();
   const { addToCart, selectedVendorId } = useCart();
   const swipeableRef = useRef<SwipeableMethods>(null);
@@ -30,11 +32,13 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
   };
 
   const handleEdit = () => {
+    if (!isAuthenticated) return;
     swipeableRef.current?.close();
     onEdit?.(product);
   };
 
   const handleDelete = () => {
+    if (!isAuthenticated) return;
     swipeableRef.current?.close();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     Alert.alert(
@@ -107,7 +111,8 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
       friction={2}
       rightThreshold={40}
       overshootRight={false}
-      renderRightActions={renderRightActions}
+      enabled={isAuthenticated}
+      renderRightActions={isAuthenticated ? renderRightActions : undefined}
     >
       <Pressable
         onPress={() => onPress(product)}

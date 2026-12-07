@@ -3,6 +3,8 @@ import '@/global.css';
 import { NAV_THEME } from '@/lib/theme';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ThemeProvider } from 'expo-router/react-navigation';
+import { AuthPromptDialog } from '@/components/auth/auth-prompt-dialog';
+import { AuthProvider } from '@/context/auth-context';
 import { CartProvider } from '@/context/cart-context';
 import { ProductsProvider } from '@/context/products-context';
 import { PortalHost } from '@rn-primitives/portal';
@@ -21,15 +23,19 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={NAV_THEME[colorScheme ?? 'light']}>
-        <ProductsProvider>
-          <CartProvider>
-            <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-            <Stack>
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            </Stack>
-            <PortalHost />
-          </CartProvider>
-        </ProductsProvider>
+        <AuthProvider>
+          <ProductsProvider>
+            <CartProvider>
+              <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+              <Stack>
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+              </Stack>
+              <AuthPromptDialog />
+              <PortalHost />
+            </CartProvider>
+          </ProductsProvider>
+        </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );

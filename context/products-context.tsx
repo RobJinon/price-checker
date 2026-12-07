@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
+import { useAuth } from '@/context/auth-context';
 import { Product } from '@/data/mock-products';
 import { Vendor, VendorCategory } from '@/data/mock-vendors';
 import { supabase } from '@/utils/supabase';
@@ -79,9 +80,22 @@ function buildVendorId(name: string, existingIds: Set<string>): string {
 }
 
 export function ProductsProvider({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  const assertAuthenticated = useCallback(async () => {
+    if (!isAuthenticated) {
+      throw new Error('Authentication required. Please sign in with Google.');
+    }
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user) {
+      throw new Error('Your session has expired. Please sign in with Google again.');
+    }
+  }, [isAuthenticated]);
 
   const refreshData = useCallback(async () => {
     setIsLoading(true);
@@ -147,6 +161,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
     vendors.find((v) => v.id === vendorId);
 
   const findOrCreateVendor = async (input: NewVendorInput): Promise<Vendor> => {
+    await assertAuthenticated();
     const cleanName = input.name.trim();
     const existing = vendors.find(
       (v) => v.name.toLowerCase() === cleanName.toLowerCase()
@@ -208,6 +223,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateVendor = async (vendorId: string, input: NewVendorInput) => {
+    await assertAuthenticated();
     const existing = getVendorById(vendorId);
     const updates = {
       name: input.name.trim(),
@@ -231,6 +247,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteVendor = async (vendorId: string) => {
+    await assertAuthenticated();
     const { error: pricesError } = await supabase
       .from('product_prices')
       .delete()
@@ -262,6 +279,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addProduct = async (input: NewProductInput): Promise<Product> => {
+    await assertAuthenticated();
     const normalizedBarcode = input.barcode.trim().toUpperCase();
     const today = new Date().toISOString().split('T')[0];
     const vendor = await findOrCreateVendor({
@@ -318,6 +336,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateProduct = async (productId: string, input: UpdateProductInput) => {
+    await assertAuthenticated();
     const existing = products.find((p) => p.id === productId);
     if (!existing) return;
 
@@ -384,6 +403,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteProduct = async (productId: string) => {
+    await assertAuthenticated();
     const { error: pricesError } = await supabase
       .from('product_prices')
       .delete()
@@ -405,6 +425,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
     price: number,
     packCount = 1
   ) => {
+    await assertAuthenticated();
     const today = new Date().toISOString().split('T')[0];
     const cleanPackCount = Math.max(1, Math.floor(packCount));
     const vendor = await findOrCreateVendor(vendorInput);

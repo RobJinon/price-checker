@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Plus, ShoppingCart } from 'lucide-react-native';
+import { Lock, Plus, ShoppingCart } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, {
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
+import { useAuth } from '@/context/auth-context';
 import { useCart } from '@/context/cart-context';
 import { useProducts } from '@/context/products-context';
 import { Product } from '@/data/mock-products';
@@ -43,6 +44,7 @@ type ProductDetailDialogProps = {
 };
 
 export function ProductDetailDialog({ product, onClose }: ProductDetailDialogProps) {
+  const { isAuthenticated, requireAuth } = useAuth();
   const { products, getVendorById, upsertVendorPrice } = useProducts();
   const { addToCart, selectedVendorId } = useCart();
   const [isAddingPrice, setIsAddingPrice] = useState(false);
@@ -227,17 +229,33 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                         {uniqueStoreCount === 1 ? 'store' : 'stores'} )
                       </Text>
                       <Pressable
-                        onPress={() => setIsAddingPrice(true)}
+                        onPress={() =>
+                          requireAuth(() => setIsAddingPrice(true), 'add or update store prices')
+                        }
                         className="flex-row items-center gap-1 rounded-full bg-secondary px-2.5 py-1 active:opacity-75"
                       >
-                        <Plus size={13} color="#10b981" />
-                        <Text className="text-xs font-semibold text-emerald-500">Add Price</Text>
+                        {isAuthenticated ? (
+                          <Plus size={13} color="#10b981" />
+                        ) : (
+                          <Lock size={12} color="#71717a" />
+                        )}
+                        <Text
+                          className={
+                            isAuthenticated
+                              ? 'text-xs font-semibold text-emerald-500'
+                              : 'text-xs font-semibold text-muted-foreground'
+                          }
+                        >
+                          Add Price
+                        </Text>
                       </Pressable>
                     </View>
 
                     {sortedPrices.length === 0 ? (
                       <Text className="py-2 text-xs text-muted-foreground">
-                        No store prices recorded yet. Tap "Add Price" to add one.
+                        {isAuthenticated
+                          ? 'No store prices recorded yet. Tap "Add Price" to add one.'
+                          : 'No store prices recorded yet. Sign in to add one.'}
                       </Text>
                     ) : (
                       <View className="my-2 gap-2">

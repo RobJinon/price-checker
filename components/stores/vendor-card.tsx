@@ -8,6 +8,7 @@ import { Vendor, VENDOR_CATEGORIES } from '@/data/mock-vendors';
 type VendorCardProps = {
   vendor: Vendor;
   productCount: number;
+  readOnly?: boolean;
   onEdit: (vendor: Vendor) => void;
   onDelete: (vendor: Vendor) => void;
 };
@@ -15,6 +16,7 @@ type VendorCardProps = {
 export function VendorCard({
   vendor,
   productCount,
+  readOnly = false,
   onEdit,
   onDelete,
 }: VendorCardProps) {
@@ -39,20 +41,22 @@ export function VendorCard({
           </View>
         </View>
 
-        <View className="flex-row items-center gap-1.5">
-          <Pressable
-            onPress={() => onEdit(vendor)}
-            className="h-9 w-9 items-center justify-center rounded-lg bg-secondary active:opacity-75"
-          >
-            <Pencil size={15} color="#a1a1aa" />
-          </Pressable>
-          <Pressable
-            onPress={() => onDelete(vendor)}
-            className="h-9 w-9 items-center justify-center rounded-lg bg-destructive/15 active:opacity-75"
-          >
-            <Trash2 size={15} color="#ef4444" />
-          </Pressable>
-        </View>
+        {!readOnly && (
+          <View className="flex-row items-center gap-1.5">
+            <Pressable
+              onPress={() => onEdit(vendor)}
+              className="h-9 w-9 items-center justify-center rounded-lg bg-secondary active:opacity-75"
+            >
+              <Pencil size={15} color="#a1a1aa" />
+            </Pressable>
+            <Pressable
+              onPress={() => onDelete(vendor)}
+              className="h-9 w-9 items-center justify-center rounded-lg bg-destructive/15 active:opacity-75"
+            >
+              <Trash2 size={15} color="#ef4444" />
+            </Pressable>
+          </View>
+        )}
       </View>
 
       {Boolean(vendor.location) && (

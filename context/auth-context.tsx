@@ -1,0 +1,286 @@
+import { Session, User } from '@supabase/supabase-js';
+import { makeRedirectUri } from 'expo-auth-session';
+import * as Haptics from 'expo-haptics';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Alert, Platform } from 'react-native';
+
+import { supabase } from '@/utils/supabase';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const APP_SCHEMES = ['price-checker-dev', 'price-checker-alpha', 'price-checker'] as const;
+
+async function resolveRedirectUri(): Promise<string> {
+  if (Platform.OS === 'web') {
+    return makeRedirectUri({ path: 'auth/callback' });
+  }
+
+  if (__DEV__) {
+    const devUrl = 'price-checker-dev://auth/callback';
+    try {
+      if (await Linking.canOpenURL(devUrl)) {
+        return devUrl;
+      }
+    } catch {
+      // Fall through to default resolution
+    }
+  }
+
+  const defaultUrl = makeRedirectUri({ path: 'auth/callback' });
+  try {
+    if (await Linking.canOpenURL(defaultUrl)) {
+      return defaultUrl;
+    }
+  } catch {
+    // Fall through to checking known variant schemes
+  }
+
+  for (const scheme of APP_SCHEMES) {
+    const candidate = `${scheme}://auth/callback`;
+    try {
+      if (await Linking.canOpenURL(candidate)) {
+        return candidate;
+      }
+    } catch {
+      // Continue checking remaining schemes
+    }
+  }
+
+  return defaultUrl;
+}
+
+type AuthPromptState = {
+  open: boolean;
+  feature?: string;
+};
+
+type AuthContextValue = {
+  session: Session | null;
+  user: User | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  isSigningIn: boolean;
+  authPrompt: AuthPromptState;
+  signInWithGoogle: () => Promise<boolean>;
+  signOut: () => Promise<void>;
+  openAuthPrompt: (feature?: string) => void;
+  closeAuthPrompt: () => void;
+  requireAuth: (action: () => void, feature?: string) => void;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+function parseCallbackParams(url: string): Record<string, string> {
+  const params: Record<string, string> = {};
+  const extract = (segment: string) => {
+    if (!segment) return;
+    for (const pair of segment.split('&')) {
+      if (!pair) continue;
+      const eqIdx = pair.indexOf('=');
+      if (eqIdx === -1) continue;
+      const key = decodeURIComponent(pair.slice(0, eqIdx));
+      const value = decodeURIComponent(pair.slice(eqIdx + 1).replace(/\+/g, ' '));
+      params[key] = value;
+    }
+  };
+
+  const hashIdx = url.indexOf('#');
+  const withoutHash = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+  const hashPart = hashIdx >= 0 ? url.slice(hashIdx + 1) : '';
+  const queryIdx = withoutHash.indexOf('?');
+  const queryPart = queryIdx >= 0 ? withoutHash.slice(queryIdx + 1) : '';
+
+  extract(queryPart);
+  extract(hashPart);
+
+  return params;
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [authPrompt, setAuthPrompt] = useState<AuthPromptState>({ open: false });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) {
+          console.error('Failed to restore Supabase auth session:', error);
+        }
+        if (isMounted) {
+          setSession(data.session ?? null);
+          setIsLoading(false);
+        }
+      })
+      .catch((error) => {
+        console.error('Unexpected error restoring auth session:', error);
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (nextSession?.user) {
+        setAuthPrompt({ open: false });
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const openAuthPrompt = useCallback((feature?: string) => {
+    setAuthPrompt({ open: true, feature });
+  }, []);
+
+  const closeAuthPrompt = useCallback(() => {
+    setAuthPrompt({ open: false });
+  }, []);
+
+  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
+    if (isSigningIn) return false;
+    setIsSigningIn(true);
+
+    try {
+      const redirectTo = await resolveRedirectUri();
+      if (__DEV__) {
+        console.log('[Auth] OAuth redirectTo:', redirectTo);
+      }
+
+      if (Platform.OS === 'web') {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo,
+            queryParams: {
+              access_type: 'offline',
+              prompt: 'select_account',
+            },
+          },
+        });
+
+        if (error) throw error;
+        return true;
+      }
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'select_account',
+          },
+        },
+      });
+
+      if (error) throw error;
+      if (!data?.url) {
+        throw new Error('Could not start Google sign-in. No OAuth URL was returned.');
+      }
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+
+      if (result.type !== 'success' || !result.url) {
+        return false;
+      }
+
+      const params = parseCallbackParams(result.url);
+
+      if (params.error) {
+        throw new Error(params.error_description || params.error);
+      }
+
+      if (params.code) {
+        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(params.code);
+        if (exchangeError) throw exchangeError;
+      } else if (params.access_token && params.refresh_token) {
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: params.access_token,
+          refresh_token: params.refresh_token,
+        });
+        if (sessionError) throw sessionError;
+      } else {
+        throw new Error('Google sign-in completed without returning session credentials.');
+      }
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setAuthPrompt({ open: false });
+      return true;
+    } catch (error) {
+      console.error('Google sign-in failed:', error);
+      const message =
+        error instanceof Error ? error.message : 'Unable to sign in with Google. Please try again.';
+      Alert.alert('Sign-In Failed', message);
+      return false;
+    } finally {
+      setIsSigningIn(false);
+    }
+  }, [isSigningIn]);
+
+  const signOut = useCallback(async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error('Sign-out failed:', error);
+      const message = error instanceof Error ? error.message : 'Could not sign out. Please try again.';
+      Alert.alert('Sign-Out Failed', message);
+    }
+  }, []);
+
+  const isAuthenticated = Boolean(session?.user);
+
+  const requireAuth = useCallback(
+    (action: () => void, feature?: string) => {
+      if (isAuthenticated) {
+        action();
+      } else {
+        Haptics.selectionAsync();
+        openAuthPrompt(feature);
+      }
+    },
+    [isAuthenticated, openAuthPrompt]
+  );
+
+  return (
+    <AuthContext.Provider
+      value={{
+        session,
+        user: session?.user ?? null,
+        isAuthenticated,
+        isLoading,
+        isSigningIn,
+        authPrompt,
+        signInWithGoogle,
+        signOut,
+        openAuthPrompt,
+        closeAuthPrompt,
+        requireAuth,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}
