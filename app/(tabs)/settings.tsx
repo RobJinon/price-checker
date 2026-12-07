@@ -1,4 +1,14 @@
-import { CheckCircle2, Lock, LogOut, Settings, ShieldCheck, User } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import {
+  CheckCircle2,
+  Clock,
+  Lock,
+  LogOut,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+  User,
+} from 'lucide-react-native';
 import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -21,7 +31,18 @@ function getInitials(name?: string, email?: string): string {
 }
 
 export default function SettingsScreen() {
-  const { user, isAuthenticated, isLoading, isSigningIn, signInWithGoogle, signOut } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isApproved,
+    canEdit,
+    isLoading,
+    isCheckingApproval,
+    isSigningIn,
+    signInWithGoogle,
+    signOut,
+    refreshApproval,
+  } = useAuth();
 
   const displayName =
     (user?.user_metadata?.full_name as string | undefined) ||
@@ -30,6 +51,17 @@ export default function SettingsScreen() {
   const avatarUrl =
     (user?.user_metadata?.avatar_url as string | undefined) ||
     (user?.user_metadata?.picture as string | undefined);
+
+  const isPendingApproval = isAuthenticated && !isApproved;
+
+  const handleRefreshApproval = async () => {
+    const approved = await refreshApproval();
+    Haptics.notificationAsync(
+      approved
+        ? Haptics.NotificationFeedbackType.Success
+        : Haptics.NotificationFeedbackType.Warning
+    );
+  };
 
   const handleSignOut = () => {
     Alert.alert(
@@ -49,11 +81,30 @@ export default function SettingsScreen() {
   };
 
   const accessItems = [
-    { label: 'Scan barcodes & compare prices', unlocked: true },
-    { label: 'Use shopping cart & calculate totals', unlocked: true },
-    { label: 'Browse saved products & stores', unlocked: true },
-    { label: 'Add, edit & delete products, stores, and prices', unlocked: isAuthenticated },
+    { label: 'Scan barcodes & compare prices', status: 'unlocked' as const },
+    { label: 'Use shopping cart & calculate totals', status: 'unlocked' as const },
+    { label: 'Browse saved products & stores', status: 'unlocked' as const },
+    {
+      label: 'Add, edit & delete products, stores, and prices',
+      status: canEdit
+        ? ('unlocked' as const)
+        : isPendingApproval
+          ? ('pending' as const)
+          : ('locked' as const),
+    },
   ];
+
+  const badgeLabel = canEdit
+    ? 'Full Access'
+    : isPendingApproval
+      ? 'Pending Approval'
+      : 'Guest Mode';
+
+  const accountDescription = canEdit
+    ? 'Signed in and approved. All catalog management features are unlocked.'
+    : isPendingApproval
+      ? 'Signed in with Google. Your account is waiting for approval to edit products and stores.'
+      : 'Sign in with Google to add, edit, and delete products, stores, and prices.';
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
@@ -77,24 +128,28 @@ export default function SettingsScreen() {
               <CardTitle className="text-base">Account</CardTitle>
               <Badge
                 variant={isAuthenticated ? 'default' : 'secondary'}
-                className={isAuthenticated ? 'bg-emerald-500/15' : undefined}
+                className={
+                  canEdit
+                    ? 'bg-emerald-500/15'
+                    : isPendingApproval
+                      ? 'bg-amber-500/15'
+                      : undefined
+                }
               >
                 <Text
                   className={
-                    isAuthenticated
+                    canEdit
                       ? 'text-xs font-semibold text-emerald-500'
-                      : 'text-xs font-medium text-muted-foreground'
+                      : isPendingApproval
+                        ? 'text-xs font-semibold text-amber-500'
+                        : 'text-xs font-medium text-muted-foreground'
                   }
                 >
-                  {isAuthenticated ? 'Full Access' : 'Guest Mode'}
+                  {badgeLabel}
                 </Text>
               </Badge>
             </View>
-            <CardDescription>
-              {isAuthenticated
-                ? 'Signed in with Google. All catalog management features are unlocked.'
-                : 'Sign in with Google to add, edit, and delete products, stores, and prices.'}
-            </CardDescription>
+            <CardDescription>{accountDescription}</CardDescription>
           </CardHeader>
 
           <CardContent className="gap-4 px-5">
@@ -105,7 +160,12 @@ export default function SettingsScreen() {
             ) : isAuthenticated && user ? (
               <>
                 <View className="flex-row items-center gap-3">
-                  <Avatar alt={displayName} className="size-12 border border-border">
+                  <Avatar
+                    alt={displayName}
+                    className={`size-12 border ${
+                      canEdit ? 'border-emerald-500/40' : 'border-amber-500/40'
+                    }`}
+                  >
                     {avatarUrl ? <AvatarImage source={{ uri: avatarUrl }} /> : null}
                     <AvatarFallback>
                       <Text className="text-sm font-bold text-foreground">
@@ -125,6 +185,40 @@ export default function SettingsScreen() {
                     )}
                   </View>
                 </View>
+
+                {isPendingApproval && (
+                  <View className="gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+                    <View className="flex-row items-start gap-2.5">
+                      <Clock size={16} color="#f59e0b" style={{ marginTop: 2 }} />
+                      <View className="flex-1 gap-0.5">
+                        <Text className="text-xs font-semibold text-amber-500">
+                          Awaiting Admin Approval
+                        </Text>
+                        <Text className="text-xs leading-4 text-muted-foreground">
+                          Catalog edits are restricted to approved accounts. Once your email is
+                          approved, tap Refresh Status below.
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onPress={handleRefreshApproval}
+                      disabled={isCheckingApproval}
+                      className="w-full flex-row items-center justify-center gap-2"
+                    >
+                      {isCheckingApproval ? (
+                        <ActivityIndicator size="small" color="#f59e0b" />
+                      ) : (
+                        <RefreshCw size={14} color="#f59e0b" />
+                      )}
+                      <Text className="text-xs font-semibold">
+                        {isCheckingApproval ? 'Checking Status...' : 'Refresh Status'}
+                      </Text>
+                    </Button>
+                  </View>
+                )}
 
                 <Separator />
 
@@ -183,14 +277,16 @@ export default function SettingsScreen() {
           <CardContent className="gap-2.5 px-5">
             {accessItems.map((item) => (
               <View key={item.label} className="flex-row items-center gap-2.5">
-                {item.unlocked ? (
+                {item.status === 'unlocked' ? (
                   <CheckCircle2 size={16} color="#10b981" />
+                ) : item.status === 'pending' ? (
+                  <Clock size={15} color="#f59e0b" />
                 ) : (
                   <Lock size={15} color="#71717a" />
                 )}
                 <Text
                   className={
-                    item.unlocked
+                    item.status === 'unlocked'
                       ? 'flex-1 text-sm text-foreground'
                       : 'flex-1 text-sm text-muted-foreground'
                   }

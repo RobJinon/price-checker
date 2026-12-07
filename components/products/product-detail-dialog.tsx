@@ -44,7 +44,7 @@ type ProductDetailDialogProps = {
 };
 
 export function ProductDetailDialog({ product, onClose }: ProductDetailDialogProps) {
-  const { isAuthenticated, requireAuth } = useAuth();
+  const { isAuthenticated, canEdit, requireAuth } = useAuth();
   const { products, getVendorById, upsertVendorPrice } = useProducts();
   const { addToCart, selectedVendorId } = useCart();
   const [isAddingPrice, setIsAddingPrice] = useState(false);
@@ -234,14 +234,14 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                         }
                         className="flex-row items-center gap-1 rounded-full bg-secondary px-2.5 py-1 active:opacity-75"
                       >
-                        {isAuthenticated ? (
+                        {canEdit ? (
                           <Plus size={13} color="#10b981" />
                         ) : (
                           <Lock size={12} color="#71717a" />
                         )}
                         <Text
                           className={
-                            isAuthenticated
+                            canEdit
                               ? 'text-xs font-semibold text-emerald-500'
                               : 'text-xs font-semibold text-muted-foreground'
                           }
@@ -253,9 +253,11 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
 
                     {sortedPrices.length === 0 ? (
                       <Text className="py-2 text-xs text-muted-foreground">
-                        {isAuthenticated
+                        {canEdit
                           ? 'No store prices recorded yet. Tap "Add Price" to add one.'
-                          : 'No store prices recorded yet. Sign in to add one.'}
+                          : isAuthenticated
+                            ? 'No store prices recorded yet. Approval is required to add prices.'
+                            : 'No store prices recorded yet. Sign in to add one.'}
                       </Text>
                     ) : (
                       <View className="my-2 gap-2">

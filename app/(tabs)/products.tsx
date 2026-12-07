@@ -20,7 +20,7 @@ const THEME_ICONS = {
 };
 
 export default function ProductsScreen() {
-  const { isAuthenticated, requireAuth } = useAuth();
+  const { isAuthenticated, canEdit, requireAuth } = useAuth();
   const { products, vendors, getVendorById } = useProducts();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -79,7 +79,7 @@ export default function ProductsScreen() {
         <View className="flex-row items-center gap-2">
           <Button
             size="sm"
-            variant={isAuthenticated ? 'default' : 'outline'}
+            variant={canEdit ? 'default' : 'outline'}
             onPress={() =>
               requireAuth(() => {
                 setEditingProduct(null);
@@ -87,7 +87,7 @@ export default function ProductsScreen() {
               }, 'add new products')
             }
           >
-            {isAuthenticated ? <Plus size={16} /> : <Lock size={14} color="#71717a" />}
+            {canEdit ? <Plus size={16} /> : <Lock size={14} color="#71717a" />}
             <Text>Add Product</Text>
           </Button>
         </View>
@@ -177,7 +177,7 @@ export default function ProductsScreen() {
             product={item}
             onPress={setSelectedProduct}
             onEdit={
-              isAuthenticated
+              canEdit
                 ? (product) => {
                     setEditingProduct(product);
                     setIsAddOpen(true);
@@ -191,9 +191,11 @@ export default function ProductsScreen() {
             <Package size={36} color="#71717a" />
             <Text className="text-base font-semibold text-foreground">No products found</Text>
             <Text className="text-center text-xs text-muted-foreground">
-              {isAuthenticated
+              {canEdit
                 ? 'Scan a barcode or tap "Add Product" to track an item.'
-                : 'Try clearing your search filter or sign in to add new products.'}
+                : isAuthenticated
+                  ? 'Try clearing your search filter. Approval is required to add products.'
+                  : 'Try clearing your search filter or sign in to add new products.'}
             </Text>
           </View>
         }
@@ -207,7 +209,7 @@ export default function ProductsScreen() {
 
       {/* Manual Add / Edit Product Dialog */}
       <ManualAddProductDialog
-        open={isAuthenticated && isAddOpen}
+        open={canEdit && isAddOpen}
         product={editingProduct}
         onClose={() => {
           setIsAddOpen(false);
