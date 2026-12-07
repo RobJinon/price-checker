@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
 import {
@@ -15,14 +15,14 @@ import { Text } from '@/components/ui/text';
 
 type ShowAlertOptions = {
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel?: string;
   destructive?: boolean;
 };
 
 type ShowConfirmOptions = {
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
@@ -33,14 +33,14 @@ type DialogState =
   | {
       kind: 'alert';
       title: string;
-      description: string;
+      description: ReactNode;
       confirmLabel: string;
       destructive: boolean;
     }
   | {
       kind: 'confirm';
       title: string;
-      description: string;
+      description: ReactNode;
       confirmLabel: string;
       cancelLabel: string;
       destructive: boolean;
@@ -127,7 +127,9 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
                   onPress={handleClose}
                   className="flex-1"
                 >
-                  <Text>{dialog.cancelLabel}</Text>
+                  <Text className="text-center">
+                    {dialog.cancelLabel}
+                  </Text>
                 </AlertDialogCancel>
               )}
 
@@ -146,7 +148,7 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
                     color={dialog.destructive ? '#ffffff' : '#10b981'}
                   />
                 ) : (
-                  <Text className={dialog.destructive ? 'font-semibold text-white' : undefined}>
+                  <Text className={dialog.destructive ? 'font-semibold text-white text-center' : undefined}>
                     {dialog.confirmLabel}
                   </Text>
                 )}
