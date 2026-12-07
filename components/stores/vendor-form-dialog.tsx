@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { Pressable, ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +17,7 @@ import { Text } from '@/components/ui/text';
 import { Textarea } from '@/components/ui/textarea';
 import { NewVendorInput, useProducts } from '@/context/products-context';
 import { Vendor, VENDOR_CATEGORIES, VendorCategory } from '@/data/mock-vendors';
+import { useKeyboardDialogOffset } from '@/hooks/use-keyboard-dialog-offset';
 
 
 type VendorFormDialogProps = {
@@ -36,35 +33,15 @@ export function VendorFormDialog({
 }: VendorFormDialogProps) {
   const { vendors, addVendor, updateVendor } = useProducts();
   const scrollViewRef = useRef<ScrollView>(null);
-  const keyboardOffset = useSharedValue(0);
+  const { animatedDialogStyle, resetKeyboardOffset } = useKeyboardDialogOffset();
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<VendorCategory>('supermarket');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
 
-  const animatedDialogStyle = useAnimatedStyle(() => ({
-    marginBottom: keyboardOffset.value,
-  }));
-
   useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent, (e) => {
-      keyboardOffset.value = withTiming(e.endCoordinates.height, { duration: 250 });
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      keyboardOffset.value = withTiming(0, { duration: 200 });
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  useEffect(() => {
+    resetKeyboardOffset();
     if (editingVendor) {
       setName(editingVendor.name);
       setCategory(editingVendor.category);
@@ -76,7 +53,7 @@ export function VendorFormDialog({
       setLocation('');
       setDescription('');
     }
-  }, [editingVendor, open]);
+  }, [editingVendor, open, resetKeyboardOffset]);
 
   const trimmedName = name.trim();
   const isDuplicateName = vendors.some(
