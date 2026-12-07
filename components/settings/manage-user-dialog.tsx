@@ -162,7 +162,16 @@ export function ManageUserDialog({
   const handleConfirmBan = () => {
     showConfirm({
       title: 'Ban User',
-      description: `Ban ${targetUser.full_name || targetUser.email}? Their active sessions will be revoked and they will be blocked from signing in or making changes.`,
+      description: (
+        <>
+          Ban{' '}
+          <Text className="font-semibold text-foreground">
+            {targetUser.full_name || targetUser.email}
+          </Text>
+          ? Their active sessions will be revoked and they will be blocked from signing in or
+          making changes.
+        </>
+      ),
       confirmLabel: 'Ban User',
       destructive: true,
       onConfirm: () => runAccessUpdate('banned'),
@@ -172,7 +181,15 @@ export function ManageUserDialog({
   const handleConfirmDelete = () => {
     showConfirm({
       title: 'Delete User Permanently',
-      description: `Permanently remove ${targetUser.full_name || targetUser.email} from approved users and Supabase Auth? This cannot be undone.`,
+      description: (
+        <>
+          Permanently remove{' '}
+          <Text className="font-bold text-foreground">
+            {targetUser.full_name || targetUser.email}
+          </Text>{' '}
+          from approved users and Supabase Auth? This cannot be undone.
+        </>
+      ),
       confirmLabel: 'Delete User',
       destructive: true,
       onConfirm: async () => {
