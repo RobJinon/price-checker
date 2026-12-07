@@ -4,8 +4,9 @@ import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
+import { useAlertDialog } from '@/context/alert-dialog-context';
 import { supabase } from '@/utils/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -86,7 +87,19 @@ export function formatRoleLabel(role: UserRole | null | undefined): string {
 type AuthPromptState = {
   open: boolean;
   feature?: string;
+  mode?: 'default' | 'banned';
 };
+
+function isBannedAuthError(code?: string | null, message?: string | null): boolean {
+  const normalizedCode = (code ?? '').toLowerCase();
+  const normalizedMessage = (message ?? '').toLowerCase();
+  return (
+    normalizedCode === 'user_banned' ||
+    normalizedMessage.includes('user is banned') ||
+    normalizedMessage.includes('user_banned') ||
+    normalizedMessage.includes('banned')
+  );
+}
 
 type AuthContextValue = {
   session: Session | null;
@@ -139,6 +152,7 @@ function parseCallbackParams(url: string): Record<string, string> {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { showAlert } = useAlertDialog();
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<UserRole | null>(null);
   const [accessStatus, setAccessStatus] = useState<UserAccessStatus | null>(null);
@@ -168,6 +182,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (approved && !banned) {
           setAuthPrompt({ open: false });
+        } else if (banned) {
+          setAuthPrompt({ open: true, mode: 'banned' });
         }
         return approved && !banned;
       }
@@ -270,6 +286,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsSigningIn(true);
 
     try {
+      // Log out any currently active user before switching accounts
+      if (session?.user) {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) {
+          await supabase.auth.signOut({ scope: 'local' });
+        }
+        setSession(null);
+        setIsApproved(false);
+        setIsBanned(false);
+        setRole(null);
+        setAccessStatus(null);
+      }
+
       const redirectTo = await resolveRedirectUri();
       if (__DEV__) {
         console.log('[Auth] OAuth redirectTo:', redirectTo);
@@ -317,36 +346,84 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const params = parseCallbackParams(result.url);
 
       if (params.error) {
+        if (isBannedAuthError(params.error_code, params.error_description || params.error)) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          setAuthPrompt({ open: true, mode: 'banned' });
+          return false;
+        }
         throw new Error(params.error_description || params.error);
       }
 
       if (params.code) {
         const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(params.code);
-        if (exchangeError) throw exchangeError;
+        if (exchangeError) {
+          if (
+            isBannedAuthError(
+              (exchangeError as { code?: string }).code,
+              exchangeError.message
+            )
+          ) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            setAuthPrompt({ open: true, mode: 'banned' });
+            return false;
+          }
+          throw exchangeError;
+        }
       } else if (params.access_token && params.refresh_token) {
         const { error: sessionError } = await supabase.auth.setSession({
           access_token: params.access_token,
           refresh_token: params.refresh_token,
         });
-        if (sessionError) throw sessionError;
+        if (sessionError) {
+          if (
+            isBannedAuthError(
+              (sessionError as { code?: string }).code,
+              sessionError.message
+            )
+          ) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            setAuthPrompt({ open: true, mode: 'banned' });
+            return false;
+          }
+          throw sessionError;
+        }
       } else {
         throw new Error('Google sign-in completed without returning session credentials.');
       }
 
+      setAuthPrompt((prev) => ({ ...prev, mode: 'default' }));
       const approved = await refreshApproval();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setAuthPrompt((prev) => (approved || !prev.feature ? { open: false } : prev));
+      setAuthPrompt((prev) => {
+        if (prev.mode === 'banned') return prev;
+        return approved || !prev.feature ? { open: false } : prev;
+      });
       return true;
     } catch (error) {
-      console.error('Google sign-in failed:', error);
+      const errorCode =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code ?? '')
+          : undefined;
       const message =
         error instanceof Error ? error.message : 'Unable to sign in with Google. Please try again.';
-      Alert.alert('Sign-In Failed', message);
+
+      if (isBannedAuthError(errorCode, message)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        setAuthPrompt({ open: true, mode: 'banned' });
+        return false;
+      }
+
+      console.warn('Google sign-in failed:', message);
+      showAlert({
+        title: 'Sign-In Failed',
+        description: message,
+        destructive: true,
+      });
       return false;
     } finally {
       setIsSigningIn(false);
     }
-  }, [isSigningIn, refreshApproval]);
+  }, [isSigningIn, session?.user, refreshApproval, showAlert]);
 
   const signOut = useCallback(async () => {
     try {
@@ -358,11 +435,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessStatus(null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
-      console.error('Sign-out failed:', error);
-      const message = error instanceof Error ? error.message : 'Could not sign out. Please try again.';
-      Alert.alert('Sign-Out Failed', message);
+      const message =
+        error instanceof Error ? error.message : 'Could not sign out. Please try again.';
+      console.warn('Sign-out failed:', message);
+      showAlert({
+        title: 'Sign-Out Failed',
+        description: message,
+        destructive: true,
+      });
     }
-  }, []);
+  }, [showAlert]);
 
   const isAuthenticated = Boolean(session?.user);
   const canEdit = isAuthenticated && isApproved && !isBanned;

@@ -1,13 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { Barcode, Pencil, ShoppingCart, Store, Trash2 } from 'lucide-react-native';
 import { useRef } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import ReanimatedSwipeable, {
   SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
+import { useAlertDialog } from '@/context/alert-dialog-context';
 import { useAuth } from '@/context/auth-context';
 import { useCart } from '@/context/cart-context';
 import { useProducts } from '@/context/products-context';
@@ -20,6 +21,7 @@ type ProductCardProps = {
 };
 
 export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
+  const { showAlert, showConfirm } = useAlertDialog();
   const { canEdit } = useAuth();
   const { getVendorById, deleteProduct } = useProducts();
   const { addToCart, selectedVendorId } = useCart();
@@ -41,25 +43,24 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
     if (!canEdit) return;
     swipeableRef.current?.close();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    Alert.alert(
-      'Delete Product',
-      `Remove "${product.name}" from your saved products?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteProduct(product.id);
-            } catch (error) {
-              console.error('Failed to delete product:', error);
-              Alert.alert('Error', 'Could not delete product. Please try again.');
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Delete Product',
+      description: `Remove "${product.name}" from your saved products?`,
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await deleteProduct(product.id);
+        } catch (error) {
+          console.warn('Failed to delete product:', error);
+          showAlert({
+            title: 'Error',
+            description: 'Could not delete product. Please try again.',
+            destructive: true,
+          });
+        }
+      },
+    });
   };
 
   const sortedPrices = [...product.prices]

@@ -13,7 +13,6 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -30,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { useAlertDialog } from '@/context/alert-dialog-context';
 import { formatRoleLabel, useAuth, UserAccessStatus, UserRole } from '@/context/auth-context';
 import { supabase } from '@/utils/supabase';
 
@@ -59,6 +59,7 @@ function getRoleBadgeStyle(role: UserRole): { bg: string; text: string } {
 
 export default function UserManagementScreen() {
   const router = useRouter();
+  const { showAlert } = useAlertDialog();
   const { user: currentUser, canManageUsers } = useAuth();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -140,11 +141,12 @@ export default function UserManagementScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await loadUsers(true);
     } catch (error) {
-      console.error('Quick approve failed:', error);
-      Alert.alert(
-        'Approval Failed',
-        error instanceof Error ? error.message : 'Could not approve user.'
-      );
+      console.warn('Quick approve failed:', error);
+      showAlert({
+        title: 'Approval Failed',
+        description: error instanceof Error ? error.message : 'Could not approve user.',
+        destructive: true,
+      });
     } finally {
       setQuickApprovingEmail(null);
     }
