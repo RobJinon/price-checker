@@ -15,6 +15,7 @@ type VendorCardProps = {
   vendor: Vendor;
   productCount: number;
   readOnly?: boolean;
+  canDelete?: boolean;
   onEdit: (vendor: Vendor) => void;
   onDelete: (vendor: Vendor) => void;
 };
@@ -23,12 +24,14 @@ export function VendorCard({
   vendor,
   productCount,
   readOnly = false,
+  canDelete,
   onEdit,
   onDelete,
 }: VendorCardProps) {
-  const { canEdit } = useAuth();
+  const { canEdit, canDeleteVendor } = useAuth();
   const swipeableRef = useRef<SwipeableMethods>(null);
   const swipeEnabled = canEdit && !readOnly;
+  const deleteEnabled = swipeEnabled && (canDelete ?? canDeleteVendor);
 
   const categoryLabel =
     VENDOR_CATEGORIES.find((c) => c.value === vendor.category)?.label ?? vendor.category;
@@ -40,7 +43,7 @@ export function VendorCard({
   };
 
   const handleDelete = () => {
-    if (!swipeEnabled) return;
+    if (!deleteEnabled) return;
     swipeableRef.current?.close();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     onDelete(vendor);
@@ -51,20 +54,24 @@ export function VendorCard({
       <Pressable
         onPress={handleEdit}
         accessibilityLabel="Edit store"
-        className="w-16 items-center justify-center gap-1 rounded-l-xl bg-secondary active:opacity-80"
+        className={`w-16 items-center justify-center gap-1 bg-secondary active:opacity-80 ${
+          deleteEnabled ? 'rounded-l-xl' : 'rounded-xl'
+        }`}
       >
         <Pencil size={16} color="#e4e4e7" />
         <Text className="text-[11px] font-semibold text-secondary-foreground">Edit</Text>
       </Pressable>
 
-      <Pressable
-        onPress={handleDelete}
-        accessibilityLabel="Delete store"
-        className="w-16 items-center justify-center gap-1 rounded-r-xl bg-destructive active:opacity-80"
-      >
-        <Trash2 size={16} color="#ffffff" />
-        <Text className="text-[11px] font-semibold text-white">Delete</Text>
-      </Pressable>
+      {deleteEnabled && (
+        <Pressable
+          onPress={handleDelete}
+          accessibilityLabel="Delete store"
+          className="w-16 items-center justify-center gap-1 rounded-r-xl bg-destructive active:opacity-80"
+        >
+          <Trash2 size={16} color="#ffffff" />
+          <Text className="text-[11px] font-semibold text-white">Delete</Text>
+        </Pressable>
+      )}
     </View>
   );
 

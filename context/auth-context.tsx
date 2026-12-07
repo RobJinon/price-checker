@@ -63,9 +63,9 @@ export const ROLE_RANK: Record<UserRole, number> = {
 };
 
 export const ROLE_OPTIONS: { value: UserRole; label: string; description: string }[] = [
-  { value: 'editor', label: 'Editor', description: 'Can add, edit & delete products, stores, and prices' },
-  { value: 'admin', label: 'Admin', description: 'Catalog access + can manage Editors and new users' },
-  { value: 'developer', label: 'Developer', description: 'Catalog access + can manage Admins & Editors' },
+  { value: 'editor', label: 'Editor', description: 'Can add & edit products, stores, and prices' },
+  { value: 'admin', label: 'Admin', description: 'Can edit/delete catalog items & manage Editors' },
+  { value: 'developer', label: 'Developer', description: 'Can edit/delete catalog items & manage Admins/Editors' },
   { value: 'owner', label: 'Owner', description: 'Full access including managing all roles' },
 ];
 
@@ -110,6 +110,8 @@ type AuthContextValue = {
   isApproved: boolean;
   isBanned: boolean;
   canEdit: boolean;
+  canDeleteProduct: boolean;
+  canDeleteVendor: boolean;
   canManageUsers: boolean;
   isLoading: boolean;
   isCheckingApproval: boolean;
@@ -450,6 +452,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const canEdit = isAuthenticated && isApproved && !isBanned;
   const canManageUsers =
     canEdit && (role === 'owner' || role === 'developer' || role === 'admin');
+  const canDeleteProduct = canManageUsers;
+  const canDeleteVendor = canManageUsers;
 
   const requireAuth = useCallback(
     (action: () => void, feature?: string) => {
@@ -474,6 +478,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isApproved,
         isBanned,
         canEdit,
+        canDeleteProduct,
+        canDeleteVendor,
         canManageUsers,
         isLoading,
         isCheckingApproval,

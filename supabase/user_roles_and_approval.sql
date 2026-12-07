@@ -331,3 +331,40 @@ $$;
 
 revoke all on function public.admin_delete_user(text) from public;
 grant execute on function public.admin_delete_user(text) to authenticated;
+
+-- 9. Restrict vendor deletion to approved Owner, Developer, or Admin accounts
+create or replace function public.can_delete_vendor()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select auth.uid() is not null
+    and exists (
+      select 1
+      from public.approved_users a
+      where a.email = lower(coalesce(auth.jwt() ->> 'email', ''))
+        and a.status = 'approved'
+        and a.role in ('owner', 'developer', 'admin')
+    );
+$$;
+
+revoke all on function public.can_delete_vendor() from public;
+grant execute on function public.can_delete_vendor() to authenticated;
+
+drop policy if exists "Approved delete vendors" on public.vendors;
+create policy "Approved delete vendors"
+  on public.vendors for delete to authenticated
+  using (public.can_delete_vendor());
+
+drop policy if exists "Approved delete products" on public.products;
+create policy "Approved delete products"
+  on public.products for delete to authenticated
+  using (public.can_delete_vendor());
+
+drop policy if exists "Approved delete product_prices" on public.product_prices;
+create policy "Approved delete product_prices"
+  on public.product_prices for delete to authenticated
+  using (public.can_delete_vendor());
+

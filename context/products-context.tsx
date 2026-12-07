@@ -80,7 +80,7 @@ function buildVendorId(name: string, existingIds: Set<string>): string {
 }
 
 export function ProductsProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, canEdit } = useAuth();
+  const { isAuthenticated, canEdit, canDeleteProduct, canDeleteVendor } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -251,6 +251,9 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
 
   const deleteVendor = async (vendorId: string) => {
     await assertAuthenticated();
+    if (!canDeleteVendor) {
+      throw new Error('Only Owner, Developer, or Admin accounts can delete stores.');
+    }
     const { error: pricesError } = await supabase
       .from('product_prices')
       .delete()
@@ -407,6 +410,9 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
 
   const deleteProduct = async (productId: string) => {
     await assertAuthenticated();
+    if (!canDeleteProduct) {
+      throw new Error('Only Owner, Developer, or Admin accounts can delete products.');
+    }
     const { error: pricesError } = await supabase
       .from('product_prices')
       .delete()
