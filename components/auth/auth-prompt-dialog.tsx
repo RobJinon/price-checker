@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Ban, Clock, Lock, RefreshCw } from 'lucide-react-native';
+import { ArrowLeftRight, Ban, Clock, Lock, RefreshCw } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -114,15 +114,32 @@ export function AuthPromptDialog() {
 
         <DialogFooter className="mt-2 flex-col gap-2">
           {isAccountBanned ? (
-            <Button variant="outline" onPress={closeAuthPrompt} className="w-full">
-              <Text>Close</Text>
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                onPress={signInWithGoogle}
+                disabled={isSigningIn}
+                className="w-full flex-row items-center justify-center gap-2"
+              >
+                {isSigningIn ? (
+                  <ActivityIndicator size="small" color="#10b981" />
+                ) : (
+                  <ArrowLeftRight size={15} color="#a1a1aa" />
+                )}
+                <Text className="font-semibold">
+                  {isSigningIn ? 'Switching...' : 'Switch User'}
+                </Text>
+              </Button>
+              <Button variant="ghost" disabled={isSigningIn} onPress={closeAuthPrompt} className="w-full">
+                <Text className="text-muted-foreground">Close</Text>
+              </Button>
+            </>
           ) : isPendingApproval ? (
             <>
               <Button
                 variant="outline"
                 onPress={handleCheckStatus}
-                disabled={isCheckingApproval}
+                disabled={isCheckingApproval || isSigningIn}
                 className="w-full flex-row items-center justify-center gap-2"
               >
                 {isCheckingApproval ? (
@@ -136,8 +153,24 @@ export function AuthPromptDialog() {
               </Button>
 
               <Button
+                variant="secondary"
+                onPress={signInWithGoogle}
+                disabled={isCheckingApproval || isSigningIn}
+                className="w-full flex-row items-center justify-center gap-2"
+              >
+                {isSigningIn ? (
+                  <ActivityIndicator size="small" color="#10b981" />
+                ) : (
+                  <ArrowLeftRight size={15} color="#a1a1aa" />
+                )}
+                <Text className="font-semibold">
+                  {isSigningIn ? 'Switching...' : 'Switch User'}
+                </Text>
+              </Button>
+
+              <Button
                 variant="ghost"
-                disabled={isCheckingApproval}
+                disabled={isCheckingApproval || isSigningIn}
                 onPress={closeAuthPrompt}
                 className="w-full"
               >

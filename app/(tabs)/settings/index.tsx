@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
+  ArrowLeftRight,
   Ban,
   CheckCircle2,
   ChevronRight,
@@ -330,14 +331,33 @@ export default function SettingsScreen() {
 
                 <Separator />
 
-                <Button
-                  variant="outline"
-                  onPress={handleSignOut}
-                  className="w-full flex-row items-center justify-center gap-2"
-                >
-                  <LogOut size={16} color="#ef4444" />
-                  <Text className="font-semibold text-destructive">Sign Out</Text>
-                </Button>
+                <View className="flex-row gap-2.5">
+                  <Button
+                    variant="outline"
+                    disabled={isSigningIn}
+                    onPress={signInWithGoogle}
+                    className="flex-1 flex-row items-center justify-center gap-2"
+                  >
+                    {isSigningIn ? (
+                      <ActivityIndicator size="small" color="#10b981" />
+                    ) : (
+                      <ArrowLeftRight size={15} color="#a1a1aa" />
+                    )}
+                    <Text className="font-semibold">
+                      {isSigningIn ? 'Switching...' : 'Switch User'}
+                    </Text>
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    disabled={isSigningIn}
+                    onPress={handleSignOut}
+                    className="flex-1 flex-row items-center justify-center gap-2"
+                  >
+                    <LogOut size={15} color="#ef4444" />
+                    <Text className="font-semibold text-destructive">Sign Out</Text>
+                  </Button>
+                </View>
               </>
             ) : (
               <>
