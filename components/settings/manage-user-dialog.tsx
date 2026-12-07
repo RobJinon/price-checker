@@ -1,29 +1,12 @@
 import * as Haptics from 'expo-haptics';
-import {
-  Ban,
-  CheckCircle2,
-  Clock,
-  Shield,
-  Trash2,
-  UserCheck,
-  UserX,
-} from 'lucide-react-native';
+import { Shield, UserCheck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Keyboard,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { RoleSelector } from '@/components/settings/role-selector';
 import { ManagedUser } from '@/components/settings/user-management-types';
+import { UserModerationActions } from '@/components/settings/user-moderation-actions';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,12 +25,17 @@ import { Text } from '@/components/ui/text';
 import { useAlertDialog } from '@/context/alert-dialog-context';
 import {
   formatRoleLabel,
-  ROLE_OPTIONS,
-  ROLE_RANK,
   useAuth,
   UserAccessStatus,
   UserRole,
 } from '@/context/auth-context';
+import { useKeyboardDialogOffset } from '@/hooks/use-keyboard-dialog-offset';
+import {
+  canAssignRole,
+  canModifyTargetUser,
+  getUserInitials,
+  getUserStatusBadgeStyle,
+} from '@/lib/user-helpers';
 import { supabase } from '@/utils/supabase';
 
 type ManageUserDialogProps = {
@@ -55,15 +43,6 @@ type ManageUserDialogProps = {
   onClose: () => void;
   onUpdated: () => Promise<void>;
 };
-
-function getInitials(name?: string | null, email?: string): string {
-  const source = name?.trim() || email?.trim() || 'U';
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
-}
 
 export function ManageUserDialog({
   targetUser,
@@ -75,36 +54,15 @@ export function ManageUserDialog({
   const [selectedRole, setSelectedRole] = useState<UserRole>('editor');
   const [noteDraft, setNoteDraft] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const keyboardOffset = useSharedValue(0);
-  const animatedDialogStyle = useAnimatedStyle(() => ({
-    marginBottom: keyboardOffset.value,
-  }));
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent, (e) => {
-      keyboardOffset.value = withTiming(e.endCoordinates.height, { duration: 250 });
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      keyboardOffset.value = withTiming(0, { duration: 200 });
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [keyboardOffset]);
+  const { animatedDialogStyle, resetKeyboardOffset } = useKeyboardDialogOffset();
 
   useEffect(() => {
     if (targetUser) {
       setSelectedRole(targetUser.role ?? 'editor');
       setNoteDraft(targetUser.note ?? '');
-      keyboardOffset.value = 0;
+      resetKeyboardOffset();
     }
-  }, [targetUser, keyboardOffset]);
+  }, [targetUser, resetKeyboardOffset]);
 
   if (!targetUser) return null;
 
@@ -112,20 +70,7 @@ export function ManageUserDialog({
     Boolean(currentUser?.email) &&
     currentUser!.email!.toLowerCase() === targetUser.email.toLowerCase();
 
-  const callerRank = callerRole ? ROLE_RANK[callerRole] : 0;
-  const targetRank = targetUser.role ? ROLE_RANK[targetUser.role] : 0;
-  const canModifyTarget =
-    !isSelf &&
-    (callerRole === 'owner' ||
-      (targetUser.status === 'pending' && callerRank >= 2) ||
-      callerRank > targetRank);
-
-  const canAssignRole = (candidateRole: UserRole) => {
-    if (!canModifyTarget) return false;
-    if (candidateRole === 'owner') return callerRole === 'owner';
-    if (callerRole === 'owner') return true;
-    return ROLE_RANK[candidateRole] <= callerRank;
-  };
+  const canModifyTarget = canModifyTargetUser(callerRole, targetUser, isSelf);
 
   const runAccessUpdate = async (
     nextStatus: UserAccessStatus,
@@ -219,12 +164,7 @@ export function ManageUserDialog({
     });
   };
 
-  const statusBadge =
-    targetUser.status === 'approved'
-      ? { label: 'Approved', bg: 'bg-emerald-500/15', text: 'text-emerald-500' }
-      : targetUser.status === 'banned'
-        ? { label: 'Banned', bg: 'bg-destructive/15', text: 'text-destructive' }
-        : { label: 'Pending', bg: 'bg-amber-500/15', text: 'text-amber-500' };
+  const statusBadge = getUserStatusBadgeStyle(targetUser.status);
 
   return (
     <Dialog
@@ -249,7 +189,7 @@ export function ManageUserDialog({
                 ) : null}
                 <AvatarFallback>
                   <Text className="text-xs font-bold text-foreground">
-                    {getInitials(targetUser.full_name, targetUser.email)}
+                    {getUserInitials(targetUser.full_name, targetUser.email)}
                   </Text>
                 </AvatarFallback>
               </Avatar>
@@ -307,41 +247,12 @@ export function ManageUserDialog({
                       <Label>Assign Role</Label>
                     </View>
 
-                    <View className="gap-2">
-                      {ROLE_OPTIONS.map((option) => {
-                        const allowed = canAssignRole(option.value);
-                        const selected = selectedRole === option.value;
-                        return (
-                          <Pressable
-                            key={option.value}
-                            disabled={!allowed || isSubmitting}
-                            onPress={() => {
-                              Haptics.selectionAsync();
-                              setSelectedRole(option.value);
-                            }}
-                            className={`rounded-xl border px-3.5 py-2.5 ${
-                              selected
-                                ? 'border-emerald-500 bg-emerald-500/10'
-                                : 'border-border bg-card'
-                            } ${!allowed ? 'opacity-40' : 'active:opacity-80'}`}
-                          >
-                            <View className="flex-row items-center justify-between">
-                              <Text
-                                className={`text-sm font-semibold ${
-                                  selected ? 'text-emerald-500' : 'text-foreground'
-                                }`}
-                              >
-                                {option.label}
-                              </Text>
-                              {selected && <CheckCircle2 size={16} color="#10b981" />}
-                            </View>
-                            <Text className="mt-0.5 text-xs text-muted-foreground">
-                              {option.description}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
+                    <RoleSelector
+                      selectedRole={selectedRole}
+                      onSelectRole={setSelectedRole}
+                      isRoleAllowed={(candidate) => canAssignRole(callerRole, candidate)}
+                      disabled={isSubmitting}
+                    />
                   </View>
 
                   {/* Optional Note */}
@@ -358,66 +269,14 @@ export function ManageUserDialog({
 
                   <Separator />
 
-                  {/* Moderation Actions */}
-                  <View className="gap-2">
-                    <Text className="text-xs font-semibold uppercase text-muted-foreground">
-                      Account Actions
-                    </Text>
-
-                    <View className="flex-row flex-wrap gap-2">
-                      {targetUser.status === 'approved' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={isSubmitting}
-                          onPress={() => void runAccessUpdate('pending')}
-                          className="flex-1 flex-row items-center justify-center gap-1.5"
-                        >
-                          <UserX size={14} color="#f59e0b" />
-                          <Text className="text-xs font-semibold text-amber-500">Unapprove</Text>
-                        </Button>
-                      )}
-
-                      {targetUser.status === 'banned' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={isSubmitting}
-                          onPress={() => void runAccessUpdate('pending')}
-                          className="flex-1 flex-row items-center justify-center gap-1.5"
-                        >
-                          <Clock size={14} color="#f59e0b" />
-                          <Text className="text-xs font-semibold text-amber-500">
-                            Unban (Pending)
-                          </Text>
-                        </Button>
-                      )}
-
-                      {targetUser.status !== 'banned' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={isSubmitting}
-                          onPress={handleConfirmBan}
-                          className="flex-1 flex-row items-center justify-center gap-1.5 border-destructive/40"
-                        >
-                          <Ban size={14} color="#ef4444" />
-                          <Text className="text-xs font-semibold text-destructive">Ban</Text>
-                        </Button>
-                      )}
-
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={isSubmitting}
-                        onPress={handleConfirmDelete}
-                        className="flex-1 flex-row items-center justify-center gap-1.5"
-                      >
-                        <Trash2 size={14} color="#ffffff" />
-                        <Text className="text-xs font-semibold text-white">Delete</Text>
-                      </Button>
-                    </View>
-                  </View>
+                  <UserModerationActions
+                    status={targetUser.status}
+                    isSubmitting={isSubmitting}
+                    onUnapprove={() => void runAccessUpdate('pending')}
+                    onUnbanToPending={() => void runAccessUpdate('pending')}
+                    onBan={handleConfirmBan}
+                    onDelete={handleConfirmDelete}
+                  />
                 </>
               )}
             </View>

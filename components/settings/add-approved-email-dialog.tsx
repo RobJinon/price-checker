@@ -1,13 +1,10 @@
 import * as Haptics from 'expo-haptics';
-import { CheckCircle2, UserPlus } from 'lucide-react-native';
+import { UserPlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { RoleSelector } from '@/components/settings/role-selector';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -21,7 +18,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { useAlertDialog } from '@/context/alert-dialog-context';
-import { ROLE_OPTIONS, ROLE_RANK, useAuth, UserRole } from '@/context/auth-context';
+import { ROLE_OPTIONS, useAuth, UserRole } from '@/context/auth-context';
+import { useKeyboardDialogOffset } from '@/hooks/use-keyboard-dialog-offset';
+import { canAssignRole } from '@/lib/user-helpers';
 import { supabase } from '@/utils/supabase';
 
 type AddApprovedEmailDialogProps = {
@@ -41,46 +40,22 @@ export function AddApprovedEmailDialog({
   const [selectedRole, setSelectedRole] = useState<UserRole>('editor');
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const keyboardOffset = useSharedValue(0);
-  const animatedDialogStyle = useAnimatedStyle(() => ({
-    marginBottom: keyboardOffset.value,
-  }));
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent, (e) => {
-      keyboardOffset.value = withTiming(e.endCoordinates.height, { duration: 250 });
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      keyboardOffset.value = withTiming(0, { duration: 200 });
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [keyboardOffset]);
+  const { animatedDialogStyle, resetKeyboardOffset } = useKeyboardDialogOffset();
 
   useEffect(() => {
     if (open) {
       setEmail('');
       setSelectedRole('editor');
       setNote('');
-      keyboardOffset.value = 0;
+      resetKeyboardOffset();
     }
-  }, [open, keyboardOffset]);
+  }, [open, resetKeyboardOffset]);
 
   if (!open) return null;
 
-  const callerRank = callerRole ? ROLE_RANK[callerRole] : 0;
-  const assignableRoles = ROLE_OPTIONS.filter((opt) => {
-    if (opt.value === 'owner') return callerRole === 'owner';
-    if (callerRole === 'owner') return true;
-    return ROLE_RANK[opt.value] <= callerRank;
-  });
+  const assignableRoles = ROLE_OPTIONS.filter((opt) =>
+    canAssignRole(callerRole, opt.value)
+  );
 
   const handleSubmit = async () => {
     const cleaned = email.trim().toLowerCase();
@@ -162,40 +137,12 @@ export function AddApprovedEmailDialog({
 
               <View className="gap-2">
                 <Label>Role</Label>
-                <View className="gap-2">
-                  {assignableRoles.map((option) => {
-                    const selected = selectedRole === option.value;
-                    return (
-                      <Pressable
-                        key={option.value}
-                        disabled={isSubmitting}
-                        onPress={() => {
-                          Haptics.selectionAsync();
-                          setSelectedRole(option.value);
-                        }}
-                        className={`rounded-xl border px-3.5 py-2.5 active:opacity-80 ${
-                          selected
-                            ? 'border-emerald-500 bg-emerald-500/10'
-                            : 'border-border bg-card'
-                        }`}
-                      >
-                        <View className="flex-row items-center justify-between">
-                          <Text
-                            className={`text-sm font-semibold ${
-                              selected ? 'text-emerald-500' : 'text-foreground'
-                            }`}
-                          >
-                            {option.label}
-                          </Text>
-                          {selected && <CheckCircle2 size={16} color="#10b981" />}
-                        </View>
-                        <Text className="mt-0.5 text-xs text-muted-foreground">
-                          {option.description}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                <RoleSelector
+                  selectedRole={selectedRole}
+                  onSelectRole={setSelectedRole}
+                  options={assignableRoles}
+                  disabled={isSubmitting}
+                />
               </View>
 
               <View className="gap-1.5">
