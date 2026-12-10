@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Lock, UserPlus, Users } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useAlertDialog } from '@/context/alert-dialog-context';
 import { useAuth } from '@/context/auth-context';
+import { useNotifications } from '@/context/notifications-context';
 import {
   countUsersByStatus,
   filterManagedUsers,
@@ -27,19 +28,33 @@ import {
 } from '@/lib/user-helpers';
 import { supabase } from '@/utils/supabase';
 
+const VALID_FILTERS: UserStatusFilter[] = ['all', 'pending', 'approved', 'banned'];
+
+function resolveInitialFilter(raw?: string | string[]): UserStatusFilter {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return value && VALID_FILTERS.includes(value as UserStatusFilter)
+    ? (value as UserStatusFilter)
+    : 'all';
+}
+
 export default function UserManagementScreen() {
   const router = useRouter();
+  const { filter: routeFilter } = useLocalSearchParams<{ filter?: string | string[] }>();
   const { showAlert } = useAlertDialog();
   const { user: currentUser, canManageUsers } = useAuth();
+  const { lastSignupEventAt, refreshPendingCount } = useNotifications();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>(() =>
+    resolveInitialFilter(routeFilter)
+  );
   const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null);
   const [isAddEmailOpen, setIsAddEmailOpen] = useState(false);
   const [quickApprovingEmail, setQuickApprovingEmail] = useState<string | null>(null);
+  const lastSeenEventRef = useRef<string | null>(lastSignupEventAt);
 
   const loadUsers = useCallback(
     async (silent = false) => {
@@ -67,10 +82,28 @@ export default function UserManagementScreen() {
     void loadUsers();
   }, [loadUsers]);
 
+  // Apply filter param when opened from a push notification tap (e.g. ?filter=pending)
+  useEffect(() => {
+    if (!routeFilter) return;
+    setStatusFilter(resolveInitialFilter(routeFilter));
+  }, [routeFilter]);
+
+  // Live-refresh when a new user signs up or another admin updates access
+  useEffect(() => {
+    if (!canManageUsers || !lastSignupEventAt) return;
+    if (lastSeenEventRef.current === lastSignupEventAt) return;
+    lastSeenEventRef.current = lastSignupEventAt;
+    void loadUsers(true);
+  }, [canManageUsers, lastSignupEventAt, loadUsers]);
+
+  const handleUsersUpdated = useCallback(async () => {
+    await Promise.all([loadUsers(true), refreshPendingCount()]);
+  }, [loadUsers, refreshPendingCount]);
+
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    await loadUsers(true);
-  }, [loadUsers]);
+    await handleUsersUpdated();
+  }, [handleUsersUpdated]);
 
   const counts = useMemo(() => countUsersByStatus(users), [users]);
 
@@ -90,7 +123,7 @@ export default function UserManagementScreen() {
       });
       if (error) throw error;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await loadUsers(true);
+      await handleUsersUpdated();
     } catch (error) {
       console.warn('Quick approve failed:', error);
       showAlert({
@@ -224,13 +257,13 @@ export default function UserManagementScreen() {
       <ManageUserDialog
         targetUser={selectedUser}
         onClose={() => setSelectedUser(null)}
-        onUpdated={() => loadUsers(true)}
+        onUpdated={handleUsersUpdated}
       />
 
       <AddApprovedEmailDialog
         open={isAddEmailOpen}
         onClose={() => setIsAddEmailOpen(false)}
-        onAdded={() => loadUsers(true)}
+        onAdded={handleUsersUpdated}
       />
     </SafeAreaView>
   );

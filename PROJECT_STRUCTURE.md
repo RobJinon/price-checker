@@ -24,8 +24,10 @@ price-checker/
 ├── utils/                # Infrastructure singletons (Supabase client)
 ├── constants/            # Static lookup tables and parsers (product units)
 ├── data/                 # Core TypeScript domain types and legacy seed/mock datasets
-├── supabase/             # SQL migrations, RLS policies, and SECURITY DEFINER RPCs
+├── supabase/             # SQL migrations, RLS policies, RPCs, and Edge Functions
+│   └── functions/        # Deno Edge Functions (notification dispatcher)
 ├── assets/               # App icons, splash screens, and static media
+├── google-services.json  # Combined Firebase Android config (dev, alpha, production)
 ├── app.config.ts         # Dynamic Expo config (dev / alpha / production variants)
 ├── app.json              # Static Expo config, plugins, permissions, and EAS projectId
 ├── eas.json              # EAS Build & Update profiles
@@ -66,19 +68,20 @@ Providers are nested in strict dependency order—any new provider must be place
 ```text
 GestureHandlerRootView
  └─ ThemeProvider (NAV_THEME[colorScheme])
-     └─ AlertDialogProvider        # Global showAlert / showConfirm modals
-         └─ AuthProvider           # Consumes useAlertDialog
-             └─ ProductsProvider   # Consumes useAuth (guards writes & deletes)
-                 └─ CartProvider   # Consumes useProducts + renders store/pack picker Dialog
-                     ├─ StatusBar
-                     ├─ Stack ((tabs), auth/callback)
-                     ├─ AuthPromptDialog   # Global guest / pending / banned prompt
-                     └─ PortalHost         # Required by @rn-primitives portals
+     └─ AlertDialogProvider          # Global showAlert / showConfirm modals
+         └─ AuthProvider             # Consumes useAlertDialog
+             └─ NotificationsProvider # Consumes useAuth & useAlertDialog (push + Realtime)
+                 └─ ProductsProvider # Consumes useAuth (guards writes & deletes)
+                     └─ CartProvider # Consumes useProducts + renders store/pack picker Dialog
+                         ├─ StatusBar
+                         ├─ Stack ((tabs), auth/callback)
+                         ├─ AuthPromptDialog   # Global guest / pending / banned prompt
+                         └─ PortalHost         # Required by @rn-primitives portals
 ```
 
 ### Tab Bar Conventions (`app/(tabs)/_layout.tsx`)
 - Tabs in order: `cart`, `products`, `index` (elevated circular Scanner FAB), `stores`, `settings`.
-- Badges use `options={{ tabBarBadge: count > 0 ? count : undefined }}` (currently used on `cart` via `useCart().totalItemsCount`).
+- Badges use `options={{ tabBarBadge: count > 0 ? count : undefined }}` (used on `cart` via `useCart().totalItemsCount` and on `settings` via `useNotifications().pendingUsersCount` for managers).
 - Screens inside `app/` act as **thin orchestrators**: they own local UI state (search query, selected filter, open dialog state), pull data from contexts/hooks, and delegate rendering to `components/<feature>/`.
 
 ---
@@ -118,7 +121,7 @@ Every feature tab/domain has its own folder and follows a consistent **Screen De
 | `components/products/` | `product-card.tsx`, `product-detail-dialog.tsx`, `manual-add-product-dialog.tsx`, `product-dialog-header.tsx`, `product-store-prices-section.tsx` | Product catalog list & price comparison UI. `product-dialog-header` and `product-store-prices-section` are shared between `product-detail-dialog` and `scanned-product-dialog`. |
 | `components/stores/` | `stores-header.tsx`, `stores-filter-bar.tsx`, `vendor-card.tsx`, `vendor-form-dialog.tsx`, `delete-vendor-dialog.tsx` | Complete screen decomposition for `app/(tabs)/stores.tsx`. |
 | `components/cart/` | `cart-header.tsx`, `active-store-banner.tsx`, `cart-item-card.tsx`, `cart-total-footer.tsx`, `store-picker-dialog.tsx`, `price-override-dialog.tsx` | Complete screen decomposition for `app/(tabs)/cart.tsx`. |
-| `components/settings/` | `account-card.tsx`, `user-management-types.ts`, `users-filter-bar.tsx`, `managed-user-card.tsx`, `manage-user-dialog.tsx`, `role-selector.tsx`, `user-moderation-actions.tsx`, `add-approved-email-dialog.tsx` | Account profile card (`settings/index.tsx`) + full user approval, role hierarchy, ban, delete, and pre-approve suite (`settings/users.tsx`). |
+| `components/settings/` | `account-card.tsx`, `notification-settings-card.tsx`, `user-management-types.ts`, `users-filter-bar.tsx`, `managed-user-card.tsx`, `manage-user-dialog.tsx`, `role-selector.tsx`, `user-moderation-actions.tsx`, `add-approved-email-dialog.tsx` | Account profile card & per-device push toggle (`settings/index.tsx`) + full user approval, role hierarchy, ban, delete, and pre-approve suite (`settings/users.tsx`). |
 
 ---
 
@@ -129,7 +132,8 @@ Each context exports `<Domain>Provider` and a strict `use<Domain>()` hook that t
 | File | Hook | Owns |
 | :--- | :--- | :--- |
 | `context/alert-dialog-context.tsx` | `useAlertDialog()` | Imperative global `showAlert()` and `showConfirm()` dialogs (supports async `onConfirm` with loading spinner). |
-| `context/auth-context.tsx` | `useAuth()` | Supabase Google OAuth (`expo-web-browser` + PKCE + variant redirect URI), session restoration, `get_my_access` RPC check, role hierarchy constants (`UserRole`, `ROLE_RANK`, `ROLE_OPTIONS`, `formatRoleLabel`), derived permissions (`isAuthenticated`, `isApproved`, `isBanned`, `canEdit`, `canDeleteProduct`, `canDeleteVendor`, `canManageUsers`), `requireAuth()`, `signInWithGoogle()`, `signOut()`. |
+| `context/auth-context.tsx` | `useAuth()` | Supabase Google OAuth (`expo-web-browser` + PKCE + variant redirect URI), session restoration, `get_my_access` RPC check, role hierarchy constants (`UserRole`, `ROLE_RANK`, `ROLE_OPTIONS`, `formatRoleLabel`), derived permissions (`isAuthenticated`, `isApproved`, `isBanned`, `canEdit`, `canDeleteProduct`, `canDeleteVendor`, `canManageUsers`), `requireAuth()`, `signInWithGoogle()`, `signOut()`, `registerBeforeSignOut()`. |
+| `context/notifications-context.tsx` | `useNotifications()` | Push token registration/cleanup (`upsert_my_push_token` / `delete_my_push_token`), per-device push alert toggle, live `pendingUsersCount` + Supabase Realtime updates for managers and instant approval unlock for pending users, and notification tap deep-linking. |
 | `context/products-context.tsx` | `useProducts()` | Supabase fetch & CRUD for `vendors`, `products`, and `product_prices`; local state sync; auth & role assertions (`assertAuthenticated`, `canDeleteProduct`, `canDeleteVendor`). |
 | `context/cart-context.tsx` | `useCart()` | In-memory shopping cart (`items`, `selectedVendorId`, qty/weight conversion helpers, pack-size resolution, `totalAmount`, `totalItemsCount`) + global store-picker / pack-option prompt dialog. |
 
@@ -143,8 +147,8 @@ Strict separation of concerns across supporting folders:
 
 | Folder | What Belongs Here | Current Files |
 | :--- | :--- | :--- |
-| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts` |
-| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `theme.ts`, `utils.ts` (`cn`) |
+| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts` |
+| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `theme.ts`, `utils.ts` (`cn`) |
 | `services/` | External HTTP/third-party API wrappers with response normalization and caching | `openFoodFacts.ts` (Open Food Facts v3 lookup + in-memory `Map` cache) |
 | `utils/` | Core app infrastructure singletons | `supabase.ts` (`supabase` client with `AsyncStorage`, PKCE, and `AppState` token auto-refresh) |
 | `constants/` | Static option lists, enums, lookup maps, and parsers | `product-units.ts` (`PRODUCT_UNITS`, `PRODUCT_UNIT_SECTIONS`, `parseOpenFoodFactsQuantity`) |
@@ -154,11 +158,15 @@ Strict separation of concerns across supporting folders:
 
 ## 6. Backend & Authorization (`supabase/`)
 
-Backend SQL scripts live in `supabase/` (currently `supabase/user_roles_and_approval.sql`).
+Backend SQL scripts and Edge Functions live in `supabase/`:
+- `supabase/user_roles_and_approval.sql` — role hierarchy, approval status, and admin user management RPCs
+- `supabase/notifications.sql` — push token storage, unified notification events, Realtime policies, and signup/approval triggers
+- `supabase/functions/dispatch-notification/index.ts` — Database Webhook handler sending Gmail SMTP emails & Expo Push notifications
 
 ### Database Tables
 - **Catalog:** `public.vendors`, `public.products`, `public.product_prices`
 - **Access Control:** `public.approved_users` (`email`, `role`, `status`, `note`, `updated_at`, `updated_by`) joined against `auth.users` on `lower(email)`.
+- **Notifications:** `public.user_push_tokens` (per-device Expo Push Tokens) and `public.notification_events` (`'new_user_signup'`, `'user_approved'` events).
 
 ### Role & Permission Model
 | Role | Rank | Capabilities |
@@ -179,6 +187,9 @@ Backend SQL scripts live in `supabase/` (currently `supabase/user_roles_and_appr
 - `public.admin_upsert_user_access(...)` — Approve, role-change, unapprove, or ban with rank checks
 - `public.admin_delete_user(...)` — Permanently removes from `approved_users` and `auth.users`
 - `public.can_delete_vendor()` — RLS guard for deleting `vendors`, `products`, and `product_prices`
+- `public.is_user_manager()` — RLS helper for approved `owner`/`developer`/`admin` accounts
+- `public.count_pending_users()` — Single source of truth for pending user count (Edge Function + tab badge)
+- `public.upsert_my_push_token(...)`, `public.delete_my_push_token(...)`, `public.set_my_push_enabled(...)` — Per-device push token lifecycle RPCs
 
 ---
 
@@ -207,7 +218,7 @@ Backend SQL scripts live in `supabase/` (currently `supabase/user_roles_and_appr
 | `preview` | `alpha` | `Price Checker (Alpha)` | `com.robjinon.pricechecker.alpha` | `price-checker-alpha` |
 | `production` | *(unset)* | `Price Checker` | `com.robjinon.pricechecker` | `price-checker` |
 
-- **EAS Project ID:** Configured in `app.json` (`extra.eas.projectId`).
+- **EAS Project ID & Variant:** `extra.eas.projectId` in `app.json`; `extra.appVariant` and `android.googleServicesFile` in `app.config.ts`.
 - **Package Manager:** Always use `pnpm` (`pnpm expo install <pkg>` for native Expo modules).
 
 ---
