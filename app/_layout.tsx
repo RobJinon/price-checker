@@ -7,6 +7,7 @@ import { AuthPromptDialog } from '@/components/auth/auth-prompt-dialog';
 import { AlertDialogProvider } from '@/context/alert-dialog-context';
 import { AuthProvider } from '@/context/auth-context';
 import { CartProvider } from '@/context/cart-context';
+import { NotificationsProvider } from '@/context/notifications-context';
 import { ProductsProvider } from '@/context/products-context';
 import { PortalHost } from '@rn-primitives/portal';
 import { Stack } from 'expo-router';
@@ -26,17 +27,19 @@ export default function RootLayout() {
       <ThemeProvider value={NAV_THEME[colorScheme ?? 'light']}>
         <AlertDialogProvider>
           <AuthProvider>
-            <ProductsProvider>
-              <CartProvider>
-                <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-                <Stack>
-                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                  <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
-                </Stack>
-                <AuthPromptDialog />
-                <PortalHost />
-              </CartProvider>
-            </ProductsProvider>
+            <NotificationsProvider>
+              <ProductsProvider>
+                <CartProvider>
+                  <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+                  <Stack>
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+                  </Stack>
+                  <AuthPromptDialog />
+                  <PortalHost />
+                </CartProvider>
+              </ProductsProvider>
+            </NotificationsProvider>
           </AuthProvider>
         </AlertDialogProvider>
       </ThemeProvider>

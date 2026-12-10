@@ -3,7 +3,7 @@ import { makeRedirectUri } from 'expo-auth-session';
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useAlertDialog } from '@/context/alert-dialog-context';
@@ -123,6 +123,7 @@ type AuthContextValue = {
   openAuthPrompt: (feature?: string) => void;
   closeAuthPrompt: () => void;
   requireAuth: (action: () => void, feature?: string) => void;
+  registerBeforeSignOut: (handler: () => Promise<void>) => () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -164,6 +165,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isCheckingApproval, setIsCheckingApproval] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authPrompt, setAuthPrompt] = useState<AuthPromptState>({ open: false });
+  const beforeSignOutHandlersRef = useRef<Set<() => Promise<void>>>(new Set());
+
+  const registerBeforeSignOut = useCallback((handler: () => Promise<void>) => {
+    beforeSignOutHandlersRef.current.add(handler);
+    return () => {
+      beforeSignOutHandlersRef.current.delete(handler);
+    };
+  }, []);
+
+  const runBeforeSignOutHooks = useCallback(async () => {
+    const handlers = Array.from(beforeSignOutHandlersRef.current);
+    if (handlers.length === 0) return;
+
+    // Cap cleanup wait so offline/slow networks never block sign-out
+    await Promise.race([
+      Promise.allSettled(handlers.map((fn) => fn())),
+      new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+    ]);
+  }, []);
 
   const refreshApproval = useCallback(async (): Promise<boolean> => {
     setIsCheckingApproval(true);
@@ -290,6 +310,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       // Log out any currently active user before switching accounts
       if (session?.user) {
+        await runBeforeSignOutHooks();
         const { error: signOutError } = await supabase.auth.signOut();
         if (signOutError) {
           await supabase.auth.signOut({ scope: 'local' });
@@ -425,10 +446,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsSigningIn(false);
     }
-  }, [isSigningIn, session?.user, refreshApproval, showAlert]);
+  }, [isSigningIn, session?.user, refreshApproval, runBeforeSignOutHooks, showAlert]);
 
   const signOut = useCallback(async () => {
     try {
+      await runBeforeSignOutHooks();
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       setIsApproved(false);
@@ -446,7 +468,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         destructive: true,
       });
     }
-  }, [showAlert]);
+  }, [runBeforeSignOutHooks, showAlert]);
 
   const isAuthenticated = Boolean(session?.user);
   const canEdit = isAuthenticated && isApproved && !isBanned;
@@ -491,6 +513,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         openAuthPrompt,
         closeAuthPrompt,
         requireAuth,
+        registerBeforeSignOut,
       }}
     >
       {children}
