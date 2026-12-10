@@ -35,7 +35,6 @@ async function ensureAndroidChannels(): Promise<void> {
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#10b981',
-      sound: 'default',
     }),
     Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNELS.accountUpdates, {
       name: 'Account Approvals',
@@ -43,7 +42,6 @@ async function ensureAndroidChannels(): Promise<void> {
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#10b981',
-      sound: 'default',
     }),
   ]);
 }
