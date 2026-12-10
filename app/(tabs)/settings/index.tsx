@@ -1,19 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronRight, LogOut, Settings, Users } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountCard } from '@/components/settings/account-card';
-import { ManagedUser } from '@/components/settings/user-management-types';
+import { NotificationSettingsCard } from '@/components/settings/notification-settings-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import { useAlertDialog } from '@/context/alert-dialog-context';
 import { useAuth } from '@/context/auth-context';
-import { supabase } from '@/utils/supabase';
+import { useNotifications } from '@/context/notifications-context';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -33,33 +33,23 @@ export default function SettingsScreen() {
     signOut,
     refreshApproval,
   } = useAuth();
-  const [pendingCount, setPendingCount] = useState(0);
+  const {
+    pendingUsersCount,
+    pushPermissionStatus,
+    isRegisteringPush,
+    pushRegistrationError,
+    isPushEnabled,
+    isUpdatingPushPreference,
+    refreshPendingCount,
+    togglePushEnabled,
+    retryPushRegistration,
+  } = useNotifications();
 
   useFocusEffect(
     useCallback(() => {
-      if (!canManageUsers) {
-        setPendingCount(0);
-        return;
-      }
-
-      let isMounted = true;
-      void (async () => {
-        try {
-          const { data, error } = await supabase.rpc('admin_list_users');
-          if (!isMounted || error) return;
-          const count = ((data ?? []) as ManagedUser[]).filter(
-            (u) => u.status === 'pending'
-          ).length;
-          setPendingCount(count);
-        } catch {
-          // Non-critical badge count lookup
-        }
-      })();
-
-      return () => {
-        isMounted = false;
-      };
-    }, [canManageUsers])
+      if (!canManageUsers) return;
+      void refreshPendingCount();
+    }, [canManageUsers, refreshPendingCount])
   );
 
   const handleRefreshApproval = async () => {
@@ -135,16 +125,26 @@ export default function SettingsScreen() {
                 </Text>
               </View>
 
-              {pendingCount > 0 && (
+              {pendingUsersCount > 0 && (
                 <Badge className="bg-amber-500/15">
                   <Text className="text-xs font-bold text-amber-500">
-                    {pendingCount} pending
+                    {pendingUsersCount} pending
                   </Text>
                 </Badge>
               )}
 
               <ChevronRight size={18} color="#71717a" />
             </Pressable>
+
+            <NotificationSettingsCard
+              permissionStatus={pushPermissionStatus}
+              isRegistering={isRegisteringPush}
+              registrationError={pushRegistrationError}
+              isPushEnabled={isPushEnabled}
+              isUpdating={isUpdatingPushPreference}
+              onTogglePushEnabled={(enabled) => void togglePushEnabled(enabled)}
+              onRetryRegistration={() => void retryPushRegistration()}
+            />
           </View>
         )}
 

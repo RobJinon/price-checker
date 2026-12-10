@@ -4,6 +4,7 @@ import { useColorScheme } from 'nativewind';
 import { View } from 'react-native';
 
 import { useCart } from '@/context/cart-context';
+import { useNotifications } from '@/context/notifications-context';
 
 import { NAV_THEME } from '@/lib/theme';
 
@@ -15,6 +16,7 @@ export default function TabLayout() {
   const inactiveColor = isDark ? '#a1a1aa' : '#71717a';
 
   const { totalItemsCount } = useCart();
+  const { pendingUsersCount } = useNotifications();
 
   return (
     <Tabs
@@ -96,6 +98,7 @@ export default function TabLayout() {
         name="settings"
         options={{
           title: 'Settings',
+          tabBarBadge: pendingUsersCount > 0 ? pendingUsersCount : undefined,
           tabBarIcon: ({ color, size }) => <Settings size={size} color={color} />,
         }}
       />
