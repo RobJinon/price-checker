@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "782848741049",
+    "project_id": "price-checker-a57b4",
+    "storage_bucket": "price-checker-a57b4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:782848741049:android:154768afc28bd7c858d568",
+        "android_client_info": {
+          "package_name": "com.robjinon.pricechecker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEQY3CUN4IBM7kIXndv03jGKVEFwXmjNc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:782848741049:android:66db89bcb247f6a358d568",
+        "android_client_info": {
+          "package_name": "com.robjinon.pricechecker.alpha"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEQY3CUN4IBM7kIXndv03jGKVEFwXmjNc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:782848741049:android:32f0d1e883af9e8058d568",
+        "android_client_info": {
+          "package_name": "com.robjinon.pricechecker.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEQY3CUN4IBM7kIXndv03jGKVEFwXmjNc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

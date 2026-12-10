@@ -24,6 +24,12 @@ const getScheme = () => {
   return 'price-checker';
 };
 
+const getAppVariant = (): 'development' | 'alpha' | 'production' => {
+  if (IS_DEV) return 'development';
+  if (IS_ALPHA) return 'alpha';
+  return 'production';
+};
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: getAppName(config.name),
@@ -32,5 +38,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     ...config.android,
     package: getAndroidPackage(),
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
+  },
+  extra: {
+    ...config.extra,
+    appVariant: getAppVariant(),
   },
 });
