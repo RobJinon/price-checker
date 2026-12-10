@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Price Checker — Notifications Conversation Export</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --border: #e4e4e7;
+      --text: #18181b;
+      --muted: #52525b;
+      --code-bg: #f4f4f5;
+      --pre-bg: #18181b;
+      --pre-text: #f4f4f5;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.12);
+      --user-soft: rgba(59, 130, 246, 0.12);
+      --user-text: #1d4ed8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #09090b;
+        --surface: #18181b;
+        --border: #27272a;
+        --text: #f4f4f5;
+        --muted: #a1a1aa;
+        --code-bg: #27272a;
+        --pre-bg: #111114;
+        --pre-text: #e4e4e7;
+        --accent: #10b981;
+        --accent-soft: rgba(16, 185, 129, 0.16);
+        --user-soft: rgba(96, 165, 250, 0.15);
+        --user-text: #93c5fd;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 64px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.65;
+      font-size: 15px;
+    }
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    h1 { font-size: 1.75rem; margin: 0 0 12px; line-height: 1.25; }
+    h2 { font-size: 1.25rem; margin: 28px 0 10px; line-height: 1.3; }
+    h3 { font-size: 1.05rem; margin: 20px 0 8px; }
+    h4 { font-size: 0.96rem; margin: 16px 0 6px; color: var(--text); }
+    p { margin: 8px 0 12px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    hr { border: 0; border-top: 1px solid var(--border); margin: 28px 0; }
+    blockquote {
+      margin: 12px 0 16px;
+      padding: 12px 16px;
+      border-left: 4px solid var(--accent);
+      background: var(--surface);
+      border-radius: 0 10px 10px 0;
+      color: var(--muted);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    pre {
+      background: var(--pre-bg);
+      color: var(--pre-text);
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      margin: 12px 0 16px;
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: 0.85em;
+    }
+    ul, ol { padding-left: 22px; margin: 8px 0 14px; }
+    li { margin: 5px 0; }
+    .sub-items { margin-top: 4px; padding-left: 12px; color: var(--muted); font-size: 0.94em; }
+    .sub-item, .sub-note { margin: 3px 0; }
+    .turn-heading.user-turn {
+      display: inline-block;
+      background: var(--user-soft);
+      color: var(--user-text);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      letter-spacing: 0.01em;
+    }
+    .role-badge.assistant-role {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 14px;
+    }
+    .table-wrap { overflow-x: auto; margin: 14px 0 18px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92em;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: var(--surface); font-weight: 600; }
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 18px 0 24px;
+    }
+    .toc-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .toc-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .toc-links a {
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .toc-links a:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="toc"><div class="toc-title">Jump to Turn</div><div class="toc-links"><a href="#turn-1-user">Turn 1</a><a href="#turn-2-user">Turn 2</a><a href="#turn-3-user">Turn 3</a><a href="#turn-4-user">Turn 4</a><a href="#turn-5-user">Turn 5</a><a href="#turn-6-user">Turn 6</a><a href="#turn-7-user">Turn 7</a><a href="#turn-8-user">Turn 8</a><a href="#turn-9-user">Turn 9</a><a href="#turn-10-user">Turn 10</a><a href="#turn-11-user">Turn 11</a><a href="#turn-12-user">Turn 12</a><a href="#turn-13-user">Turn 13</a><a href="#turn-14-user">Turn 14</a><a href="#turn-15-user">Turn 15</a><a href="#turn-16-user">Turn 16</a></div></nav>
+    <h1 id="price-checker-notifications-implementation-conversation-export">Price Checker — Notifications Implementation Conversation Export</h1>
+    <blockquote><strong>Exported:</strong> 2026-12-10 16:38 (+08:00)  <br /><strong>Project:</strong> <code>price-checker</code> (Expo SDK 57, React Native 0.86, Supabase, Firebase FCM v1, Gmail SMTP)  <br /><strong>Progress:</strong> Steps 1–5 complete (<code>pnpm tsc --noEmit</code> passing). Ready for <strong>Step 6</strong> (EAS Android build &amp; device verification).</blockquote>
+    <h2 id="quick-resume-summary-where-we-left-off">Quick Resume Summary (Where We Left Off)</h2>
+    <ul><li><strong>Step 1 (Done):</strong> Created &amp; ran <code>supabase/notifications.sql</code> (<code>user_push_tokens</code>, <code>notification_events</code>, <code>count_pending_users()</code>, push token RPCs, Realtime policies, and triggers on <code>auth.users</code> &amp; <code>approved_users</code>).</li><li><strong>Step 2 (Done):</strong> Created &amp; deployed <code>supabase/functions/dispatch-notification/index.ts</code> with Gmail SMTP App Password secrets + Database Webhook on <code>public.notification_events</code> (<code>INSERT</code>). Verified email delivery.</li><li><strong>Step 3 (Done):</strong> Installed <code>expo-notifications</code> &amp; <code>expo-device</code>, configured Firebase for all 3 Android variants (<code>com.robjinon.pricechecker</code>, <code>.alpha</code>, <code>.dev</code>), added <code>google-services.json</code>, uploaded FCM v1 Service Account Key to EAS, and updated <code>app.json</code> &amp; <code>app.config.ts</code>.</li><li><strong>Step 4 (Done):</strong> Added <code>lib/notification-helpers.ts</code>, <code>hooks/use-push-notifications.ts</code>, <code>context/notifications-context.tsx</code>, sign-out token cleanup in <code>context/auth-context.tsx</code>, and mounted <code>NotificationsProvider</code> in <code>app/_layout.tsx</code>.</li><li><strong>Step 5 (Done):</strong> Added <code>components/settings/notification-settings-card.tsx</code>, wired live <code>tabBarBadge</code> in <code>app/(tabs)/_layout.tsx</code>, updated <code>app/(tabs)/settings/index.tsx</code> &amp; <code>app/(tabs)/settings/users.tsx</code>, and synced <code>PROJECT_STRUCTURE.md</code>.</li><li><strong>Step 6 (In Progress):</strong> Commit Step 5 (optional), finish <code>eas build --profile development --platform android</code>, and run the device verification checklist at the end of Turn 16.</li></ul>
+    <hr />
+    <h2 id="turn-1-user" class="turn-heading user-turn">Turn 1 — User</h2>
+    <p>every time there is a new user in the app, i want owner, developer, and admin accounts to be notified of new users. lets not do anything to the code and just walk me through how we do that.</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Here is how new-user notifications fit into your current <strong>Expo + Supabase</strong> setup (no code changes made).</p>
+    <hr />
+    <h3 id="how-the-end-to-end-flow-works">How the End-to-End Flow Works</h3>
+    <p>Because your users sign in via Google OAuth (handled in <code>context/auth-context.tsx</code>) and roles live in <code>public.approved_users</code> (defined in <code>supabase/user_roles_and_approval.sql</code>), the cleanest architecture uses a <strong>single database trigger</strong> to drive notifications reliably in the background:</p>
+    <pre><code class="lang-text">1. New user signs in with Google
+        │
+        ▼
+2. Supabase inserts a new row into `auth.users`
+        │
+        ▼
+3. Postgres `AFTER INSERT` trigger inserts a record into `public.user_signup_events` (or `public.admin_notifications`)
+        │
+        ├──► (A) Supabase Database Webhook ──► Edge Function ──► Expo Push API ──► Lock-screen push to Owner/Dev/Admin phones
+        │                                       └──► (Optional) Email via Resend/SendGrid
+        │
+        └──► (B) Supabase Realtime ──► Live badge on the Settings tab / in-app alert while the app is open</code></pre>
+    <p><strong>Why write to a <code>public</code> table first instead of sending the push directly inside <code>auth.users</code>?</strong></p>
+    <ol><li><strong>Sign-in never breaks:</strong> If the push service is slow or temporarily unreachable, Google sign-in still succeeds immediately.</li><li><strong>Works cleanly with Supabase tools:</strong> Database Webhooks and Realtime subscriptions work out of the box on <code>public</code> schema tables (whereas <code>auth.users</code> is internal).</li><li><strong>Free history / unread state:</strong> You get an audit trail and can drive an in-app badge or notification list from the same table.</li></ol>
+    <hr />
+    <h3 id="step-by-step-walkthrough">Step-by-Step Walkthrough</h3>
+    <h4 id="step-1-database-setup-supabase-sql">Step 1: Database Setup (Supabase SQL)</h4>
+    <p>You would add two small tables and one trigger in Supabase:</p>
+    <ol><li><strong><code>public.user_push_tokens</code></strong> — stores each device's Expo Push Token linked to the signed-in user:<div class="sub-items"><div class="sub-item">• Columns: <code>id</code>, <code>user_id</code> (<code>auth.users.id</code>), <code>email</code> (lowercase, matching <code>approved_users.email</code>), <code>expo_push_token</code> (unique), <code>platform</code> (<code>android</code> / <code>ios</code>), <code>app_variant</code> (<code>development</code> / <code>alpha</code> / <code>production</code>), <code>updated_at</code>.</div><div class="sub-item">• RLS / RPC so an authenticated user can only save or remove their own device token.</div></div></li><li><strong><code>public.admin_notifications</code> (or <code>public.user_signup_events</code>)</strong> — logs each new user signup:<div class="sub-items"><div class="sub-item">• Columns: <code>id</code>, <code>new_user_id</code>, <code>new_user_email</code>, <code>new_user_name</code>, <code>created_at</code>.</div><div class="sub-item">• Restricted via RLS so only approved <code>owner</code>, <code>developer</code>, and <code>admin</code> accounts can read it (reusing your existing role check pattern from <code>supabase/user_roles_and_approval.sql</code>).</div></div></li><li><strong><code>AFTER INSERT ON auth.users</code> trigger (<code>security definer</code>)</strong>:<div class="sub-items"><div class="sub-item">• Fires automatically the first time a brand-new Google account signs in.</div><div class="sub-item">• Extracts <code>new.email</code> and <code>new.raw_user_meta_data -&gt;&gt; 'full_name'</code>.</div><div class="sub-item">• Optionally checks <code>public.approved_users</code> first so you can either <strong>skip</strong> pre-approved emails or label the notification differently (e.g., <em>&quot;Pending approval&quot;</em> vs. <em>&quot;Pre-approved user joined&quot;</em>).</div><div class="sub-item">• Inserts a row into <code>public.admin_notifications</code>.</div></div></li></ol>
+    <hr />
+    <h4 id="step-2-native-push-credentials-expo-packages-for-os-push-notifications">Step 2: Native Push Credentials &amp; Expo Packages (For OS Push Notifications)</h4>
+    <p>Right now, <code>expo-notifications</code> isn't installed yet in <code>package.json</code>. To deliver real push notifications when the app is closed:</p>
+    <ol><li><strong>Install packages &amp; plugin:</strong><div class="sub-items"><div class="sub-item">• Install <code>expo-notifications</code> and <code>expo-device</code> via <code>pnpm expo install</code>.</div><div class="sub-item">• Register <code>&quot;expo-notifications&quot;</code> in the <code>plugins</code> array of <code>app.json</code>.</div></div></li><li><strong>Android setup (Firebase FCM v1):</strong><div class="sub-items"><div class="sub-item">• Create/open a Firebase project and register your Android package name(s).</div><div class="sub-item">• <strong>Important for your project:</strong> <code>app.config.ts#L7-L19</code> defines 3 Android variants (<code>com.robjinon.pricechecker</code>, <code>.alpha</code>, and <code>.dev</code>). Register whichever variants you want to receive pushes in Firebase, include them in <code>google-services.json</code>, and point <code>android.googleServicesFile</code> to it in <code>app.config.ts</code>.</div><div class="sub-item">• Generate a Firebase <strong>Service Account Key (JSON)</strong> and upload it to EAS (<code>eas credentials</code>) so the Expo Push Service is authorized to send to your Android app via FCM v1.</div></div></li><li><strong>iOS setup (if you build for iOS):</strong><div class="sub-items"><div class="sub-item">• EAS automatically handles APNs push keys when configured via <code>eas credentials</code> with an Apple Developer account.</div></div></li><li><strong>Rebuild the native app:</strong><div class="sub-items"><div class="sub-item">• Because <code>expo-notifications</code> and <code>google-services.json</code> touch native code, you will need a new EAS build (e.g. <code>eas build --profile development --platform android</code>) rather than an OTA update.</div></div></li></ol>
+    <hr />
+    <h4 id="step-3-registering-cleaning-up-device-tokens-in-the-app">Step 3: Registering &amp; Cleaning Up Device Tokens in the App</h4>
+    <p>In the React Native app (e.g., via a hook called inside <code>context/auth-context.tsx</code> or a dedicated provider in <code>app/_layout.tsx</code>):</p>
+    <ol><li><strong>When to ask for permission &amp; register:</strong><div class="sub-items"><div class="sub-item">• Once <code>canManageUsers</code> becomes <code>true</code> (<code>context/auth-context.tsx#L453-L454</code>)—meaning the user is an approved <code>owner</code>, <code>developer</code>, or <code>admin</code>:</div><div class="sub-item">• On Android, create a notification channel (e.g., <code>new-users</code>).</div><div class="sub-item">• Request notification permission (<code>Notifications.requestPermissionsAsync()</code>).</div><div class="sub-item">• Fetch the device's token with <code>Notifications.getExpoPushTokenAsync({ projectId })</code> using your existing <code>eas.projectId</code> in <code>app.json#L73-L75</code>.</div><div class="sub-item">• Upsert that token into <code>public.user_push_tokens</code>.</div><div class="sub-item">• <em>(Note: gating registration on <code>canManageUsers</code> avoids asking regular Editors/guests for notification permission they don't need yet.)</em></div></div></li><li><strong>Important edge case — Sign-out &amp; Account Switching:</strong><div class="sub-items"><div class="sub-item">• When someone taps <strong>Sign Out</strong> (<code>context/auth-context.tsx#L430-L449</code>) or switches accounts inside <code>signInWithGoogle</code> (<code>context/auth-context.tsx#L291-L302</code>), delete that device's token from <code>public.user_push_tokens</code> before clearing the session.</div><div class="sub-item">• Otherwise, if an Admin logs out and hands the phone to an Editor (or switches to a test account), that phone would keep receiving Admin alerts.</div></div></li></ol>
+    <hr />
+    <h4 id="step-4-backend-sender-supabase-edge-function-database-webhook">Step 4: Backend Sender (Supabase Edge Function + Database Webhook)</h4>
+    <ol><li><strong>Create a Supabase Edge Function</strong> (e.g. <code>supabase/functions/notify-new-user/index.ts</code>):<div class="sub-items"><div class="sub-item">• Verifies a shared webhook secret header so outside requests cannot spoof notifications.</div><div class="sub-item">• Reads the new user's name and email from the webhook payload.</div><div class="sub-item">• Uses the Supabase Service Role key to query <code>public.user_push_tokens</code> joined with <code>public.approved_users</code> where:</div><div class="sub-item">• <code>approved_users.status = 'approved'</code></div><div class="sub-item">• <code>approved_users.role IN ('owner', 'developer', 'admin')</code></div><div class="sub-item">• <code>user_push_tokens.email != new_user_email</code> (don't notify someone about themselves)</div><div class="sub-item">• Sends a <code>POST</code> request to <code>https://exp.host/--/api/v2/push/send</code> with:</div><div class="sub-item">• <code>title</code>: e.g. <code>&quot;New User Signed Up&quot;</code></div><div class="sub-item">• <code>body</code>: e.g. <code>&quot;Jane Doe (jane@example.com) is waiting for approval&quot;</code></div><div class="sub-item">• <code>data</code>: <code>{ route: '/(tabs)/settings/users', email: newUserEmail }</code></div><div class="sub-item">• Inspects the response for <code>DeviceNotRegistered</code> errors and deletes dead tokens (e.g. uninstalled apps) from <code>public.user_push_tokens</code>.</div><div class="sub-item">• <em>(Optional)</em> In the exact same Edge Function, you can also email all approved <code>owner</code>/<code>developer</code>/<code>admin</code> emails via a service like Resend if you want email alerts alongside push notifications.</div></div></li><li><strong>Connect a Supabase Database Webhook:</strong><div class="sub-items"><div class="sub-item">• In Supabase Dashboard → <strong>Database → Webhooks</strong>, create a webhook on <code>public.admin_notifications</code> (<code>INSERT</code>) pointing to your Edge Function URL with the secret header.</div></div></li></ol>
+    <hr />
+    <h4 id="step-5-tapping-the-notification-in-app-polish">Step 5: Tapping the Notification &amp; In-App Polish</h4>
+    <ol><li><strong>Deep-link straight to User Management:</strong><div class="sub-items"><div class="sub-item">• In <code>app/_layout.tsx</code>, listen to <code>Notifications.addNotificationResponseReceivedListener</code> (and <code>useLastNotificationResponse</code> for cold starts when the app was completely closed).</div><div class="sub-item">• When an Owner/Developer/Admin taps the push notification, route directly to <code>/(tabs)/settings/users</code> (<code>app/(tabs)/settings/users.tsx</code>), where they can immediately hit <strong>Approve</strong> or manage the role.</div></div></li><li><strong>Live Settings tab badge (optional, works even without FCM):</strong><div class="sub-items"><div class="sub-item">• Currently, <code>app/(tabs)/settings/index.tsx#L38-L63</code> only checks <code>pendingCount</code> when you navigate to the Settings tab.</div><div class="sub-item">• You can lift that count into a small context/hook (active only when <code>canManageUsers</code> is true) subscribed via Supabase Realtime to <code>public.admin_notifications</code> / <code>public.approved_users</code>, and pass it to <code>tabBarBadge</code> on the Settings tab in <code>app/(tabs)/_layout.tsx#L95-L101</code>—the same way your Cart tab already shows <code>totalItemsCount</code> at <code>app/(tabs)/_layout.tsx#L46</code>.</div></div></li></ol>
+    <hr />
+    <h3 id="decisions-to-confirm-before-implementing">Decisions to Confirm Before Implementing</h3>
+    <p>Whenever you're ready to build this, here are the few choices to decide up front:</p>
+    <ol><li><strong>Delivery channels:</strong> Mobile push notifications only, or also an in-app live badge on the Settings tab and/or email notifications?</li><li><strong>Pre-approved users:</strong> Should Owner/Dev/Admin be notified for <em>every</em> new <code>auth.users</code> signup, or only when the new user is <strong>pending approval</strong> (not already pre-approved)?</li><li><strong>Build variants:</strong> Do you want push notifications working in <code>development</code> / <code>alpha</code> builds too (meaning we add all 3 package names to Firebase), or <code>production</code> only?</li><li><strong>Platforms:</strong> Android only for now, or iOS too?</li></ol>
+    <hr />
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Let me know which options from the list above you'd like to go with—or if you want to dive deeper into any of the steps (like Firebase FCM setup for the 3 app variants or the Supabase SQL/Edge Function details)—before we make any code changes.</p>
+    <hr />
+    <h2 id="turn-2-user" class="turn-heading user-turn">Turn 2 — User</h2>
+    <p>before that, can you read the structure of the project first and create an md file of the structure like how the components are divided and other things for reference when updating/adding new/existing features. then walk me through the plan again with that in mind</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>I've read through the codebase and created the architecture reference at <code>PROJECT_STRUCTURE.md</code> (at the project root). No application code was changed.</p>
+    <p>Here is the new-user notification plan revisited so every piece maps cleanly onto your exact folder boundaries, provider tree, and component patterns.</p>
+    <hr />
+    <h3 id="how-the-notification-feature-fits-into-your-structure">How the Notification Feature Fits Into Your Structure</h3>
+    <pre><code class="lang-text">supabase/admin_notifications.sql               ← SQL tables, RLS, RPCs, auth.users trigger
+supabase/functions/notify-new-user/index.ts    ← Edge Function (Database Webhook → Expo Push API)
+hooks/use-push-notifications.ts                ← Expo device permissions, token fetch, tap deep-linking
+lib/notification-helpers.ts                    ← Pure helpers (payload route parsing, formatting)
+context/notifications-context.tsx              ← Global state: token lifecycle + live pendingUsersCount
+components/settings/notification-settings-card.tsx ← (Optional) Per-device alert toggle in Settings</code></pre>
+    <p>And the exact existing files it would plug into:</p>
+    <ul><li><code>app/_layout.tsx</code> — mount <code>NotificationsProvider</code></li><li><code>app/(tabs)/_layout.tsx</code> — live <code>tabBarBadge</code> on the <code>settings</code> tab</li><li><code>app/(tabs)/settings/index.tsx</code> — consume shared <code>pendingUsersCount</code> (and optional notification toggle card)</li><li><code>app/(tabs)/settings/users.tsx</code> — deep-link target (<code>?filter=pending</code>) + live refresh on new signup</li><li><code>context/auth-context.tsx</code> — hook into <code>signOut</code> / account switching to unlink the device token</li><li><code>app.json</code> &amp; <code>app.config.ts</code> — <code>expo-notifications</code> plugin + Firebase <code>google-services.json</code></li></ul>
+    <hr />
+    <h3 id="layer-by-layer-walkthrough">Layer-by-Layer Walkthrough</h3>
+    <h4 id="1-backend-supabase">1. Backend (<code>supabase/</code>)</h4>
+    <p>Following the same pattern as <code>supabase/user_roles_and_approval.sql</code>:</p>
+    <ul><li><strong>New file:</strong> <code>supabase/admin_notifications.sql</code><div class="sub-items"><div class="sub-item">• <code>public.user_push_tokens</code>: stores <code>(user_id, email, expo_push_token, platform, app_variant, enabled, updated_at)</code> with <code>SECURITY DEFINER</code> RPCs (e.g., <code>upsert_my_push_token</code>, <code>delete_my_push_token</code>) so users can only manage their own device token.</div><div class="sub-item">• <code>public.admin_notifications</code>: logs each new signup (<code>new_user_id</code>, <code>new_user_email</code>, <code>new_user_name</code>, <code>created_at</code>), with RLS restricted to approved <code>owner</code>/<code>developer</code>/<code>admin</code> accounts (reusing your <code>approved_users</code> role check) and <strong>Realtime</strong> enabled.</div><div class="sub-item">• <code>AFTER INSERT ON auth.users</code> trigger: writes a row to <code>public.admin_notifications</code> so Google OAuth sign-in stays fast and decoupled from network calls.</div></div></li><li><strong>New folder &amp; file:</strong> <code>supabase/functions/notify-new-user/index.ts</code><div class="sub-items"><div class="sub-item">• Triggered by a Supabase <strong>Database Webhook</strong> on <code>public.admin_notifications</code> (<code>INSERT</code>) with a shared secret header.</div><div class="sub-item">• Joins <code>public.user_push_tokens</code> with <code>public.approved_users</code> (<code>status = 'approved'</code>, <code>role IN ('owner', 'developer', 'admin')</code>, <code>enabled = true</code>, excluding the new user's own email).</div><div class="sub-item">• Sends the batch push via <code>https://exp.host/--/api/v2/push/send</code> with <code>data: { route: '/(tabs)/settings/users', filter: 'pending', email }</code>.</div><div class="sub-item">• Cleans up tokens that return <code>DeviceNotRegistered</code>.</div></div></li></ul>
+    <h4 id="2-native-expo-config-app-json-app-config-ts-eas-json">2. Native &amp; Expo Config (<code>app.json</code>, <code>app.config.ts</code>, <code>eas.json</code>)</h4>
+    <ul><li>Install <code>expo-notifications</code> and <code>expo-device</code> via <code>pnpm expo install</code>.</li><li>Add <code>&quot;expo-notifications&quot;</code> to <code>plugins</code> in <code>app.json</code>.</li><li>Configure Firebase FCM v1 (<code>google-services.json</code> referenced in <code>app.config.ts</code> for whichever of your 3 Android variants you want—<code>com.robjinon.pricechecker</code>, <code>.alpha</code>, <code>.dev</code>) and upload the Firebase Service Account JSON to EAS (<code>eas credentials</code>).</li><li>Produce a new native EAS build (<code>eas build --profile development --platform android</code>).</li></ul>
+    <h4 id="3-device-hook-pure-helpers-hooks-lib">3. Device Hook &amp; Pure Helpers (<code>hooks/</code> &amp; <code>lib/</code>)</h4>
+    <p>Matching your separation between stateful hooks (<code>hooks/</code>) and pure stateless logic (<code>lib/</code>):</p>
+    <ul><li><strong>New file:</strong> <code>hooks/use-push-notifications.ts</code><div class="sub-items"><div class="sub-item">• Handles Android notification channel creation (<code>new-users</code>), runtime permission requests, fetching the Expo push token using <code>extra.eas.projectId</code> from <code>app.json#L73-L75</code>, foreground presentation behavior, and notification tap listeners (including cold-start <code>useLastNotificationResponse</code>) that navigate via <code>expo-router</code>.</div></div></li><li><strong>New file (small):</strong> <code>lib/notification-helpers.ts</code><div class="sub-items"><div class="sub-item">• Pure helpers to validate/parse notification <code>data</code> payloads into safe Expo Router destinations (e.g., <code>/(tabs)/settings/users?filter=pending</code>) and detect current <code>app_variant</code>.</div></div></li></ul>
+    <h4 id="4-global-state-provider-tree-context-app-layout-tsx">4. Global State &amp; Provider Tree (<code>context/</code> + <code>app/_layout.tsx</code>)</h4>
+    <p>Because the pending badge needs to appear on the <strong>Settings tab bar</strong> (<code>app/(tabs)/_layout.tsx</code>), the <strong>Settings menu</strong> (<code>app/(tabs)/settings/index.tsx</code>), and stay in sync with <strong>User Management</strong> (<code>app/(tabs)/settings/users.tsx</code>), this fits your <code>context/</code> rule directly:</p>
+    <ul><li><strong>New file:</strong> <code>context/notifications-context.tsx</code> (<code>NotificationsProvider</code> + <code>useNotifications()</code>)</li><li><strong>Provider placement in <code>app/_layout.tsx</code>:</strong></li></ul>
+    <pre><code class="lang-text">  AlertDialogProvider
+   └─ AuthProvider
+       └─ NotificationsProvider   ← consumes useAuth() (user, canManageUsers)
+           └─ ProductsProvider
+               └─ CartProvider</code></pre>
+    <ul><li><strong>What <code>NotificationsProvider</code> owns:</strong><div class="sub-items"><div class="sub-item">• <strong>Push token sync:</strong> When <code>canManageUsers</code> becomes <code>true</code>, registers the device token via <code>usePushNotifications()</code> and calls <code>upsert_my_push_token</code>. When signing out or switching users (coordinating with <code>context/auth-context.tsx#L291-L302</code> / <code>context/auth-context.tsx#L430-L449</code>), calls <code>delete_my_push_token</code> before clearing the Supabase session so the device stops receiving admin alerts.</div><div class="sub-item">• <strong>Live <code>pendingUsersCount</code>:</strong> Replaces the screen-local <code>pendingCount</code> lookup currently in <code>app/(tabs)/settings/index.tsx#L36-L63</code>. Loads the initial pending count when <code>canManageUsers</code> is <code>true</code> and subscribes via Supabase Realtime to <code>public.admin_notifications</code> (and <code>public.approved_users</code>) so badges update instantly whenever a new user signs in or another admin approves them.</div><div class="sub-item">• <strong><code>refreshPendingCount()</code> + <code>lastSignupEvent</code>:</strong> Allows <code>app/(tabs)/settings/users.tsx</code> to auto-refresh its list if an admin already has the screen open, and immediately decrement badges right after approving/banning/deleting a user.</div></div></li></ul>
+    <h4 id="5-screens-feature-components-app-tabs-components-settings">5. Screens &amp; Feature Components (<code>app/(tabs)/</code> &amp; <code>components/settings/</code>)</h4>
+    <p>Following your thin-screen + React Native Reusables conventions:</p>
+    <ul><li><strong><code>app/(tabs)/_layout.tsx</code>:</strong> Read <code>pendingUsersCount</code> from <code>useNotifications()</code> and set <code>tabBarBadge: pendingUsersCount &gt; 0 ? pendingUsersCount : undefined</code> on the <code>settings</code> tab—identical to how <code>cart</code> uses <code>totalItemsCount</code>.</li><li><strong><code>app/(tabs)/settings/index.tsx</code>:</strong><div class="sub-items"><div class="sub-item">• Swap the local <code>useFocusEffect</code> count fetch for <code>useNotifications().pendingUsersCount</code>.</div><div class="sub-item">• Optionally mount a new <code>components/settings/notification-settings-card.tsx</code> (using <code>@/components/ui/card</code> + <code>@/components/ui/switch</code> + <code>expo-haptics</code>, shown only when <code>canManageUsers</code> is <code>true</code>) so each Owner/Developer/Admin can toggle new-user push alerts on/off for their device.</div></div></li><li><strong><code>app/(tabs)/settings/users.tsx</code>:</strong><div class="sub-items"><div class="sub-item">• Read optional route param (<code>useLocalSearchParams&lt;{ filter?: UserStatusFilter }&gt;()</code>) so tapping a push notification opens User Management pre-filtered to <code>pending</code>.</div><div class="sub-item">• Call <code>refreshPendingCount()</code> after <code>handleQuickApprove</code>, <code>ManageUserDialog.onUpdated</code>, and <code>AddApprovedEmailDialog.onAdded</code> so badges stay in sync immediately.</div></div></li></ul>
+    <hr />
+    <p>Whenever you're ready to proceed, let me know your preferences on:</p>
+    <ol><li><strong>Scope:</strong> Full Push + Live Tab Badge + Settings toggle, or start with Live Tab Badge + Realtime first (no Firebase rebuild needed) and add Push second?</li><li><strong>Pre-approved signups:</strong> Notify for every new <code>auth.users</code> signup, or only unapproved/pending ones?</li><li><strong>Android variants:</strong> Set up Firebase for all 3 variants (<code>dev</code>, <code>alpha</code>, <code>production</code>) or just specific ones?</li></ol>
+    <hr />
+    <h2 id="turn-3-user" class="turn-heading user-turn">Turn 3 — User</h2>
+    <p>dont do anything yet</p>
+    <ol><li>can you explain this further?</li><li>notify for every new user signup and show the number of pending users in the email as well</li><li>setup for all variants. i dont have a production build yet though</li></ol>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Here is a deeper breakdown of each point—still no code changes made.</p>
+    <hr />
+    <h3 id="1-explaining-the-scope-options-the-3-notification-layers">1. Explaining the Scope Options (The 3 Notification Layers)</h3>
+    <p>Now that email is in the picture too, there are <strong>three independent layers</strong> that all plug into the same Supabase <code>auth.users</code> signup trigger:</p>
+    <div class="table-wrap"><table><thead><tr><th>Layer</th><th>Where Owner / Dev / Admin sees it</th><th>Works when app is closed?</th><th>Needs Firebase / Native Rebuild?</th></tr></thead><tbody><tr><td><strong>A. Live Tab Badge + Realtime</strong></td><td>Red pending count on the <strong>Settings</strong> tab (<code>app/(tabs)/_layout.tsx</code>) + auto-refreshing <code>app/(tabs)/settings/users.tsx</code></td><td>No (in-app only)</td><td><strong>No</strong> (pure JS + Supabase SQL)</td></tr><tr><td><strong>B. Email Alerts</strong></td><td>Inbox of every approved <code>owner</code>, <code>developer</code>, and <code>admin</code> email from <code>public.approved_users</code></td><td><strong>Yes</strong></td><td><strong>No</strong> (server-side Edge Function)</td></tr><tr><td><strong>C. Mobile Push + Settings Toggle</strong></td><td>Android/iOS lock-screen alert that opens <code>app/(tabs)/settings/users.tsx</code> on tap + a mute/unmute switch in Settings</td><td><strong>Yes</strong></td><td><strong>Yes</strong> (needs <code>expo-notifications</code>, Firebase FCM v1, and 1 new EAS build)</td></tr></tbody></table></div>
+    <h4 id="what-the-settings-toggle-does">What the Settings Toggle Does</h4>
+    <ul><li>A small card (<code>components/settings/notification-settings-card.tsx</code>) shown <strong>only when <code>canManageUsers</code> is <code>true</code></strong>, placed in the preferences section of <code>app/(tabs)/settings/index.tsx#L151-L166</code>.</li><li>Gives each Owner/Developer/Admin a simple <code>Switch</code> to mute/unmute <strong>new-user push notifications on that device</strong> (and optionally email alerts too) without having to revoke Android OS permissions or change their role.</li></ul>
+    <h4 id="why-all-at-once-vs-two-phases-matters">Why &quot;All at Once&quot; vs. &quot;Two Phases&quot; Matters</h4>
+    <ul><li><strong>Two-phase rollout (fastest to test):</strong><div class="sub-items"><div class="sub-item">• <strong>Phase 1 (no rebuild needed):</strong> Build the Supabase SQL (<code>admin_notifications</code> table, <code>auth.users</code> trigger, <code>count_pending_users()</code>), the Edge Function sending <strong>Emails</strong>, and the <strong>Live Settings tab badge</strong> via Supabase Realtime. You can test this immediately on your current dev client without touching Firebase or running <code>eas build</code>.</div><div class="sub-item">• <strong>Phase 2 (one rebuild):</strong> Set up Firebase FCM v1, add <code>expo-notifications</code> + <code>hooks/use-push-notifications.ts</code> + the Settings toggle, run one <code>eas build</code>, and add the Expo Push call into the <strong>same</strong> Edge Function from Phase 1.</div></div></li><li><strong>All at once:</strong> We implement Phases 1 and 2 together, then you set up Firebase + run one <code>eas build --profile development --platform android</code> to test everything together.</li></ul>
+    <hr />
+    <h3 id="2-every-new-user-signup-pending-count-in-the-email-and-push">2. Every New User Signup + Pending Count in the Email (and Push)</h3>
+    <p>This fits cleanly into the backend design:</p>
+    <ul><li><strong>Trigger on every signup:</strong> The <code>AFTER INSERT ON auth.users</code> trigger in <code>supabase/admin_notifications.sql</code> fires for <em>every</em> brand-new Google account—whether they are <strong>Pending Approval</strong> or were already <strong>Pre-Approved</strong> in <code>public.approved_users</code>.</li><li><strong>Single source of truth for pending count:</strong> We can add a small SQL helper <code>public.count_pending_users()</code> that counts pending users using the exact same join rule as <code>admin_list_users()</code> in <code>supabase/user_roles_and_approval.sql#L159-L183</code>. That way the pending number shown in:<div class="sub-items"><div class="sub-item">• the <strong>email</strong>,</div><div class="sub-item">• the <strong>push notification</strong>,</div><div class="sub-item">• the <strong>Settings tab badge</strong>, and</div><div class="sub-item">• the <strong>User Management</strong> screen</div><div class="sub-note">always stays 100% consistent.</div></div></li><li><strong>Example email content:</strong><div class="sub-items"><div class="sub-item">• <strong>Subject:</strong> <code>New user signed up: Jane Doe (3 pending)</code></div><div class="sub-item">• <strong>Body:</strong> Name, email, signup timestamp, whether they are <strong>Pending Approval</strong> or <strong>Pre-Approved (<code>Editor</code>)</strong>, and a summary line like <em>&quot;There are currently <strong>3 pending users</strong> waiting for approval.&quot;</em></div></div></li></ul>
+    <h4 id="one-important-heads-up-on-sending-emails">One Important Heads-Up on Sending Emails</h4>
+    <p>Supabase Edge Functions don't send emails on their own—they call an email provider:</p>
+    <ul><li><strong>Resend</strong> (easiest API, 3,000 free emails/month): Works great <strong>if you own a custom domain</strong> to verify as the sender. Without a verified domain, Resend's sandbox sender only delivers to your own Resend account email (not other admins).</li><li><strong>Gmail SMTP (with a Google App Password)</strong> or <strong>Brevo</strong> (single-sender verification): Good options if you <strong>don't</strong> have a custom domain yet and want to email multiple Owner/Developer/Admin Gmail addresses right away.</li></ul>
+    <hr />
+    <h3 id="3-setting-up-all-3-variants-without-a-production-build-yet">3. Setting Up All 3 Variants Without a Production Build Yet</h3>
+    <p>Not having a production build yet is completely fine—Firebase handles all 3 variants up front in one shot:</p>
+    <ol><li><strong>One Firebase Project, 3 Android Apps:</strong> In Firebase Console, create one project (e.g. <code>price-checker</code>) and register all 3 package names from <code>app.config.ts#L7-L19</code>:<div class="sub-items"><div class="sub-item">• <code>com.robjinon.pricechecker.dev</code> (<code>development</code>)</div><div class="sub-item">• <code>com.robjinon.pricechecker.alpha</code> (<code>preview</code> / alpha)</div><div class="sub-item">• <code>com.robjinon.pricechecker</code> (<code>production</code>)</div></div></li><li><strong>One <code>google-services.json</code> file:</strong> Once all 3 Android apps are registered in the same Firebase project, downloading <code>google-services.json</code> from any of them gives you a <strong>single combined file</strong> containing all 3 package IDs. Point <code>android.googleServicesFile</code> in <code>app.config.ts</code> to that one file.</li><li><strong>One FCM v1 Service Account Key in EAS:</strong> Firebase Cloud Messaging v1 uses a <strong>project-level</strong> Service Account Key JSON, so uploading it once in EAS (<code>eas credentials</code> → Android → Push Notifications) authorizes pushes for <code>dev</code>, <code>alpha</code>, and <code>production</code> alike.</li><li><strong>Build only what you use now:</strong> You only run <code>eas build --profile development --platform android</code> (and <code>preview</code> when you want an alpha APK). Whenever you eventually make your first <code>production</code> build, push notifications will already be configured and ready to go.</li></ol>
+    <hr />
+    <p>Let me know if you have questions on any part of this—and when you're ready to start, just say whether you want:</p>
+    <ul><li><strong>Phased</strong> (In-App Live Badge + Email first, Push second) or <strong>All at once</strong>, and</li><li><strong>Email provider:</strong> Custom domain (Resend) or no custom domain yet (Gmail App Password / Brevo).</li></ul>
+    <hr />
+    <h2 id="turn-4-user" class="turn-heading user-turn">Turn 4 — User</h2>
+    <ol><li>i prefer the all at once method</li><li>i want to notify the users as well if they have been approved via email and app</li></ol>
+    <p>dont do anything yet</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Got it—still no code changes made. Adding <strong>approval notifications (email + app)</strong> for users actually makes the whole architecture cleaner because <strong>one unified event pipeline</strong> can power both flows at once.</p>
+    <hr />
+    <h3 id="updated-all-at-once-architecture">Updated All-at-Once Architecture</h3>
+    <p>One event table + one webhook + one Edge Function handles <strong>both</strong> notification flows:</p>
+    <pre><code class="lang-text">Flow 1: New User Signs Up
+  auth.users (INSERT)
+    └─► Trigger inserts 'new_user_signup' into public.notification_events
+          ├─► Database Webhook → Edge Function → Push + Email to approved Owner / Dev / Admin
+          │                                       (includes live pending user count)
+          └─► Supabase Realtime → Live Settings tab badge + auto-refresh in users.tsx
+
+Flow 2: User Gets Approved
+  public.approved_users (INSERT/UPDATE where status becomes 'approved')
+    └─► Trigger inserts 'user_approved' into public.notification_events
+          ├─► Database Webhook → Edge Function → Push + Email to the approved user
+          └─► Supabase Realtime → If the user has the app open, auto-calls refreshApproval(),
+                                  closes the Pending prompt, and shows an &quot;Approved!&quot; alert</code></pre>
+    <hr />
+    <h3 id="exact-file-layer-plan-mapped-to-project-structure-md">Exact File &amp; Layer Plan (Mapped to <code>PROJECT_STRUCTURE.md</code>)</h3>
+    <h4 id="1-backend-supabase">1. Backend (<code>supabase/</code>)</h4>
+    <ul><li><strong>New file:</strong> <code>supabase/notifications.sql</code><div class="sub-items"><div class="sub-item">• <strong><code>public.user_push_tokens</code></strong>: <code>(user_id, email, expo_push_token, platform, app_variant, enabled, updated_at)</code> + <code>SECURITY DEFINER</code> RPCs (<code>upsert_my_push_token</code>, <code>delete_my_push_token</code>, <code>set_my_push_enabled</code>).</div><div class="sub-item">• <strong><code>public.notification_events</code></strong>: <code>(id, event_type, target_email, target_name, assigned_role, is_preapproved, created_at)</code> with <strong>Realtime</strong> enabled and scoped RLS:</div><div class="sub-item">• Approved <code>owner</code> / <code>developer</code> / <code>admin</code> can read <code>'new_user_signup'</code> events.</div><div class="sub-item">• Any signed-in user can read <code>'user_approved'</code> events <strong>only where <code>target_email = lower(auth.jwt() -&gt;&gt; 'email')</code></strong> (no one else's email is exposed).</div><div class="sub-item">• <strong><code>public.count_pending_users()</code></strong>: single source of truth matching <code>admin_list_users()</code> in <code>supabase/user_roles_and_approval.sql#L159-L183</code>, used by the email, push body, and Settings tab badge.</div><div class="sub-item">• <strong>Trigger 1 (<code>AFTER INSERT ON auth.users</code>)</strong>: fires on <strong>every</strong> new Google signup, checks if the email was already pre-approved in <code>public.approved_users</code>, and inserts <code>'new_user_signup'</code>.</div><div class="sub-item">• <strong>Trigger 2 (<code>AFTER INSERT OR UPDATE ON public.approved_users</code>)</strong>: fires <strong>only when status transitions into <code>'approved'</code></strong> (<code>INSERT</code> with <code>status = 'approved'</code>, or <code>UPDATE</code> where <code>old.status IS DISTINCT FROM 'approved'</code> and <code>new.status = 'approved'</code>).</div><div class="sub-item">• <em>Why the transition guard matters:</em> editing a note or changing an already-approved user's role later won't accidentally re-send an &quot;Account Approved!&quot; email/push.</div></div></li><li><strong>New folder &amp; file:</strong> <code>supabase/functions/dispatch-notification/index.ts</code><div class="sub-items"><div class="sub-item">• Invoked by one Supabase Database Webhook on <code>public.notification_events</code> (<code>INSERT</code>), secured by a shared secret header.</div><div class="sub-item">• <strong>On <code>'new_user_signup'</code>:</strong></div><div class="sub-item">• Calls <code>count_pending_users()</code>.</div><div class="sub-item">• Emails all approved <code>owner</code>, <code>developer</code>, and <code>admin</code> emails with the new user's name, email, status (<em>Pending Approval</em> vs. <em>Pre-Approved</em>), and total pending user count.</div><div class="sub-item">• Sends Expo Push notifications to their enabled tokens in <code>public.user_push_tokens</code> (excluding the new user's own email) with <code>data: { route: '/(tabs)/settings/users', filter: 'pending' }</code>.</div><div class="sub-item">• <strong>On <code>'user_approved'</code>:</strong></div><div class="sub-item">• Emails <code>target_email</code> letting them know they've been approved and stating their assigned role (e.g., <code>Editor</code>, <code>Admin</code>, etc.).</div><div class="sub-item">• Sends Expo Push notifications to any enabled device tokens saved for <code>target_email</code> with <code>data: { route: '/(tabs)/settings', action: 'refresh_approval' }</code>.</div><div class="sub-item">• Automatically removes dead push tokens when Expo responds with <code>DeviceNotRegistered</code>.</div></div></li></ul>
+    <h4 id="2-native-firebase-setup-app-json-app-config-ts-eas-json">2. Native &amp; Firebase Setup (<code>app.json</code>, <code>app.config.ts</code>, <code>eas.json</code>)</h4>
+    <ul><li>Install <code>expo-notifications</code> and <code>expo-device</code> via <code>pnpm expo install</code>.</li><li>Add <code>&quot;expo-notifications&quot;</code> to <code>plugins</code> in <code>app.json</code>.</li><li>Register all 3 Android variants in one Firebase project (<code>com.robjinon.pricechecker.dev</code>, <code>.alpha</code>, and base), download the single combined <code>google-services.json</code>, wire <code>android.googleServicesFile</code> in <code>app.config.ts</code>, and upload the single FCM v1 Service Account Key to EAS (<code>eas credentials</code>).</li><li>Run one new native build for the variant(s) you're testing (<code>eas build --profile development --platform android</code>, and <code>preview</code> when ready—<code>production</code> will already be configured for later).</li></ul>
+    <h4 id="3-device-hook-pure-helpers-hooks-lib">3. Device Hook &amp; Pure Helpers (<code>hooks/</code> &amp; <code>lib/</code>)</h4>
+    <ul><li><strong>New file:</strong> <code>hooks/use-push-notifications.ts</code><div class="sub-items"><div class="sub-item">• Configures Android notification channels (<code>admin-alerts</code> and <code>account-updates</code>), requests permission, retrieves the Expo Push Token via <code>eas.projectId</code>, sets foreground presentation behavior, and handles notification taps (including cold start via <code>useLastNotificationResponse</code>).</div></div></li><li><strong>New file:</strong> <code>lib/notification-helpers.ts</code><div class="sub-items"><div class="sub-item">• Pure payload parsing (maps push <code>data</code> to safe routes/actions) and current <code>app_variant</code> resolution.</div></div></li></ul>
+    <h4 id="4-global-state-context-app-layout-tsx">4. Global State (<code>context/</code> &amp; <code>app/_layout.tsx</code>)</h4>
+    <ul><li><strong>New file:</strong> <code>context/notifications-context.tsx</code> (<code>NotificationsProvider</code> + <code>useNotifications()</code>)</li><li>Mounted in <code>app/_layout.tsx</code> directly <strong>under <code>AuthProvider</code></strong> (and above <code>ProductsProvider</code> / <code>CartProvider</code>).</li><li><strong>Smart token registration rule:</strong><div class="sub-items"><div class="sub-item">• Registers the device's Expo Push Token when a signed-in, non-banned user is either:</div><div class="sub-item">• <strong>Pending approval</strong> (<code>!isApproved</code>) — so they receive the push the moment an admin approves them, <strong>or</strong></div><div class="sub-item">• <strong>Owner / Developer / Admin</strong> (<code>canManageUsers</code>) — so they receive new-user alerts.</div><div class="sub-item">• Already-approved <code>Editor</code> accounts don't get an unnecessary permission popup (and if they're promoted to <code>Admin</code> later, <code>canManageUsers</code> flips to <code>true</code> and registers them automatically).</div><div class="sub-item">• Unregisters the device token before sign-out / account switching in <code>context/auth-context.tsx#L291-L302</code> and <code>context/auth-context.tsx#L430-L449</code> so a device never keeps receiving alerts for the previous account.</div></div></li><li><strong>Realtime subscriptions (in-app notifications):</strong><div class="sub-items"><div class="sub-item">• <strong>For Owner / Developer / Admin:</strong> listens to <code>'new_user_signup'</code> + <code>approved_users</code> changes → keeps <code>pendingUsersCount</code> live across the app and triggers list refresh in <code>app/(tabs)/settings/users.tsx</code>.</div><div class="sub-item">• <strong>For Pending Users:</strong> listens to <code>'user_approved'</code> for their email → automatically calls <code>useAuth().refreshApproval()</code>, plays a success haptic, closes <code>components/auth/auth-prompt-dialog.tsx</code>, and shows a themed <code>&quot;Account Approved!&quot;</code> dialog via <code>useAlertDialog().showAlert(...)</code>—no manual &quot;Refresh Status&quot; tap required!</div></div></li></ul>
+    <h4 id="5-screens-settings-ui-app-tabs-components-settings">5. Screens &amp; Settings UI (<code>app/(tabs)/</code> &amp; <code>components/settings/</code>)</h4>
+    <ul><li><strong><code>app/(tabs)/_layout.tsx</code>:</strong> Add <code>tabBarBadge</code> on the <code>settings</code> tab using <code>useNotifications().pendingUsersCount</code> (same pattern as the <code>cart</code> badge).</li><li><strong><code>app/(tabs)/settings/index.tsx</code>:</strong><div class="sub-items"><div class="sub-item">• Replace the local focus-only <code>pendingCount</code> lookup with <code>useNotifications().pendingUsersCount</code>.</div><div class="sub-item">• Mount a new <strong><code>components/settings/notification-settings-card.tsx</code></strong> (for <code>canManageUsers</code>) with a React Native Reusables <code>Switch</code> to mute/unmute new-user push alerts on that device.</div></div></li><li><strong><code>app/(tabs)/settings/users.tsx</code>:</strong><div class="sub-items"><div class="sub-item">• Accept <code>?filter=pending</code> when opened from a push notification tap.</div><div class="sub-item">• Refresh the user list automatically on live signup events and call <code>refreshPendingCount()</code> right after approving/banning/deleting.</div></div></li></ul>
+    <hr />
+    <h3 id="two-quick-details-to-confirm-before-we-build">Two Quick Details to Confirm Before We Build</h3>
+    <ol><li><strong>Email provider:</strong> Do you have a <strong>custom domain</strong> (so we use <strong>Resend</strong>), or no custom domain yet (so we use <strong>Gmail App Password SMTP</strong> or <strong>Brevo</strong>)?</li><li><strong>Pre-Approved emails:</strong> When an admin clicks <strong>&quot;Pre-Approve&quot;</strong> in <code>app/(tabs)/settings/users.tsx</code> for someone who hasn't signed into the app yet, should they also receive the approval email immediately (like an invite), or should the approval email only send when approving someone who has already signed in?</li></ol>
+    <hr />
+    <h2 id="turn-5-user" class="turn-heading user-turn">Turn 5 — User</h2>
+    <ol><li>no custom domain. which of these is the recommended method</li><li>the 2nd one</li></ol>
+    <p>again, lets not do anything yet.</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Still holding off on any code changes. Here is the recommendation for #1 and confirmation of how #2 will work.</p>
+    <hr />
+    <h3 id="1-recommended-email-method-without-a-custom-domain">1. Recommended Email Method (Without a Custom Domain)</h3>
+    <p><strong>Recommendation: Gmail SMTP (<code>smtp.gmail.com:465</code>) using a dedicated Gmail account + Google App Password</strong> (called via <code>npm:nodemailer</code> inside the Edge Function).</p>
+    <p><strong>Why it wins without a custom domain:</strong></p>
+    <ul><li><strong>Lands in Inbox, not Spam:</strong> Since 2024, Gmail and Yahoo strictly enforce SPF/DKIM/DMARC. Sending <em>from</em> a <code>@gmail.com</code> address through a third-party service like Brevo fails domain alignment and frequently lands in Spam. Sending through Google's own SMTP server signs the email with Google's genuine DKIM/SPF, so it lands cleanly in recipients' primary inbox.</li><li><strong>Zero extra vendor accounts:</strong> Free (~500 emails/day), and takes ~2 minutes to set up (turn on 2-Step Verification on a dedicated Gmail like <code>pricechecker.alerts@gmail.com</code> and generate a 16-character <strong>App Password</strong>, stored as a Supabase Edge Function secret).</li><li><strong>Easy future upgrade:</strong> We isolate email sending into a single <code>sendEmail()</code> helper inside <code>supabase/functions/dispatch-notification/index.ts</code>. If you ever buy a custom domain later, swapping to <strong>Resend</strong> is a 10-line change in that one helper with zero database or app changes.</li></ul>
+    <p><em>(Why not Brevo here? Brevo's HTTP API is slightly cleaner in Deno since it uses plain <code>fetch()</code>, so it's a fine fallback if you'd rather avoid Google App Passwords—just expect lower inbox deliverability when sending from a <code>@gmail.com</code> address without a custom domain.)</em></p>
+    <hr />
+    <h3 id="2-confirmed-behavior-for-pre-approved-vs-signed-in-users">2. Confirmed Behavior for Pre-Approved vs. Signed-In Users</h3>
+    <p>With option 2, the <code>approved_users</code> trigger will check <code>EXISTS (SELECT 1 FROM auth.users WHERE lower(email) = new.email)</code> before emitting a <code>'user_approved'</code> event:</p>
+    <ul><li><strong>Admin clicks &quot;Pre-Approve&quot; for a new email</strong> (not in <code>auth.users</code> yet) → <strong>No</strong> approval email or push is sent.</li><li><strong>Admin approves (or unbans &amp; approves) an existing signed-in user</strong> (already in <code>auth.users</code>, transitioning from <code>pending</code> or <code>banned</code> → <code>approved</code>) → <strong>Yes</strong>, sends:<div class="sub-items"><div class="sub-item">• Approval <strong>Email</strong> (with their assigned role),</div><div class="sub-item">• Mobile <strong>Push Notification</strong> (if their device token is registered), and</div><div class="sub-item">• <strong>In-App Realtime unlock + alert</strong> (if they currently have the app open).</div></div></li><li><strong>Any brand-new user signs in with Google</strong> (whether pending or pre-approved) → Still triggers <code>'new_user_signup'</code> to notify all approved <strong>Owner, Developer, and Admin</strong> accounts via <strong>Push + Email</strong> (with the live pending count) and updates the live <strong>Settings</strong> tab badge.</li></ul>
+    <hr />
+    <h3 id="ready-whenever-you-are">Ready Whenever You Are</h3>
+    <p>Here is the exact checklist of external credentials we'll plug in once we start building:</p>
+    <ol><li><strong>Firebase Console:</strong> Create/open 1 project, register <code>com.robjinon.pricechecker.dev</code>, <code>.alpha</code>, and base, download the combined <code>google-services.json</code>, and generate 1 <strong>Service Account Key JSON</strong> (uploaded to EAS via <code>eas credentials</code>).</li><li><strong>Gmail (or Brevo if you prefer):</strong> Create a Google App Password (ideally on a dedicated app Gmail) to save as a Supabase secret (<code>SMTP_USER</code>, <code>SMTP_PASS</code>).</li><li><strong>Supabase Dashboard:</strong> Run <code>supabase/notifications.sql</code>, deploy <code>dispatch-notification</code>, and add the Database Webhook on <code>public.notification_events</code>.</li></ol>
+    <p>Just say the word when you're ready to start (or if you want to tweak anything else in the plan first).</p>
+    <hr />
+    <h2 id="turn-6-user" class="turn-heading user-turn">Turn 6 — User</h2>
+    <p>okay. with these in mind. walk me through again without doing anything to the code. we should do this in steps. also walk me thorugh the steps before continuing</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Here is the complete <strong>6-step execution roadmap</strong> tailored to <code>PROJECT_STRUCTURE.md</code>. We will go through these one step at a time and pause after each checkpoint—nothing has been touched in the code yet.</p>
+    <hr />
+    <h3 id="step-1-database-schema-triggers-rpcs-supabase-sql">Step 1 — Database Schema, Triggers &amp; RPCs (Supabase SQL)</h3>
+    <ul><li><strong>What we create:</strong> <code>supabase/notifications.sql</code></li><li><strong>What it sets up:</strong><div class="sub-items"><div class="sub-item">• <code>public.user_push_tokens</code> — stores Expo Push Tokens per device (<code>user_id</code>, <code>email</code>, <code>expo_push_token</code>, <code>platform</code>, <code>app_variant</code>, <code>enabled</code>, <code>updated_at</code>) + <code>SECURITY DEFINER</code> RPCs (<code>upsert_my_push_token</code>, <code>delete_my_push_token</code>, <code>set_my_push_enabled</code>).</div><div class="sub-item">• <code>public.notification_events</code> — unified event table (<code>'new_user_signup'</code> and <code>'user_approved'</code>) with <strong>Realtime</strong> enabled and scoped RLS:</div><div class="sub-item">• Approved <code>owner</code> / <code>developer</code> / <code>admin</code> can read <code>'new_user_signup'</code> rows.</div><div class="sub-item">• Signed-in users can read <code>'user_approved'</code> rows <strong>only for their own email</strong>.</div><div class="sub-item">• <code>public.count_pending_users()</code> — single source of truth for the pending user count (matching <code>admin_list_users()</code> in <code>supabase/user_roles_and_approval.sql#L159-L183</code>).</div><div class="sub-item">• <strong>Trigger 1 (<code>AFTER INSERT ON auth.users</code>)</strong> — logs <code>'new_user_signup'</code> for <strong>every</strong> new Google account (and records whether they were already pre-approved).</div><div class="sub-item">• <strong>Trigger 2 (<code>AFTER INSERT OR UPDATE ON public.approved_users</code>)</strong> — logs <code>'user_approved'</code> <strong>only</strong> when status transitions into <code>'approved'</code> <em>and</em> the user already exists in <code>auth.users</code> (so <strong>Pre-Approve</strong> before first sign-in does not send an approval email, and editing notes/roles later won't re-notify).</div></div></li><li><strong>Your action:</strong> Run <code>supabase/notifications.sql</code> once in <strong>Supabase Dashboard → SQL Editor</strong>.</li><li><strong>Checkpoint:</strong> Tables, RLS, RPCs, Realtime publication, and both triggers are active in Supabase.</li></ul>
+    <hr />
+    <h3 id="step-2-email-push-dispatcher-supabase-edge-function-webhook">Step 2 — Email + Push Dispatcher (Supabase Edge Function &amp; Webhook)</h3>
+    <ul><li><strong>What we create:</strong> <code>supabase/functions/dispatch-notification/index.ts</code></li><li><strong>What it does:</strong><div class="sub-items"><div class="sub-item">• Verifies a shared <code>WEBHOOK_SECRET</code> header.</div><div class="sub-item">• <strong>On <code>'new_user_signup'</code>:</strong></div><div class="sub-item">• Fetches the live count from <code>count_pending_users()</code>.</div><div class="sub-item">• Finds all approved <code>owner</code>, <code>developer</code>, and <code>admin</code> emails + their enabled push tokens (excluding the new user's own email).</div><div class="sub-item">• Sends an <strong>Email</strong> (via Gmail SMTP using <code>npm:nodemailer</code>) containing the new user's name, email, status (<em>Pending Approval</em> vs. <em>Pre-Approved</em>), and the <strong>total pending user count</strong>.</div><div class="sub-item">• Sends an <strong>Expo Push</strong> notification (<code>data: { route: '/(tabs)/settings/users', filter: 'pending' }</code>).</div><div class="sub-item">• <strong>On <code>'user_approved'</code>:</strong></div><div class="sub-item">• Sends an <strong>Approval Email</strong> to the user with their assigned role.</div><div class="sub-item">• Sends an <strong>Expo Push</strong> notification to that user's saved device token(s) (<code>data: { route: '/(tabs)/settings', action: 'refresh_approval' }</code>).</div><div class="sub-item">• Automatically deletes any dead tokens that return <code>DeviceNotRegistered</code>.</div></div></li><li><strong>Your action:</strong><div class="sub-items"><div class="sub-item">• Generate a <strong>Google App Password</strong> (on your dedicated Gmail account with 2-Step Verification enabled).</div><div class="sub-item">• Save secrets in Supabase (<code>SMTP_USER</code>, <code>SMTP_PASS</code>, <code>SMTP_FROM_NAME</code>, <code>WEBHOOK_SECRET</code>).</div><div class="sub-item">• Deploy <code>dispatch-notification</code> and create 1 <strong>Database Webhook</strong> in Supabase Dashboard on <code>public.notification_events</code> (<code>INSERT</code>).</div></div></li><li><strong>Checkpoint:</strong> We can test email delivery end-to-end right here before touching native builds.</li></ul>
+    <hr />
+    <h3 id="step-3-firebase-fcm-v1-expo-native-config-all-3-variants">Step 3 — Firebase FCM v1 &amp; Expo Native Config (All 3 Variants)</h3>
+    <ul><li><strong>Your action (Firebase + EAS):</strong><div class="sub-items"><div class="sub-item">• Create/open 1 Firebase project and register all 3 Android package names from <code>app.config.ts#L7-L19</code>:</div><div class="sub-item">• <code>com.robjinon.pricechecker.dev</code></div><div class="sub-item">• <code>com.robjinon.pricechecker.alpha</code></div><div class="sub-item">• <code>com.robjinon.pricechecker</code> (ready for future production builds)</div><div class="sub-item">• Download the single combined <code>google-services.json</code> into the project root (<code>google-services.json</code>).</div><div class="sub-item">• Generate 1 Firebase <strong>Service Account Key JSON</strong> and upload it to EAS (<code>eas credentials</code> → Android → Push Notifications: FCM V1).</div></div></li><li><strong>What we update in the repo:</strong><div class="sub-items"><div class="sub-item">• Install <code>expo-notifications</code> and <code>expo-device</code> via <code>pnpm expo install</code>.</div><div class="sub-item">• Add <code>&quot;expo-notifications&quot;</code> to <code>plugins</code> in <code>app.json</code>.</div><div class="sub-item">• Point <code>android.googleServicesFile</code> to <code>./google-services.json</code> in <code>app.config.ts</code> (and confirm <code>.gitignore</code> / EAS secret handling as you prefer).</div></div></li><li><strong>Checkpoint:</strong> <code>pnpm dlx expo-doctor</code> and <code>pnpm tsc --noEmit</code> pass cleanly.</li></ul>
+    <hr />
+    <h3 id="step-4-push-hook-helpers-global-notifications-context">Step 4 — Push Hook, Helpers &amp; Global Notifications Context</h3>
+    <ul><li><strong>What we create:</strong><div class="sub-items"><div class="sub-item">• <code>lib/notification-helpers.ts</code> — pure payload-to-route parser and current <code>app_variant</code> helper.</div><div class="sub-item">• <code>hooks/use-push-notifications.ts</code> — Android notification channels (<code>admin-alerts</code>, <code>account-updates</code>), runtime permission request, Expo Push Token fetch using <code>extra.eas.projectId</code>, foreground display handler, and tap + cold-start deep-link handler.</div><div class="sub-item">• <code>context/notifications-context.tsx</code> (<code>NotificationsProvider</code> + <code>useNotifications()</code>) — owns:</div><div class="sub-item">• <strong>Smart token registration:</strong> registers the device token when signed in and either <strong>pending approval</strong> (<code>!isApproved</code>) <em>or</em> <strong><code>canManageUsers</code></strong> (<code>owner</code> / <code>developer</code> / <code>admin</code>).</div><div class="sub-item">• <strong>Token cleanup:</strong> exposes <code>unregisterDeviceToken()</code> so signing out or switching accounts unlinks the device cleanly.</div><div class="sub-item">• <strong>Live <code>pendingUsersCount</code> + Realtime:</strong> subscribes to <code>'new_user_signup'</code> &amp; <code>approved_users</code> for admins; subscribes to <code>'user_approved'</code> for pending users so if they have the app open, it automatically calls <code>refreshApproval()</code>, closes <code>components/auth/auth-prompt-dialog.tsx</code>, plays a success haptic, and shows an <code>&quot;Account Approved!&quot;</code> dialog via <code>useAlertDialog()</code>.</div></div></li><li><strong>What we update:</strong><div class="sub-items"><div class="sub-item">• <code>app/_layout.tsx</code> — mount <code>NotificationsProvider</code> directly inside <code>AuthProvider</code>.</div><div class="sub-item">• <code>context/auth-context.tsx</code> — ensure device push token is unregistered before <code>signOut</code> (<code>context/auth-context.tsx#L430-L449</code>) and account switching in <code>signInWithGoogle</code> (<code>context/auth-context.tsx#L291-L302</code>).</div></div></li><li><strong>Checkpoint:</strong> <code>pnpm tsc --noEmit</code> passes cleanly.</li></ul>
+    <hr />
+    <h3 id="step-5-tab-badge-settings-toggle-user-management-ui">Step 5 — Tab Badge, Settings Toggle &amp; User Management UI</h3>
+    <ul><li><strong>What we create:</strong><div class="sub-items"><div class="sub-item">• <code>components/settings/notification-settings-card.tsx</code> — React Native Reusables <code>Card</code> + <code>Switch</code> (shown only when <code>canManageUsers</code> is <code>true</code>) allowing each Owner/Developer/Admin to mute/unmute new-user push alerts on that device.</div></div></li><li><strong>What we update:</strong><div class="sub-items"><div class="sub-item">• <code>app/(tabs)/_layout.tsx</code> — show live <code>tabBarBadge</code> on the <code>settings</code> tab using <code>useNotifications().pendingUsersCount</code> (matching the <code>cart</code> tab badge).</div><div class="sub-item">• <code>app/(tabs)/settings/index.tsx</code> — replace the local focus-only <code>pendingCount</code> query with <code>useNotifications().pendingUsersCount</code> and render <code>NotificationSettingsCard</code>.</div><div class="sub-item">• <code>app/(tabs)/settings/users.tsx</code> — read optional <code>?filter=pending</code> param from push taps, auto-refresh on live signup events, and call <code>refreshPendingCount()</code> after approve/ban/delete.</div><div class="sub-item">• <code>PROJECT_STRUCTURE.md</code> — update the reference doc with the new files.</div></div></li><li><strong>Checkpoint:</strong> <code>pnpm tsc --noEmit</code> passes cleanly with zero TypeScript errors.</li></ul>
+    <hr />
+    <h3 id="step-6-native-eas-rebuild-end-to-end-verification">Step 6 — Native EAS Rebuild &amp; End-to-End Verification</h3>
+    <ul><li><strong>Your action:</strong> Build and install a fresh Android dev client (<code>eas build --profile development --platform android</code>, and <code>preview</code> when ready).</li><li><strong>Verification checklist:</strong><div class="sub-items"><div class="sub-item">• Owner/Dev/Admin signs in → token saved in <code>public.user_push_tokens</code>.</div><div class="sub-item">• Brand-new test Google user signs in → Owner/Dev/Admin gets <strong>Push</strong> + <strong>Email (with pending count)</strong> + <strong>Live Settings badge</strong>; tapping push opens <code>User Management</code> filtered to <code>Pending</code>.</div><div class="sub-item">• Admin clicks <strong>Pre-Approve</strong> on an email that hasn't signed in → confirm <strong>no</strong> approval email is sent.</div><div class="sub-item">• Admin approves the signed-in pending test user → test user receives <strong>Approval Email</strong> + <strong>Approval Push</strong> (when closed) <em>and</em> <strong>Instant Realtime unlock + dialog</strong> (when open).</div><div class="sub-item">• Owner/Dev/Admin signs out or switches accounts → token removed from <code>public.user_push_tokens</code> and device stops receiving admin alerts.</div></div></li></ul>
+    <hr />
+    <p>Does this 6-step sequence look good to you, or would you like to adjust anything before we begin <strong>Step 1</strong>?</p>
+    <hr />
+    <h2 id="turn-7-user" class="turn-heading user-turn">Turn 7 — User</h2>
+    <p>oaky. lets start with step 1</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p><strong>Step 1</strong> is ready! I created <code>supabase/notifications.sql</code> with:</p>
+    <ul><li><strong><code>public.user_push_tokens</code></strong> + RPCs (<code>upsert_my_push_token</code>, <code>delete_my_push_token</code>, <code>set_my_push_enabled</code>) — safely handles device token refreshes and account switching on the same phone.</li><li><strong><code>public.notification_events</code></strong> — unified event table with scoped RLS and <strong>Supabase Realtime</strong> enabled (along with Realtime on <code>public.approved_users</code> for managers so badges stay synced across devices).</li><li><strong><code>public.count_pending_users()</code></strong> — single source of truth matching <code>admin_list_users()</code>.</li><li><strong>Trigger 1 (<code>on_auth_user_created_notify</code> on <code>auth.users</code>)</strong> — logs <code>'new_user_signup'</code> on every new user signup (and flags whether they were pre-approved), wrapped safely so sign-in can never break.</li><li><strong>Trigger 2 (<code>on_approved_user_status_notify</code> on <code>public.approved_users</code>)</strong> — logs <code>'user_approved'</code> only when an <strong>already signed-in</strong> user transitions into <code>'approved'</code> (skips Pre-Approve for users who haven't signed in yet, and skips note/role edits on already-approved users).</li></ul>
+    <hr />
+    <h3 id="your-action-for-step-1">Your Action for Step 1</h3>
+    <ol><li>Open <strong>Supabase Dashboard → SQL Editor</strong> and paste/run the full contents of <code>supabase/notifications.sql</code>.</li><li>Run this quick check in SQL Editor to verify it succeeded:</li></ol>
+    <pre><code class="lang-sql">   select public.count_pending_users() as pending_users;</code></pre>
+    <p>   You should get back your current number of pending users (e.g., <code>0</code> or however many are pending right now) with no errors.</p>
+    <p>Let me know once it runs cleanly and we'll move straight into <strong>Step 2</strong> (Edge Function + Gmail SMTP + Database Webhook)!</p>
+    <hr />
+    <h2 id="turn-8-user" class="turn-heading user-turn">Turn 8 — User</h2>
+    <p>eveything looks good so far. lets proceed to step 2</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p><strong>Step 2</strong> code is ready! I created the Edge Function and updated TypeScript config:</p>
+    <ul><li><strong>Created:</strong> <code>supabase/functions/dispatch-notification/index.ts</code><div class="sub-items"><div class="sub-item">• Validates <code>x-webhook-secret</code> (constant-time check).</div><div class="sub-item">• Handles both <strong><code>'new_user_signup'</code></strong> (calls <code>count_pending_users()</code>, emails + pushes all approved <code>owner</code>/<code>developer</code>/<code>admin</code> accounts except the new user) and <strong><code>'user_approved'</code></strong> (emails + pushes the approved user with their assigned role).</div><div class="sub-item">• Isolates Gmail SMTP (<code>smtp.gmail.com:465</code> via <code>npm:nodemailer@6</code>) inside a single <code>sendEmail()</code> helper so switching to Resend later is a one-function change.</div><div class="sub-item">• Batches Expo Push notifications and automatically cleans up <code>DeviceNotRegistered</code> tokens from <code>public.user_push_tokens</code>.</div></div></li><li><strong>Updated:</strong> <code>tsconfig.json#L11-L20</code> — excluded <code>supabase/functions</code> (while preserving Expo's default excludes) so Deno imports don't conflict with React Native TypeScript. Confirmed <code>pnpm tsc --noEmit</code> passes with zero errors.</li></ul>
+    <hr />
+    <h3 id="your-actions-for-step-2">Your Actions for Step 2</h3>
+    <h4 id="1-create-a-google-app-password">1. Create a Google App Password</h4>
+    <ul><li>Sign in to the Gmail account you want to send from (ideally a dedicated app Gmail) → <strong>Google Account → Security → 2-Step Verification</strong> (enable if off) → <strong>App passwords</strong> → create one named <code>Price Checker</code> and copy the 16-character password.</li></ul>
+    <h4 id="2-add-secrets-in-supabase-dashboard">2. Add Secrets in Supabase Dashboard</h4>
+    <p>Go to <strong>Supabase Dashboard → Edge Functions → Secrets</strong> and add:</p>
+    <ul><li><code>SMTP_USER</code> = your Gmail address</li><li><code>SMTP_PASS</code> = the 16-character Google App Password</li><li><code>SMTP_FROM_NAME</code> = <code>Price Checker</code> <em>(optional)</em></li><li><code>WEBHOOK_SECRET</code> = any strong random string (copy it for Step 4 below)</li></ul>
+    <p><em>(Supabase automatically provides <code>SUPABASE_URL</code> and <code>SUPABASE_SERVICE_ROLE_KEY</code>, so you don't need to add those.)</em></p>
+    <h4 id="3-deploy-the-edge-function">3. Deploy the Edge Function</h4>
+    <ul><li><strong>Via Supabase Dashboard (easiest — no CLI install needed):</strong><div class="sub-items"><div class="sub-item">• Go to <strong>Edge Functions → Deploy a new function → Via Editor</strong>.</div><div class="sub-item">• Name it <strong><code>dispatch-notification</code></strong> and paste the contents of <code>supabase/functions/dispatch-notification/index.ts</code>.</div><div class="sub-item">• Deploy it, then open the function's <strong>Details / Settings</strong> and turn <strong>OFF</strong> <strong>Enforce JWT Verification</strong> (since the function verifies <code>x-webhook-secret</code> directly).</div></div></li><li><strong>Or via CLI:</strong> <code>pnpm dlx supabase functions deploy dispatch-notification --no-verify-jwt</code></li></ul>
+    <h4 id="4-create-the-database-webhook">4. Create the Database Webhook</h4>
+    <p>Go to <strong>Supabase Dashboard → Database → Webhooks → Create a new hook</strong>:</p>
+    <ul><li><strong>Name:</strong> <code>dispatch_notification_events</code></li><li><strong>Table:</strong> <code>public.notification_events</code></li><li><strong>Events:</strong> check <strong>Insert</strong> only</li><li><strong>Type:</strong> <code>Supabase Edge Functions</code> → select <strong><code>dispatch-notification</code></strong> (<code>POST</code>)</li><li><strong>HTTP Headers:</strong> add <code>x-webhook-secret</code> = <em>(your exact <code>WEBHOOK_SECRET</code> from above)</em></li></ul>
+    <h4 id="5-checkpoint-test-verify-email-delivery">5. Checkpoint Test (Verify Email Delivery)</h4>
+    <p>Run this in <strong>Supabase Dashboard → SQL Editor</strong>:</p>
+    <pre><code class="lang-sql">insert into public.notification_events (event_type, target_email, target_name, is_preapproved)
+values ('new_user_signup', 'test.user@example.com', 'Test User', false);</code></pre>
+    <p>You should receive the <strong>[Price Checker] New user signed up: Test User (... pending)</strong> email in your Owner / Developer / Admin inbox(es) within a few seconds. <em>(If anything fails, check <strong>Edge Functions → <code>dispatch-notification</code> → Logs</strong> and paste the error here.)</em></p>
+    <p>Let me know once the test email arrives and we'll move on to <strong>Step 3</strong> (Firebase FCM + Expo native config)!</p>
+    <hr />
+    <h2 id="turn-9-user" class="turn-heading user-turn">Turn 9 — User</h2>
+    <blockquote>4. Create the Database Webhook<br />Go to Supabase Dashboard → Database → Webhooks → Create a new hook:<br />Name: dispatch_notification_events<br />Table: public.notification_events<br />Events: check Insert only<br />Type: Supabase Edge Functions → select dispatch-notification (POST)<br />HTTP Headers: add x-webhook-secret = (your exact WEBHOOK_SECRET from above)</blockquote>
+    <p>lets not do anything yet. i cant find this setting in supabase.</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Supabase moved Database Webhooks out of the <strong>Database</strong> menu into <strong>Integrations</strong>:</p>
+    <ol><li>In the left sidebar of the Supabase Dashboard, click <strong>Integrations</strong>.</li><li>Click <strong>Webhooks</strong> (or <strong>Database Webhooks</strong>).</li><li>If it's your first time using it on this project, click <strong>Enable webhooks</strong> first (this enables <code>pg_net</code> and the webhook helper schema).</li><li>Open the <strong>Webhooks</strong> tab and click <strong>Create a new hook</strong>, then enter:<div class="sub-items"><div class="sub-item">• <strong>Name:</strong> <code>dispatch_notification_events</code></div><div class="sub-item">• <strong>Table:</strong> <code>public.notification_events</code></div><div class="sub-item">• <strong>Events:</strong> check <strong>Insert</strong> only</div><div class="sub-item">• <strong>Type:</strong> <strong>Supabase Edge Functions</strong> → select <strong><code>dispatch-notification</code></strong> (<code>POST</code>)</div><div class="sub-item">• <strong>HTTP Headers:</strong> add <code>x-webhook-secret</code> = <em>(your <code>WEBHOOK_SECRET</code>)</em></div></div></li></ol>
+    <p><em>(Tip: You can also press <code>Ctrl+K</code> / <code>Cmd+K</code> in the Supabase Dashboard and search <strong>&quot;Webhooks&quot;</strong> to jump straight to it.)</em></p>
+    <p>Let me know once you've created the webhook and tried the SQL test insert!</p>
+    <hr />
+    <h2 id="turn-10-user" class="turn-heading user-turn">Turn 10 — User</h2>
+    <p>I have 2 Supabase log entries from the <strong>Edge Functions</strong> service I'd like help debugging:</p>
+    <h2 id="log-1">Log 1</h2>
+    <p><strong>Timestamp:</strong> 2026-12-10T07:56:14.436Z<br /><strong>Message:</strong> POST | 500 | https://tbyypmdmrmmsbmrtbtnq.supabase.co/functions/v1/dispatch-notification</p>
+    <p><strong>Details:</strong></p>
+    <pre><code class="lang-json">{
+  &quot;log_type&quot;: &quot;edge function&quot;,
+  &quot;date&quot;: &quot;2026-12-10T07:56:14.436Z&quot;,
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;pathname&quot;: &quot;/functions/v1/dispatch-notification&quot;,
+  &quot;status&quot;: &quot;500&quot;,
+  &quot;level&quot;: &quot;error&quot;,
+  &quot;log_count&quot;: null,
+  &quot;logs&quot;: [],
+  &quot;auth_user&quot;: null
+}</code></pre>
+    <hr />
+    <h2 id="log-2">Log 2</h2>
+    <p><strong>Timestamp:</strong> 2026-12-10T07:56:14.432Z<br /><strong>Message:</strong> [dispatch-notification] Unhandled error: {<br />  code: &quot;42501&quot;,<br />  details: null,<br />  hint: &quot;Grant the required privileges to the current role with: GRANT SELECT ON public.approved_users TO service_role;&quot;,<br />  message: &quot;permission denied for table approved_users&quot;<br />}</p>
+    <p><strong>Details:</strong></p>
+    <pre><code class="lang-json">{
+  &quot;metadata&quot;: {
+    &quot;deployment_id&quot;: &quot;tbyypmdmrmmsbmrtbtnq_dfd13ff5-a84b-4501-9747-38fa58493477_1&quot;,
+    &quot;event_type&quot;: &quot;Log&quot;,
+    &quot;execution_id&quot;: &quot;67aa2fe4-ae0f-4c7b-9211-8f2923efdfcd&quot;,
+    &quot;function_id&quot;: &quot;dfd13ff5-a84b-4501-9747-38fa58493477&quot;,
+    &quot;level&quot;: &quot;error&quot;,
+    &quot;project&quot;: &quot;tbyypmdmrmmsbmrtbtnq&quot;,
+    &quot;project_ref&quot;: &quot;tbyypmdmrmmsbmrtbtnq&quot;,
+    &quot;region&quot;: &quot;ap-southeast-1&quot;,
+    &quot;request_id&quot;: &quot;01a25ef3-e281-7cb3-9339-361759efcbe1&quot;,
+    &quot;served_by&quot;: &quot;supabase-edge-runtime-1.79.1 (compatible with Deno v2.1.4)&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-10T07:56:14.432Z&quot;,
+    &quot;version&quot;: &quot;1&quot;
+  },
+  &quot;log_type&quot;: &quot;edge function runtime&quot;,
+  &quot;date&quot;: &quot;2026-12-10T07:56:14.432Z&quot;,
+  &quot;method&quot;: null,
+  &quot;pathname&quot;: null,
+  &quot;status&quot;: null,
+  &quot;level&quot;: &quot;error&quot;,
+  &quot;log_count&quot;: null,
+  &quot;logs&quot;: [],
+  &quot;auth_user&quot;: null
+}</code></pre>
+    <p>What do these logs indicate? What steps can I take to resolve it? Keep your answer very concise and actionable. Max 2 or 3 bullet points.</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <ul><li><strong>Cause:</strong> Your webhook and Edge Function auth worked, but the <code>service_role</code> lacks table-level <code>SELECT</code> permission on <code>public.approved_users</code> (error <code>42501</code>), so the Edge Function cannot look up Owner/Developer/Admin emails.</li><li><strong>Fix:</strong> Run this in <strong>Supabase Dashboard → SQL Editor</strong> (also grants <code>service_role</code> access to clean up dead push tokens and lets authenticated managers receive Realtime updates in Step 4):</li></ul>
+    <pre><code class="lang-sql">  grant select on public.approved_users to service_role, authenticated;
+  grant select, delete on public.user_push_tokens to service_role;</code></pre>
+    <ul><li><strong>Verify:</strong> Re-run the test <code>insert into public.notification_events ...</code> query in SQL Editor—you should now see a <code>200</code> in Edge Function logs and receive the email. <em>(Let me know if you'd like me to add these grants into <code>supabase/notifications.sql</code> too before moving to Step 3.)</em></li></ul>
+    <hr />
+    <h2 id="turn-11-user" class="turn-heading user-turn">Turn 11 — User</h2>
+    <p>okay. i  have received the email when running the test query. lets proceed to step 3. let me run the install and build commands</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Step 2 is complete (and I added those two <code>grant</code> statements into <code>supabase/notifications.sql#L98-L99</code> so the migration script stays in sync).</p>
+    <p>Now for <strong>Step 3</strong> — you handle the install + Firebase/EAS setup below, and as soon as you're done I'll wire up <code>app.json</code> and <code>app.config.ts</code>. <em>(Hold off on <code>eas build</code> until Step 6 so you only need to build once after we add the app code in Steps 4 &amp; 5.)</em></p>
+    <hr />
+    <h3 id="your-actions-for-step-3">Your Actions for Step 3</h3>
+    <h4 id="1-install-expo-packages">1. Install Expo Packages</h4>
+    <p>Run this in your terminal:</p>
+    <pre><code class="lang-powershell">pnpm expo install expo-notifications expo-device</code></pre>
+    <h4 id="2-set-up-firebase-1-project-all-3-variants">2. Set Up Firebase (1 Project, All 3 Variants)</h4>
+    <ol><li>Open <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase Console</a> and create (or open) one project (e.g., <code>price-checker</code>).</li><li>Add <strong>3 Android apps</strong> inside that <strong>same</strong> project using the exact package names from <code>app.config.ts#L7-L19</code>:<div class="sub-items"><div class="sub-item">• <code>com.robjinon.pricechecker.dev</code></div><div class="sub-item">• <code>com.robjinon.pricechecker.alpha</code></div><div class="sub-item">• <code>com.robjinon.pricechecker</code></div><div class="sub-note"><em>(Skip the SHA-1 and SDK setup steps inside the Firebase wizard—Expo's plugin handles native wiring automatically.)</em></div></div></li><li>After all 3 Android apps are added, go to <strong>Project Settings → General</strong>, scroll to <strong>Your apps</strong>, and download <strong><code>google-services.json</code></strong> from any one of them (Firebase automatically includes all 3 package IDs in that single file).</li><li>Place that file in your project root:<div class="sub-items"><div class="sub-item">• <code>c:\Users\SD-JRJ\Documents\projects\price-checker\google-services.json</code></div></div></li><li>Still in Firebase <strong>Project Settings</strong>, open the <strong>Service accounts</strong> tab → click <strong>Generate new private key</strong> → save the <code>.json</code> key <strong>outside</strong> the repository (e.g., in Downloads—never commit this private key).</li></ol>
+    <h4 id="3-upload-the-fcm-v1-key-to-eas-for-all-3-profiles">3. Upload the FCM V1 Key to EAS (for All 3 Profiles)</h4>
+    <p>Because EAS binds FCM V1 keys per Android package name, assign that <strong>same</strong> Firebase Service Account Key JSON to each of your 3 profiles (<code>development</code>, <code>preview</code>, and <code>production</code>):</p>
+    <ul><li><strong>Via CLI:</strong> Run <code>eas credentials</code> → <strong>Android</strong> → pick profile (<code>development</code>, then repeat for <code>preview</code> and <code>production</code>) → <strong>Google Service Account</strong> → <strong>Manage your Google Service Account Key for Push Notifications (FCM V1)</strong> → upload/assign the Firebase private key JSON.</li><li><strong>Or via <a href="https://expo.dev" target="_blank" rel="noopener">expo.dev</a>:</strong> Project → <strong>Credentials</strong> → Android → click each package ID (<code>com.robjinon.pricechecker.dev</code>, <code>.alpha</code>, and base) → <strong>FCM V1 service account key</strong> → upload/assign the same JSON key.</li></ul>
+    <hr />
+    <p>Let me know once <code>pnpm expo install</code> finishes, <code>google-services.json</code> is in the project root, and the FCM V1 key is uploaded in EAS—then I'll update <code>app.json</code> and <code>app.config.ts</code> to finish Step 3!</p>
+    <hr />
+    <h2 id="turn-12-user" class="turn-heading user-turn">Turn 12 — User</h2>
+    <p>done. lets proceed</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p><strong>Step 3</strong> is complete!</p>
+    <ul><li>Verified <code>expo-notifications</code> (<code>~57.0.26</code>) and <code>expo-device</code> (<code>~57.0.2</code>) in <code>package.json#L48-L54</code>, and confirmed <code>google-services.json</code> includes all 3 Android package names (<code>com.robjinon.pricechecker</code>, <code>.alpha</code>, <code>.dev</code>).</li><li>Updated <code>app.json#L67-L73</code> — registered the <code>expo-notifications</code> config plugin (<code>color: &quot;#10b981&quot;</code>, <code>defaultChannel: &quot;admin-alerts&quot;</code>).</li><li>Updated <code>app.config.ts#L27-L46</code> — added <code>android.googleServicesFile</code> (<code>process.env.GOOGLE_SERVICES_JSON ?? './google-services.json'</code>) and exposed <code>extra.appVariant</code> (<code>'development' | 'alpha' | 'production'</code>) for runtime token registration.</li><li>Verified <code>pnpm tsc --noEmit</code> passes cleanly. <em>(Optional: you can run <code>pnpm dlx expo-doctor</code> in your terminal to double-check native config health.)</em></li></ul>
+    <p>Ready for <strong>Step 4</strong> (creating <code>lib/notification-helpers.ts</code>, <code>hooks/use-push-notifications.ts</code>, <code>context/notifications-context.tsx</code>, and wiring <code>app/_layout.tsx</code> + <code>context/auth-context.tsx</code>)?</p>
+    <hr />
+    <h2 id="turn-13-user" class="turn-heading user-turn">Turn 13 — User</h2>
+    <p>lets not proceed yet. summarize what we did so far. i want to commit before proceeding</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Here is a summary of everything currently in your working tree from <strong>Steps 1–3</strong>:</p>
+    <h3 id="summary-of-changes">Summary of Changes</h3>
+    <ol><li><strong>Step 1 — Supabase Notifications Schema &amp; Triggers</strong><div class="sub-items"><div class="sub-item">• Added <code>supabase/notifications.sql</code>:</div><div class="sub-item">• Created <code>public.user_push_tokens</code> and <code>public.notification_events</code> with RLS policies and <strong>Supabase Realtime</strong> enabled (plus <code>service_role</code> / <code>authenticated</code> read grants on <code>approved_users</code> and <code>user_push_tokens</code>).</div><div class="sub-item">• Added <code>public.is_user_manager()</code>, <code>public.count_pending_users()</code>, and push-token RPCs (<code>upsert_my_push_token</code>, <code>delete_my_push_token</code>, <code>set_my_push_enabled</code>).</div><div class="sub-item">• Added Postgres triggers on <code>auth.users</code> (logs <code>'new_user_signup'</code> on every new user) and <code>public.approved_users</code> (logs <code>'user_approved'</code> when an existing signed-in user transitions to <code>'approved'</code>).</div></div></li></ol>
+    <ol><li><strong>Step 2 — Supabase Edge Function &amp; TypeScript Config</strong><div class="sub-items"><div class="sub-item">• Added <code>supabase/functions/dispatch-notification/index.ts</code> (<code>dispatch-notification</code>):</div><div class="sub-item">• Secured with <code>x-webhook-secret</code>, dispatches both <strong>Gmail SMTP emails</strong> (<code>npm:nodemailer@6</code>) and <strong>Expo Push notifications</strong> (with dead token cleanup) for <code>'new_user_signup'</code> (including live pending user count) and <code>'user_approved'</code>.</div><div class="sub-item">• Updated <code>tsconfig.json</code>: excluded <code>supabase/functions</code> from Expo TypeScript checks (<code>pnpm tsc --noEmit</code> passes).</div><div class="sub-item">• <em>(Deployed in Supabase Dashboard with secrets + Database Webhook on <code>public.notification_events</code>, and verified email delivery.)</em></div></div></li></ol>
+    <ol><li><strong>Step 3 — Firebase FCM v1 &amp; Expo Native Config</strong><div class="sub-items"><div class="sub-item">• Installed <code>expo-notifications</code> (<code>~57.0.26</code>) and <code>expo-device</code> (<code>~57.0.2</code>) in <code>package.json</code> and <code>pnpm-lock.yaml</code>.</div><div class="sub-item">• Added <code>google-services.json</code> covering all 3 Android variants (<code>com.robjinon.pricechecker</code>, <code>.alpha</code>, <code>.dev</code>). <em>(Safe to commit—this only contains public Firebase client config; keep the Service Account Private Key JSON outside the repo.)</em></div><div class="sub-item">• Updated <code>app.json</code> (registered <code>expo-notifications</code> plugin) and <code>app.config.ts</code> (wired <code>android.googleServicesFile</code> and <code>extra.appVariant</code>).</div></div></li></ol>
+    <h3 id="uncommitted-files-git-status">Uncommitted Files (<code>git status</code>)</h3>
+    <ul><li>Modified: <code>app.config.ts</code>, <code>app.json</code>, <code>package.json</code>, <code>pnpm-lock.yaml</code>, <code>tsconfig.json</code></li><li>Untracked: <code>google-services.json</code>, <code>supabase/notifications.sql</code>, <code>supabase/functions/dispatch-notification/index.ts</code></li></ul>
+    <h3 id="suggested-commit-message">Suggested Commit Message</h3>
+    <pre><code class="lang-text">feat(notifications): add Supabase schema, Edge Function dispatcher, and FCM config</code></pre>
+    <p>Let me know once you've committed and are ready to begin <strong>Step 4</strong>!</p>
+    <hr />
+    <h2 id="turn-14-user" class="turn-heading user-turn">Turn 14 — User</h2>
+    <p>okay lets proceed to step 4</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p><strong>Step 4</strong> is complete and <code>pnpm tsc --noEmit</code> passes cleanly!</p>
+    <h3 id="what-was-added-updated">What Was Added &amp; Updated</h3>
+    <ul><li><strong>Created <code>lib/notification-helpers.ts</code>:</strong> Pure payload parsing (safe route/filter/action resolution), <code>appVariant</code> / EAS <code>projectId</code> helpers, and shared channel/storage constants.</li><li><strong>Created <code>hooks/use-push-notifications.ts</code>:</strong> Sets up the <code>admin-alerts</code> and <code>account-updates</code> Android channels, requests runtime permissions, fetches the Expo Push Token, displays foreground banners, and handles both warm and cold-start notification taps (web/SSR-safe).</li><li><strong>Updated <code>context/auth-context.tsx#L126-L185</code>:</strong> Added <code>registerBeforeSignOut()</code> and invoked it (with a 3s timeout cap) right before <code>supabase.auth.signOut()</code> in both <code>signOut()</code> and <code>signInWithGoogle()</code> account switching so the device token is always unlinked before clearing the session.</li><li><strong>Created <code>context/notifications-context.tsx</code>:</strong><div class="sub-items"><div class="sub-item">• Registers and syncs the device push token to <code>public.user_push_tokens</code> when a signed-in, non-banned user is either <strong>pending approval</strong> or an approved <strong>Owner / Developer / Admin</strong>.</div><div class="sub-item">• Removes the device token on sign-out / account switch.</div><div class="sub-item">• Subscribes via <strong>Supabase Realtime</strong> for managers (<code>pendingUsersCount</code> + <code>lastSignupEventAt</code> on <code>notification_events</code> &amp; <code>approved_users</code>) and for pending users (auto-runs <code>refreshApproval()</code> and pops an <code>&quot;Account Approved!&quot;</code> dialog the instant they are approved—plus re-checks when returning to the app from email).</div><div class="sub-item">• Handles notification tap deep-linking to <code>/(tabs)/settings/users?filter=pending</code> or <code>/(tabs)/settings</code>, and exposes <code>togglePushEnabled()</code> / <code>retryPushRegistration()</code>.</div></div></li><li><strong>Updated <code>app/_layout.tsx#L28-L44</code>:</strong> Mounted <code>NotificationsProvider</code> directly inside <code>AuthProvider</code>.</li></ul>
+    <p>Ready to move on to <strong>Step 5</strong> (Settings tab badge, <code>NotificationSettingsCard</code> toggle, User Management <code>?filter=pending</code> &amp; live refresh, and updating <code>PROJECT_STRUCTURE.md</code>)?</p>
+    <hr />
+    <h2 id="turn-15-user" class="turn-heading user-turn">Turn 15 — User</h2>
+    <p>before proceeding, summarize what we did in step 4</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p>Here is the summary of <strong>Step 4</strong> for your commit:</p>
+    <h3 id="summary-of-step-4-changes">Summary of Step 4 Changes</h3>
+    <ol><li><strong>Pure Helpers — <code>lib/notification-helpers.ts</code> (new)</strong><div class="sub-items"><div class="sub-item">• Added <code>resolveAppVariant()</code>, <code>resolveExpoProjectId()</code>, <code>parseNotificationData()</code> (restricts push tap navigation to safe internal routes), plus <code>PUSH_TOKEN_STORAGE_KEY</code> and <code>NOTIFICATION_CHANNELS</code> (<code>admin-alerts</code>, <code>account-updates</code>).</div></div></li><li><strong>Device Push Hook — <code>hooks/use-push-notifications.ts</code> (new)</strong><div class="sub-items"><div class="sub-item">• Configures Android channels, requests runtime permissions, fetches the Expo Push Token via <code>eas.projectId</code>, enables foreground notification banners, and handles warm/background + cold-start push taps cleanly (guarded for web/SSR).</div></div></li><li><strong>Pre-Sign-Out Hook — <code>context/auth-context.tsx</code> (modified)</strong><div class="sub-items"><div class="sub-item">• Added <code>registerBeforeSignOut()</code> and runs registered cleanup callbacks (with a 3s timeout cap) right before <code>supabase.auth.signOut()</code> during both <code>signOut()</code> and <code>signInWithGoogle()</code> account switching.</div></div></li><li><strong>Global Notifications State — <code>context/notifications-context.tsx</code> (new)</strong><div class="sub-items"><div class="sub-item">• Syncs device Expo Push Tokens via <code>upsert_my_push_token</code> (only for signed-in, non-banned pending users and approved <code>owner</code>/<code>developer</code>/<code>admin</code> accounts) and removes them via <code>delete_my_push_token</code> on sign-out/switch.</div><div class="sub-item">• Subscribes to <strong>Supabase Realtime</strong> for live <code>pendingUsersCount</code> + <code>lastSignupEventAt</code> updates (managers) and instant approval unlock + <code>&quot;Account Approved!&quot;</code> dialog (pending users), with <code>AppState</code> foreground refresh.</div><div class="sub-item">• Handles tap deep-linking (<code>/(tabs)/settings/users?filter=pending</code>, <code>/(tabs)/settings</code>) and exposes <code>togglePushEnabled()</code> / <code>retryPushRegistration()</code>.</div></div></li><li><strong>Root Layout Wiring — <code>app/_layout.tsx</code> (modified)</strong><div class="sub-items"><div class="sub-item">• Mounted <code>NotificationsProvider</code> directly inside <code>AuthProvider</code> (above <code>ProductsProvider</code> and <code>CartProvider</code>).</div></div></li></ol>
+    <h3 id="uncommitted-files-git-status">Uncommitted Files (<code>git status</code>)</h3>
+    <ul><li>Modified: <code>app/_layout.tsx</code>, <code>context/auth-context.tsx</code></li><li>Untracked: <code>context/notifications-context.tsx</code>, <code>hooks/use-push-notifications.ts</code>, <code>lib/notification-helpers.ts</code></li></ul>
+    <h3 id="suggested-commit-message">Suggested Commit Message</h3>
+    <pre><code class="lang-text">feat(notifications): add push hook, Realtime notifications context, and sign-out token cleanup</code></pre>
+    <p>Let me know when you're ready to start <strong>Step 5</strong>!</p>
+    <hr />
+    <h2 id="turn-16-user" class="turn-heading user-turn">Turn 16 — User</h2>
+    <p>okay lets start step 5</p>
+    <h3 class="role-badge assistant-role">Assistant</h3>
+    <p><strong>Step 5</strong> is complete and <code>pnpm tsc --noEmit</code> passes with zero errors!</p>
+    <h3 id="summary-of-step-5-changes">Summary of Step 5 Changes</h3>
+    <ol><li><strong>Created <code>components/settings/notification-settings-card.tsx</code>:</strong><div class="sub-items"><div class="sub-item">• Presentational settings card using React Native Reusables <code>Switch</code> and <code>Button</code> so approved <code>owner</code>, <code>developer</code>, and <code>admin</code> accounts can mute/unmute new-user push alerts per device (also handles denied OS permissions with an <strong>&quot;Open Device Settings&quot;</strong> button and retry states).</div></div></li><li><strong>Updated <code>app/(tabs)/_layout.tsx#L17-L103</code>:</strong><div class="sub-items"><div class="sub-item">• Added a live <code>tabBarBadge</code> on the <strong>Settings</strong> tab driven by <code>useNotifications().pendingUsersCount</code> (matching the <strong>Cart</strong> tab badge; stays hidden for non-managers).</div></div></li><li><strong>Updated <code>app/(tabs)/settings/index.tsx#L38-L163</code>:</strong><div class="sub-items"><div class="sub-item">• Replaced the local <code>pendingCount</code> query with shared <code>useNotifications().pendingUsersCount</code> and rendered <code>NotificationSettingsCard</code> inside the Administration section.</div></div></li><li><strong>Updated <code>app/(tabs)/settings/users.tsx#L31-L267</code>:</strong><div class="sub-items"><div class="sub-item">• Reads the optional <code>?filter=pending</code> param from push notification taps, auto-refreshes the list when <code>lastSignupEventAt</code> updates via Realtime, and syncs <code>refreshPendingCount()</code> after Quick Approve, Manage User updates, Pre-Approve, and pull-to-refresh.</div></div></li><li><strong>Updated <code>PROJECT_STRUCTURE.md</code>:</strong><div class="sub-items"><div class="sub-item">• Documented all new notification files, the updated provider tree, tab badges, and Supabase tables/RPCs.</div></div></li></ol>
+    <h4 id="uncommitted-files-if-you-d-like-to-commit-before-building">Uncommitted Files (if you'd like to commit before building)</h4>
+    <ul><li>Modified: <code>PROJECT_STRUCTURE.md</code>, <code>app/(tabs)/_layout.tsx</code>, <code>app/(tabs)/settings/index.tsx</code>, <code>app/(tabs)/settings/users.tsx</code></li><li>Untracked: <code>components/settings/notification-settings-card.tsx</code></li><li>Suggested commit message:</li></ul>
+    <pre><code class="lang-text">  feat(notifications): add live Settings tab badge, push toggle card, and User Management deep-link sync</code></pre>
+    <hr />
+    <h3 id="step-6-native-rebuild-end-to-end-verification">Step 6 — Native Rebuild &amp; End-to-End Verification</h3>
+    <p>Now it's time for your fresh native build so <code>expo-notifications</code> and <code>google-services.json</code> are bundled:</p>
+    <ol><li><strong>Build &amp; install the updated Android dev client</strong> (and <code>preview</code> whenever you're ready for Alpha):</li></ol>
+    <pre><code class="lang-powershell">   eas build --profile development --platform android</code></pre>
+    <ol><li><strong>Verify end-to-end on physical device(s):</strong><div class="sub-items"><div class="sub-item">• <strong>Token registration:</strong> Sign in as an Owner / Developer / Admin and accept the notification permission prompt. Confirm your token appears in Supabase SQL Editor:</div></div></li></ol>
+    <pre><code class="lang-sql">     select email, platform, app_variant, enabled, updated_at from public.user_push_tokens;</code></pre>
+    <ul><li><strong>New user signup:</strong> Sign in with a brand-new Google account (delete any prior test row from <code>auth.users</code> / <code>approved_users</code> first if reusing an email). Confirm Owner/Dev/Admin receives:<div class="sub-items"><div class="sub-item">• <strong>Push notification</strong> (tapping it opens <strong>User Management</strong> pre-filtered to <strong>Pending</strong>),</div><div class="sub-item">• <strong>Email</strong> with the new user's details and live pending count, and</div><div class="sub-item">• <strong>Live red badge</strong> on the Settings tab.</div></div></li><li><strong>Pre-Approve guard:</strong> Tap <strong>Pre-Approve</strong> on an email that has never signed in → confirm <strong>no</strong> approval email is sent.</li><li><strong>User approval:</strong> Approve the signed-in pending test user → confirm they receive:<div class="sub-items"><div class="sub-item">• <strong>Approval Email</strong> with their assigned role,</div><div class="sub-item">• <strong>Approval Push Notification</strong> (if app is closed/backgrounded), and</div><div class="sub-item">• <strong>Instant Realtime unlock + <code>&quot;Account Approved!&quot;</code> dialog</strong> (if the app is open).</div></div></li><li><strong>Settings toggle &amp; sign-out cleanup:</strong> Toggle <strong>New User Push Alerts</strong> off/on in Settings (watch <code>enabled</code> flip in <code>public.user_push_tokens</code>), then sign out and confirm the device token row is deleted from <code>public.user_push_tokens</code>.</li></ul>
+    <p>Let me know how the build and device tests go—or paste any logs if anything unexpected pops up!</p>
+    <hr />
+  </main>
+</body>
+</html>
