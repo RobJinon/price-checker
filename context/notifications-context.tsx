@@ -31,6 +31,10 @@ type NotificationEventRow = {
   target_email?: string;
   target_name?: string | null;
   assigned_role?: UserRole | null;
+  previous_role?: UserRole | null;
+  metadata?: {
+    next_status?: string;
+  } | null;
 };
 
 type NotificationsContextValue = {
@@ -57,12 +61,12 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     user,
     accessStatus,
     isAuthenticated,
-    isApproved,
     isBanned,
     canManageUsers,
     isLoading: isAuthLoading,
     isCheckingApproval,
     refreshApproval,
+    handleAccountRevoked,
     registerBeforeSignOut,
   } = useAuth();
 
@@ -74,22 +78,36 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
 
   const lastSyncedKeyRef = useRef<string | null>(null);
   const currentTokenRef = useRef<string | null>(null);
-  const handledApprovalIdsRef = useRef<Set<string>>(new Set());
+  const clearLocalTokenRef = useRef<() => void>(() => {});
+  const accessStatusRef = useRef(accessStatus);
+  const handledEventIdsRef = useRef<Set<string>>(new Set());
   const hasNotifiedApprovalRef = useRef(false);
+
+  useEffect(() => {
+    accessStatusRef.current = accessStatus;
+  }, [accessStatus]);
+
+  const clearLocalPushState = useCallback(() => {
+    lastSyncedKeyRef.current = null;
+    currentTokenRef.current = null;
+    clearLocalTokenRef.current();
+    setIsPushEnabled(true);
+    void AsyncStorage.removeItem(PUSH_TOKEN_STORAGE_KEY).catch(() => {});
+  }, []);
 
   const appVariant = resolveAppVariant(
     (Constants.expoConfig?.extra as Record<string, unknown> | undefined)?.appVariant
   );
 
-  // Register push tokens only when signed in, not banned, access status is known,
-  // and user is either waiting for approval or an approved Owner/Developer/Admin.
+  // Register push tokens for all authenticated, non-banned users once access status is known
+  // so every user receives account lifecycle alerts (approvals, role changes, moderation)
+  // and managers also receive new-user signup alerts.
   const shouldRegisterPush =
     isAuthenticated &&
     !isAuthLoading &&
     !isCheckingApproval &&
     !isBanned &&
-    accessStatus !== null &&
-    (canManageUsers || !isApproved);
+    accessStatus !== null;
 
   const refreshPendingCount = useCallback(async () => {
     if (!canManageUsers) {
@@ -122,9 +140,16 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
 
   const handleNotificationTapped = useCallback(
     (action: ParsedNotificationAction) => {
-      if (action.shouldRefreshApproval) {
+      if (action.revocationReason === 'banned') {
+        clearLocalPushState();
+        void handleAccountRevoked('banned');
+      } else if (action.revocationReason === 'deleted') {
+        clearLocalPushState();
+        void handleAccountRevoked('deleted', { showDeletedAlert: true });
+      } else if (action.shouldRefreshApproval && isAuthenticated) {
         void refreshApproval();
       }
+
       if (action.eventType === 'new_user_signup') {
         void refreshPendingCount();
         setLastSignupEventAt(new Date().toISOString());
@@ -148,7 +173,14 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         }
       }, 150);
     },
-    [refreshApproval, refreshPendingCount, router]
+    [
+      clearLocalPushState,
+      handleAccountRevoked,
+      isAuthenticated,
+      refreshApproval,
+      refreshPendingCount,
+      router,
+    ]
   );
 
   const handleNotificationReceived = useCallback(
@@ -156,11 +188,24 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       if (action.eventType === 'new_user_signup' && canManageUsers) {
         void refreshPendingCount();
         setLastSignupEventAt(new Date().toISOString());
-      } else if (action.shouldRefreshApproval && isAuthenticated && !isApproved) {
+      } else if (action.revocationReason === 'banned' && isAuthenticated) {
+        clearLocalPushState();
+        void handleAccountRevoked('banned');
+      } else if (action.revocationReason === 'deleted' && isAuthenticated) {
+        clearLocalPushState();
+        void handleAccountRevoked('deleted', { showDeletedAlert: true });
+      } else if (action.shouldRefreshApproval && isAuthenticated) {
         void refreshApproval();
       }
     },
-    [canManageUsers, isAuthenticated, isApproved, refreshPendingCount, refreshApproval]
+    [
+      canManageUsers,
+      clearLocalPushState,
+      handleAccountRevoked,
+      isAuthenticated,
+      refreshPendingCount,
+      refreshApproval,
+    ]
   );
 
   const {
@@ -175,6 +220,10 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     onNotificationTapped: handleNotificationTapped,
     onNotificationReceived: handleNotificationReceived,
   });
+
+  useEffect(() => {
+    clearLocalTokenRef.current = clearLocalToken;
+  }, [clearLocalToken]);
 
   useEffect(() => {
     currentTokenRef.current = expoPushToken;
@@ -236,13 +285,13 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     });
   }, [registerBeforeSignOut, clearLocalToken]);
 
-  // Reset manager state when signed out or no longer a manager
+  // Reset manager & personal event state when signed out
   useEffect(() => {
     if (!isAuthenticated) {
       lastSyncedKeyRef.current = null;
       setPendingUsersCount(0);
       setLastSignupEventAt(null);
-      handledApprovalIdsRef.current.clear();
+      handledEventIdsRef.current.clear();
       hasNotifiedApprovalRef.current = false;
     }
   }, [isAuthenticated]);
@@ -298,22 +347,19 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     };
   }, [canManageUsers, user?.id, refreshPendingCount]);
 
-  // Pending user: listen in real time for approval and unlock immediately without manual refresh
+  // All signed-in, non-banned users: listen in real time for personal account lifecycle updates
+  // (approvals, role changes, unapprovals, bans, unbans, and deletions)
   useEffect(() => {
     const userEmail = user?.email?.trim().toLowerCase();
-    if (!isAuthenticated || isBanned || accessStatus !== 'pending' || !user?.id || !userEmail) {
+    if (!isAuthenticated || isBanned || !user?.id || !userEmail) {
       return;
     }
-
-    hasNotifiedApprovalRef.current = false;
 
     const notifyApproved = (assignedRole?: UserRole | null) => {
       if (hasNotifiedApprovalRef.current) return;
       hasNotifiedApprovalRef.current = true;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const rolePhrase = assignedRole
-        ? ` as ${formatRoleLabel(assignedRole)}`
-        : '';
+      const rolePhrase = assignedRole ? ` as ${formatRoleLabel(assignedRole)}` : '';
       showAlert({
         title: 'Account Approved!',
         description: `Your account has been approved${rolePhrase}. You can now add and edit products, stores, and prices.`,
@@ -321,38 +367,105 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     };
 
     const channel = supabase
-      .channel(`user-approval-${user.id}`)
+      .channel(`user-account-events-${user.id}`)
       .on(
         'postgres_changes',
         {
           event: 'INSERT',
           schema: 'public',
           table: 'notification_events',
-          filter: 'event_type=eq.user_approved',
         },
         (payload) => {
           const record = payload.new as NotificationEventRow | undefined;
-          if (!record) return;
+          if (!record || !record.event_type || record.event_type === 'new_user_signup') return;
           if (record.target_email?.trim().toLowerCase() !== userEmail) return;
-          if (record.id && handledApprovalIdsRef.current.has(record.id)) return;
-          if (record.id) handledApprovalIdsRef.current.add(record.id);
+          if (record.id && handledEventIdsRef.current.has(record.id)) return;
+          if (record.id) handledEventIdsRef.current.add(record.id);
 
-          void (async () => {
-            const approved = await refreshApproval();
-            if (approved) {
-              notifyApproved(record.assigned_role);
-            }
-          })();
+          switch (record.event_type) {
+            case 'user_approved':
+              void (async () => {
+                const approved = await refreshApproval();
+                if (approved) {
+                  notifyApproved(record.assigned_role);
+                }
+              })();
+              break;
+
+            case 'user_role_changed':
+              void (async () => {
+                await refreshApproval();
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                const roleChangeCopy =
+                  record.previous_role && record.assigned_role
+                    ? `Your role has been updated from ${formatRoleLabel(record.previous_role)} to ${formatRoleLabel(record.assigned_role)} by an administrator.`
+                    : record.assigned_role
+                      ? `Your role has been updated to ${formatRoleLabel(record.assigned_role)} by an administrator.`
+                      : 'Your account role has been updated by an administrator.';
+                showAlert({
+                  title: 'Role Updated',
+                  description: roleChangeCopy,
+                });
+              })();
+              break;
+
+            case 'user_unapproved':
+              void (async () => {
+                hasNotifiedApprovalRef.current = false;
+                await refreshApproval();
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                showAlert({
+                  title: 'Account Moved to Pending',
+                  description:
+                    'An administrator has moved your account back to Pending Approval. You can still scan barcodes, browse prices, and use your cart while waiting for re-approval.',
+                });
+              })();
+              break;
+
+            case 'user_banned':
+              void (async () => {
+                clearLocalPushState();
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                await handleAccountRevoked('banned');
+              })();
+              break;
+
+            case 'user_deleted':
+              void (async () => {
+                clearLocalPushState();
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                await handleAccountRevoked('deleted', { showDeletedAlert: true });
+              })();
+              break;
+
+            case 'user_unbanned':
+              void (async () => {
+                const approved = await refreshApproval();
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                const isNowApproved = approved || record.metadata?.next_status === 'approved';
+                const rolePhrase = record.assigned_role
+                  ? ` as ${formatRoleLabel(record.assigned_role)}`
+                  : '';
+                showAlert({
+                  title: isNowApproved ? 'Account Unbanned & Approved' : 'Account Unbanned',
+                  description: isNowApproved
+                    ? `Your account has been unbanned and approved${rolePhrase}.`
+                    : 'Your account has been unbanned and moved to Pending Approval.',
+                });
+              })();
+              break;
+          }
         }
       )
       .subscribe();
 
-    // Also re-check approval automatically when returning to the app (e.g. after reading email)
+    // Re-check approval/role/ban/deletion status automatically when returning to the app
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void (async () => {
+          const wasPending = accessStatusRef.current === 'pending';
           const approved = await refreshApproval();
-          if (approved) {
+          if (wasPending && approved) {
             notifyApproved();
           }
         })();
@@ -363,7 +476,16 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       appStateSub.remove();
       void supabase.removeChannel(channel);
     };
-  }, [isAuthenticated, isBanned, accessStatus, user?.id, user?.email, refreshApproval, showAlert]);
+  }, [
+    isAuthenticated,
+    isBanned,
+    user?.id,
+    user?.email,
+    refreshApproval,
+    handleAccountRevoked,
+    clearLocalPushState,
+    showAlert,
+  ]);
 
   const togglePushEnabled = useCallback(
     async (nextEnabled: boolean) => {
