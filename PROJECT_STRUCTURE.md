@@ -134,8 +134,8 @@ Each context exports `<Domain>Provider` and a strict `use<Domain>()` hook that t
 | File | Hook | Owns |
 | :--- | :--- | :--- |
 | `context/alert-dialog-context.tsx` | `useAlertDialog()` | Imperative global `showAlert()` and `showConfirm()` dialogs (supports async `onConfirm` with loading spinner). |
-| `context/auth-context.tsx` | `useAuth()` | Supabase Google OAuth (`expo-web-browser` + PKCE + variant redirect URI), session restoration, `get_my_access` RPC check, role hierarchy constants (`UserRole`, `ROLE_RANK`, `ROLE_OPTIONS`, `formatRoleLabel`), derived permissions (`isAuthenticated`, `isApproved`, `isBanned`, `canEdit`, `canDeleteProduct`, `canDeleteVendor`, `canManageUsers`), `requireAuth()`, `signInWithGoogle()`, `signOut()`, `registerBeforeSignOut()`. |
-| `context/notifications-context.tsx` | `useNotifications()` | Push token registration/cleanup (`upsert_my_push_token` / `delete_my_push_token`), per-device push alert toggle, live `pendingUsersCount` + Supabase Realtime updates for managers and instant approval unlock for pending users, and notification tap deep-linking. |
+| `context/auth-context.tsx` | `useAuth()` | Supabase Google OAuth (`expo-web-browser` + PKCE + variant redirect URI), session restoration, `get_my_access` RPC check + deleted-user validation, role hierarchy constants (`UserRole`, `ROLE_RANK`, `ROLE_OPTIONS`, `formatRoleLabel`), derived permissions (`isAuthenticated`, `isApproved`, `isBanned`, `canEdit`, `canDeleteProduct`, `canDeleteVendor`, `canManageUsers`), `requireAuth()`, `signInWithGoogle()`, `signOut()`, `handleAccountRevoked()`, `registerBeforeSignOut()`. |
+| `context/notifications-context.tsx` | `useNotifications()` | Push token registration/cleanup for all signed-in non-banned users (`upsert_my_push_token` / `delete_my_push_token`), per-device new-user push alert toggle, live `pendingUsersCount` + Supabase Realtime updates for managers and personal account lifecycle events (`approved`, `role_changed`, `unapproved`, `banned`, `unbanned`, `deleted`), plus notification tap deep-linking. |
 | `context/products-context.tsx` | `useProducts()` | Supabase fetch & CRUD for `vendors`, `products`, and `product_prices`; local state sync; auth & role assertions (`assertAuthenticated`, `canDeleteProduct`, `canDeleteVendor`). |
 | `context/cart-context.tsx` | `useCart()` | In-memory shopping cart (`items`, `selectedVendorId`, qty/weight conversion helpers, pack-size resolution, `totalAmount`, `totalItemsCount`) + global store-picker / pack-option prompt dialog. |
 
@@ -162,13 +162,13 @@ Strict separation of concerns across supporting folders:
 
 Backend SQL scripts and Edge Functions live in `supabase/`:
 - `supabase/user_roles_and_approval.sql` — role hierarchy, approval status, and admin user management RPCs
-- `supabase/notifications.sql` — push token storage, unified notification events, Realtime policies, and signup/approval triggers
-- `supabase/functions/dispatch-notification/index.ts` — Database Webhook handler sending Gmail SMTP emails & Expo Push notifications
+- `supabase/notifications.sql` — push token storage, unified notification events, Realtime policies, and signup / account-lifecycle / deletion triggers
+- `supabase/functions/dispatch-notification/index.ts` — Database Webhook handler sending Gmail SMTP emails (with manager BCC on role/moderation changes) & Expo Push notifications
 
 ### Database Tables
 - **Catalog:** `public.vendors`, `public.products`, `public.product_prices`
 - **Access Control:** `public.approved_users` (`email`, `role`, `status`, `note`, `updated_at`, `updated_by`) joined against `auth.users` on `lower(email)`.
-- **Notifications:** `public.user_push_tokens` (per-device Expo Push Tokens) and `public.notification_events` (`'new_user_signup'`, `'user_approved'` events).
+- **Notifications:** `public.user_push_tokens` (per-device Expo Push Tokens) and `public.notification_events` (`'new_user_signup'`, `'user_approved'`, `'user_role_changed'`, `'user_unapproved'`, `'user_banned'`, `'user_unbanned'`, `'user_deleted'` events with `previous_role` and `metadata`).
 
 ### Role & Permission Model
 | Role | Rank | Capabilities |

@@ -101,6 +101,21 @@ function isBannedAuthError(code?: string | null, message?: string | null): boole
   );
 }
 
+function isDeletedAuthUserError(code?: string | null, message?: string | null): boolean {
+  const normalizedCode = (code ?? '').toLowerCase();
+  const normalizedMessage = (message ?? '').toLowerCase();
+  return (
+    normalizedCode === 'user_not_found' ||
+    normalizedMessage.includes('user from sub claim in jwt does not exist') ||
+    normalizedMessage.includes('user not found') ||
+    normalizedMessage.includes('user_not_found')
+  );
+}
+
+type RevokeAccountOptions = {
+  showDeletedAlert?: boolean;
+};
+
 type AuthContextValue = {
   session: Session | null;
   user: User | null;
@@ -119,6 +134,10 @@ type AuthContextValue = {
   authPrompt: AuthPromptState;
   signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
+  handleAccountRevoked: (
+    reason: 'banned' | 'deleted',
+    options?: RevokeAccountOptions
+  ) => Promise<void>;
   refreshApproval: () => Promise<boolean>;
   openAuthPrompt: (feature?: string) => void;
   closeAuthPrompt: () => void;
@@ -166,6 +185,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authPrompt, setAuthPrompt] = useState<AuthPromptState>({ open: false });
   const beforeSignOutHandlersRef = useRef<Set<() => Promise<void>>>(new Set());
+  const sessionUserIdRef = useRef<string | null>(null);
+  const lastRevocationKeyRef = useRef<string | null>(null);
+  const lastDeletedAlertAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    const nextUserId = session?.user?.id ?? null;
+    sessionUserIdRef.current = nextUserId;
+    if (nextUserId) {
+      lastRevocationKeyRef.current = null;
+    }
+  }, [session?.user?.id]);
 
   const registerBeforeSignOut = useCallback((handler: () => Promise<void>) => {
     beforeSignOutHandlersRef.current.add(handler);
@@ -185,6 +215,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ]);
   }, []);
 
+  // Signs out the revoked account locally without blocking the physical device.
+  // Another account can sign in immediately, or the same account can return once unbanned.
+  const handleAccountRevoked = useCallback(
+    async (reason: 'banned' | 'deleted', options?: RevokeAccountOptions) => {
+      const activeUserId = sessionUserIdRef.current;
+      const revocationKey = `${reason}:${activeUserId ?? 'guest'}`;
+      const alreadyHandledForActiveUser =
+        activeUserId !== null && lastRevocationKeyRef.current === revocationKey;
+
+      if (activeUserId !== null) {
+        lastRevocationKeyRef.current = revocationKey;
+        sessionUserIdRef.current = null;
+        try {
+          await supabase.auth.signOut({ scope: 'local' });
+        } catch (error) {
+          console.warn('[Auth] Local sign-out during account revocation failed:', error);
+        }
+      }
+
+      setSession(null);
+      setIsApproved(false);
+      setIsBanned(false);
+      setRole(null);
+      setAccessStatus(null);
+      setIsCheckingApproval(false);
+
+      if (reason === 'banned') {
+        setAuthPrompt({ open: true, mode: 'banned' });
+        return;
+      }
+
+      setAuthPrompt({ open: false });
+      const now = Date.now();
+      if (
+        options?.showDeletedAlert &&
+        !alreadyHandledForActiveUser &&
+        now - lastDeletedAlertAtRef.current > 5000
+      ) {
+        lastDeletedAlertAtRef.current = now;
+        showAlert({
+          title: 'Account Deleted',
+          description:
+            'Your account has been permanently deleted by an administrator. You have been signed out and can continue browsing as a guest.',
+          destructive: true,
+        });
+      }
+    },
+    [showAlert]
+  );
+
   const refreshApproval = useCallback(async (): Promise<boolean> => {
     setIsCheckingApproval(true);
     try {
@@ -197,17 +277,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const resolvedRole = (row?.role as UserRole | null) ?? null;
         const resolvedStatus = (row?.status as UserAccessStatus | null) ?? 'pending';
 
+        if (banned) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          await handleAccountRevoked('banned');
+          return false;
+        }
+
+        // If no approved/banned row exists, verify the auth user wasn't deleted while offline/closed
+        if (!approved && sessionUserIdRef.current) {
+          const { error: userError } = await supabase.auth.getUser();
+          if (userError) {
+            const errorCode = (userError as { code?: string }).code;
+            if (isBannedAuthError(errorCode, userError.message)) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+              await handleAccountRevoked('banned');
+              return false;
+            }
+            if (isDeletedAuthUserError(errorCode, userError.message)) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+              await handleAccountRevoked('deleted', { showDeletedAlert: true });
+              return false;
+            }
+          }
+        }
+
         setIsApproved(approved);
-        setIsBanned(banned);
+        setIsBanned(false);
         setRole(resolvedRole);
         setAccessStatus(resolvedStatus);
 
-        if (approved && !banned) {
+        if (approved) {
           setAuthPrompt({ open: false });
-        } else if (banned) {
-          setAuthPrompt({ open: true, mode: 'banned' });
         }
-        return approved && !banned;
+        return approved;
       }
 
       // Fallback if get_my_access() SQL migration has not been run yet
@@ -240,7 +342,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsCheckingApproval(false);
     }
-  }, []);
+  }, [handleAccountRevoked]);
 
   useEffect(() => {
     let isMounted = true;
@@ -266,6 +368,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      sessionUserIdRef.current = nextSession?.user?.id ?? null;
       setSession(nextSession);
       if (!nextSession?.user) {
         setIsApproved(false);
@@ -509,6 +612,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authPrompt,
         signInWithGoogle,
         signOut,
+        handleAccountRevoked,
         refreshApproval,
         openAuthPrompt,
         closeAuthPrompt,

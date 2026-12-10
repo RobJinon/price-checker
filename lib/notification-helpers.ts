@@ -2,7 +2,14 @@ import { UserRole } from '@/context/auth-context';
 import { UserStatusFilter } from '@/lib/user-helpers';
 
 export type AppVariant = 'development' | 'alpha' | 'production';
-export type NotificationEventType = 'new_user_signup' | 'user_approved';
+export type NotificationEventType =
+  | 'new_user_signup'
+  | 'user_approved'
+  | 'user_role_changed'
+  | 'user_unapproved'
+  | 'user_banned'
+  | 'user_unbanned'
+  | 'user_deleted';
 
 export const PUSH_TOKEN_STORAGE_KEY = '@price-checker/expo-push-token';
 
@@ -16,12 +23,38 @@ export type ParsedNotificationAction = {
   route: '/(tabs)/settings/users' | '/(tabs)/settings' | null;
   filter?: UserStatusFilter;
   shouldRefreshApproval: boolean;
+  revocationReason?: 'banned' | 'deleted';
   email?: string;
   role?: UserRole;
+  previousRole?: UserRole;
+  nextStatus?: 'approved' | 'pending';
 };
 
 const VALID_ROLES = new Set<UserRole>(['owner', 'developer', 'admin', 'editor']);
 const VALID_FILTERS = new Set<UserStatusFilter>(['all', 'pending', 'approved', 'banned']);
+const VALID_EVENT_TYPES = new Set<NotificationEventType>([
+  'new_user_signup',
+  'user_approved',
+  'user_role_changed',
+  'user_unapproved',
+  'user_banned',
+  'user_unbanned',
+  'user_deleted',
+]);
+const ACCOUNT_EVENT_TYPES = new Set<NotificationEventType>([
+  'user_approved',
+  'user_role_changed',
+  'user_unapproved',
+  'user_banned',
+  'user_unbanned',
+  'user_deleted',
+]);
+const REFRESH_EVENT_TYPES = new Set<NotificationEventType>([
+  'user_approved',
+  'user_role_changed',
+  'user_unapproved',
+  'user_unbanned',
+]);
 
 export function resolveAppVariant(rawVariant?: unknown): AppVariant {
   if (rawVariant === 'development' || rawVariant === 'alpha' || rawVariant === 'production') {
@@ -51,10 +84,10 @@ export function parseNotificationData(
     return { route: null, shouldRefreshApproval: false };
   }
 
+  const rawEventType =
+    typeof rawData.eventType === 'string' ? (rawData.eventType as NotificationEventType) : undefined;
   const eventType =
-    rawData.eventType === 'new_user_signup' || rawData.eventType === 'user_approved'
-      ? rawData.eventType
-      : undefined;
+    rawEventType && VALID_EVENT_TYPES.has(rawEventType) ? rawEventType : undefined;
 
   const rawRoute = typeof rawData.route === 'string' ? rawData.route : null;
   const route: ParsedNotificationAction['route'] =
@@ -62,7 +95,7 @@ export function parseNotificationData(
       ? rawRoute
       : eventType === 'new_user_signup'
         ? '/(tabs)/settings/users'
-        : eventType === 'user_approved'
+        : eventType && ACCOUNT_EVENT_TYPES.has(eventType)
           ? '/(tabs)/settings'
           : null;
 
@@ -72,19 +105,41 @@ export function parseNotificationData(
   const rawRole = typeof rawData.role === 'string' ? (rawData.role as UserRole) : undefined;
   const role = rawRole && VALID_ROLES.has(rawRole) ? rawRole : undefined;
 
+  const rawPreviousRole =
+    typeof rawData.previousRole === 'string' ? (rawData.previousRole as UserRole) : undefined;
+  const previousRole =
+    rawPreviousRole && VALID_ROLES.has(rawPreviousRole) ? rawPreviousRole : undefined;
+
+  const nextStatus =
+    rawData.nextStatus === 'approved' || rawData.nextStatus === 'pending'
+      ? rawData.nextStatus
+      : undefined;
+
   const email = typeof rawData.email === 'string' && rawData.email.trim()
     ? rawData.email.trim().toLowerCase()
     : undefined;
 
+  const revocationReason: ParsedNotificationAction['revocationReason'] =
+    rawData.action === 'revoke_banned' || eventType === 'user_banned'
+      ? 'banned'
+      : rawData.action === 'revoke_deleted' || eventType === 'user_deleted'
+        ? 'deleted'
+        : undefined;
+
   const shouldRefreshApproval =
-    rawData.action === 'refresh_approval' || eventType === 'user_approved';
+    !revocationReason &&
+    (rawData.action === 'refresh_approval' ||
+      (eventType !== undefined && REFRESH_EVENT_TYPES.has(eventType)));
 
   return {
     eventType,
     route,
     filter,
     shouldRefreshApproval,
+    revocationReason,
     email,
     role,
+    previousRole,
+    nextStatus,
   };
 }
