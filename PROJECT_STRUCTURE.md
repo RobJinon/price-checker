@@ -1,0 +1,230 @@
+# Price Checker — Project Structure & Architecture Reference
+
+This document maps how the `price-checker` codebase is organized, how components and logic are divided across layers, and where new files should live when updating or adding features.
+
+---
+
+## 1. Top-Level Directory Map
+
+```text
+price-checker/
+├── app/                  # Expo Router screens, layouts, and navigation hierarchy
+├── components/           # UI primitives, shared form inputs, and feature-scoped UI
+│   ├── ui/               # React Native Reusables design-system primitives
+│   ├── auth/             # Auth modals and OAuth branding
+│   ├── scanner/          # Barcode camera overlays, controls, and scan result dialogs
+│   ├── products/         # Product cards, comparison dialogs, and manual entry forms
+│   ├── stores/           # Store list UI, filters, and vendor CRUD dialogs
+│   ├── cart/             # Shopping cart UI, measure controls, and price override dialogs
+│   └── settings/         # Account card and Owner/Developer/Admin user management UI
+├── context/              # Global React Context providers (state + side effects)
+├── hooks/                # Reusable stateful React hooks (camera, keyboard, API lookups)
+├── lib/                  # Pure stateless helpers (filtering, pricing, roles, theme, cn)
+├── services/             # External third-party API integrations (Open Food Facts)
+├── utils/                # Infrastructure singletons (Supabase client)
+├── constants/            # Static lookup tables and parsers (product units)
+├── data/                 # Core TypeScript domain types and legacy seed/mock datasets
+├── supabase/             # SQL migrations, RLS policies, and SECURITY DEFINER RPCs
+├── assets/               # App icons, splash screens, and static media
+├── app.config.ts         # Dynamic Expo config (dev / alpha / production variants)
+├── app.json              # Static Expo config, plugins, permissions, and EAS projectId
+├── eas.json              # EAS Build & Update profiles
+└── GEMINI.md             # Project rules and technical constraints
+```
+
+> **Path alias:** `@/*` resolves to the repository root (configured in `tsconfig.json` and `components.json`). Always import internal modules using `@/...`.
+
+---
+
+## 2. Routing, Layouts & Provider Tree (`app/`)
+
+`price-checker` uses **Expo Router** file-based routing with typed routes enabled.
+
+```text
+app/
+├── _layout.tsx                 # Root layout: mounts all global providers + Stack + global overlays
+├── +html.tsx                   # Web static rendering HTML shell
+├── +not-found.tsx              # Fallback 404 route
+├── auth/
+│   └── callback.tsx            # OAuth redirect landing screen (redirects to /(tabs))
+└── (tabs)/
+    ├── _layout.tsx             # 5-tab bottom bar (Cart, Products, Scanner FAB, Stores, Settings)
+    ├── cart.tsx                # Shopping cart screen
+    ├── products.tsx            # Tracked products catalog screen
+    ├── index.tsx               # Center tab: live barcode scanner screen
+    ├── stores.tsx              # Stores/vendors directory screen
+    └── settings/
+        ├── _layout.tsx         # Nested Stack for Settings sub-pages
+        ├── index.tsx           # Account overview, Administration entry, preferences, sign-out
+        └── users.tsx           # Owner/Developer/Admin user management screen
+```
+
+### Global Provider Order (`app/_layout.tsx`)
+
+Providers are nested in strict dependency order—any new provider must be placed below the contexts it consumes:
+
+```text
+GestureHandlerRootView
+ └─ ThemeProvider (NAV_THEME[colorScheme])
+     └─ AlertDialogProvider        # Global showAlert / showConfirm modals
+         └─ AuthProvider           # Consumes useAlertDialog
+             └─ ProductsProvider   # Consumes useAuth (guards writes & deletes)
+                 └─ CartProvider   # Consumes useProducts + renders store/pack picker Dialog
+                     ├─ StatusBar
+                     ├─ Stack ((tabs), auth/callback)
+                     ├─ AuthPromptDialog   # Global guest / pending / banned prompt
+                     └─ PortalHost         # Required by @rn-primitives portals
+```
+
+### Tab Bar Conventions (`app/(tabs)/_layout.tsx`)
+- Tabs in order: `cart`, `products`, `index` (elevated circular Scanner FAB), `stores`, `settings`.
+- Badges use `options={{ tabBarBadge: count > 0 ? count : undefined }}` (currently used on `cart` via `useCart().totalItemsCount`).
+- Screens inside `app/` act as **thin orchestrators**: they own local UI state (search query, selected filter, open dialog state), pull data from contexts/hooks, and delegate rendering to `components/<feature>/`.
+
+---
+
+## 3. Component Architecture (`components/`)
+
+Components are divided into **three tiers**:
+
+### Tier 1 — Design-System Primitives (`components/ui/`)
+32 **React Native Reusables** components backed by `@rn-primitives/*` and NativeWind (`accordion`, `alert`, `alert-dialog`, `aspect-ratio`, `avatar`, `badge`, `button`, `card`, `checkbox`, `collapsible`, `context-menu`, `dialog`, `dropdown-menu`, `hover-card`, `icon`, `input`, `label`, `menubar`, `native-only-animated-view`, `popover`, `progress`, `radio-group`, `select`, `separator`, `skeleton`, `switch`, `tabs`, `text`, `textarea`, `toggle`, `toggle-group`, `tooltip`).
+- Always prefer `@/components/ui/*` over raw React Native primitives so dark/light theme tokens stay consistent.
+- Add new primitives with the RNR CLI rather than hand-rolling duplicates.
+
+### Tier 2 — Shared Cross-Domain Form Controls (`components/` root)
+Reusable business widgets shared across multiple feature domains:
+| File | Responsibility | Used By |
+| :--- | :--- | :--- |
+| `components/unit-select.tsx` | Grouped unit picker (Weight / Volume / Count & Packaging) | `manual-add-product-dialog`, `add-product-form` |
+| `components/vendor-category-select.tsx` | Store category selector (`VENDOR_CATEGORIES`) | `vendor-input`, store forms |
+| `components/vendor-input.tsx` | Store autocomplete + inline quick-create category/location fields | `manual-add-product-dialog`, `add-product-form` |
+
+### Tier 3 — Feature-Scoped Components (`components/<feature>/`)
+Every feature tab/domain has its own folder and follows a consistent **Screen Decomposition Pattern**:
+1. **`<feature>-header.tsx`** — Top title bar, summary counter, and primary action button(s).
+2. **`<feature>-filter-bar.tsx`** — Search `Input` with clear button + horizontal pill filter chips.
+3. **`<entity>-card.tsx`** — Presentational list item card with badges and action callbacks.
+4. **`*-dialog.tsx`** — Modal forms/workflows (create, edit, detail, delete, moderation).
+5. **Dialog sub-components** — Focused sub-views extracted when a dialog has distinct sections or is reused across modals (e.g. `role-selector`, `user-moderation-actions`, `product-dialog-header`, `product-store-prices-section`).
+6. **`<feature>-types.ts`** — Feature-local TypeScript types (e.g. `user-management-types.ts` for RPC row shapes).
+
+#### Current Feature Breakdown
+
+| Folder | Files | Responsibilities & Reuse Notes |
+| :--- | :--- | :--- |
+| `components/auth/` | `auth-prompt-dialog.tsx`, `google-icon.tsx` | Global modal for guest sign-in, pending-approval refresh, and banned account notices (mounted once in `app/_layout.tsx`). |
+| `components/scanner/` | `viewfinder-overlay.tsx`, `camera-controls.tsx`, `focus-indicator.tsx`, `exposure-slider.tsx`, `manual-focus-control.tsx`, `scanned-product-dialog.tsx`, `add-product-form.tsx`, `add-vendor-price-form.tsx` | Camera chrome + post-scan dialog. `add-vendor-price-form` is also reused inside `components/products/product-detail-dialog.tsx`. (`exposure-slider` & `manual-focus-control` are standalone modular controls available alongside `hooks/use-camera-focus-exposure.ts`.) |
+| `components/products/` | `product-card.tsx`, `product-detail-dialog.tsx`, `manual-add-product-dialog.tsx`, `product-dialog-header.tsx`, `product-store-prices-section.tsx` | Product catalog list & price comparison UI. `product-dialog-header` and `product-store-prices-section` are shared between `product-detail-dialog` and `scanned-product-dialog`. |
+| `components/stores/` | `stores-header.tsx`, `stores-filter-bar.tsx`, `vendor-card.tsx`, `vendor-form-dialog.tsx`, `delete-vendor-dialog.tsx` | Complete screen decomposition for `app/(tabs)/stores.tsx`. |
+| `components/cart/` | `cart-header.tsx`, `active-store-banner.tsx`, `cart-item-card.tsx`, `cart-total-footer.tsx`, `store-picker-dialog.tsx`, `price-override-dialog.tsx` | Complete screen decomposition for `app/(tabs)/cart.tsx`. |
+| `components/settings/` | `account-card.tsx`, `user-management-types.ts`, `users-filter-bar.tsx`, `managed-user-card.tsx`, `manage-user-dialog.tsx`, `role-selector.tsx`, `user-moderation-actions.tsx`, `add-approved-email-dialog.tsx` | Account profile card (`settings/index.tsx`) + full user approval, role hierarchy, ban, delete, and pre-approve suite (`settings/users.tsx`). |
+
+---
+
+## 4. State Management & Contexts (`context/`)
+
+Each context exports `<Domain>Provider` and a strict `use<Domain>()` hook that throws if used outside its provider.
+
+| File | Hook | Owns |
+| :--- | :--- | :--- |
+| `context/alert-dialog-context.tsx` | `useAlertDialog()` | Imperative global `showAlert()` and `showConfirm()` dialogs (supports async `onConfirm` with loading spinner). |
+| `context/auth-context.tsx` | `useAuth()` | Supabase Google OAuth (`expo-web-browser` + PKCE + variant redirect URI), session restoration, `get_my_access` RPC check, role hierarchy constants (`UserRole`, `ROLE_RANK`, `ROLE_OPTIONS`, `formatRoleLabel`), derived permissions (`isAuthenticated`, `isApproved`, `isBanned`, `canEdit`, `canDeleteProduct`, `canDeleteVendor`, `canManageUsers`), `requireAuth()`, `signInWithGoogle()`, `signOut()`. |
+| `context/products-context.tsx` | `useProducts()` | Supabase fetch & CRUD for `vendors`, `products`, and `product_prices`; local state sync; auth & role assertions (`assertAuthenticated`, `canDeleteProduct`, `canDeleteVendor`). |
+| `context/cart-context.tsx` | `useCart()` | In-memory shopping cart (`items`, `selectedVendorId`, qty/weight conversion helpers, pack-size resolution, `totalAmount`, `totalItemsCount`) + global store-picker / pack-option prompt dialog. |
+
+**Rule of thumb:** Put state in `context/` only when multiple tabs/screens or the tab bar need it (like `totalItemsCount` for the Cart badge, or auth/role status). Keep screen-local UI state (search text, selected modal item) inside the screen or dialog component.
+
+---
+
+## 5. Hooks, Helpers, Services, Constants & Data
+
+Strict separation of concerns across supporting folders:
+
+| Folder | What Belongs Here | Current Files |
+| :--- | :--- | :--- |
+| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts` |
+| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `theme.ts`, `utils.ts` (`cn`) |
+| `services/` | External HTTP/third-party API wrappers with response normalization and caching | `openFoodFacts.ts` (Open Food Facts v3 lookup + in-memory `Map` cache) |
+| `utils/` | Core app infrastructure singletons | `supabase.ts` (`supabase` client with `AsyncStorage`, PKCE, and `AppState` token auto-refresh) |
+| `constants/` | Static option lists, enums, lookup maps, and parsers | `product-units.ts` (`PRODUCT_UNITS`, `PRODUCT_UNIT_SECTIONS`, `parseOpenFoodFactsQuantity`) |
+| `data/` | Shared core domain types and legacy mock/seed arrays | `mock-products.ts` (`Product`, `VendorPrice`), `mock-vendors.ts` (`Vendor`, `VendorCategory`, `VENDOR_CATEGORIES`) |
+
+---
+
+## 6. Backend & Authorization (`supabase/`)
+
+Backend SQL scripts live in `supabase/` (currently `supabase/user_roles_and_approval.sql`).
+
+### Database Tables
+- **Catalog:** `public.vendors`, `public.products`, `public.product_prices`
+- **Access Control:** `public.approved_users` (`email`, `role`, `status`, `note`, `updated_at`, `updated_by`) joined against `auth.users` on `lower(email)`.
+
+### Role & Permission Model
+| Role | Rank | Capabilities |
+| :--- | :---: | :--- |
+| `owner` | 4 | Full access; can manage all roles including assigning/modifying `owner` |
+| `developer` | 3 | Catalog edit/delete + manage `admin` & `editor` + approve pending users |
+| `admin` | 2 | Catalog edit/delete + manage `editor` + approve pending users |
+| `editor` | 1 | Add & edit products, stores, and prices (no deletes, no user management) |
+
+- **Statuses:** `'approved'`, `'pending'` (default for new `auth.users` not in `approved_users`), `'banned'` (synced with `auth.users.banned_until` + `auth.sessions` revocation).
+- **App flag for privileged staff:** `canManageUsers` in `context/auth-context.tsx` is `true` for approved `owner`, `developer`, and `admin` accounts.
+
+### Existing Supabase RPCs (`SECURITY DEFINER`)
+- `public.is_approved_user()` — RLS check for catalog writes
+- `public.get_my_access()` — Called by `AuthProvider` after sign-in
+- `public.assert_user_manager()` — Internal guard requiring approved `owner`/`developer`/`admin`
+- `public.admin_list_users()` — Full outer join of `auth.users` + `public.approved_users`
+- `public.admin_upsert_user_access(...)` — Approve, role-change, unapprove, or ban with rank checks
+- `public.admin_delete_user(...)` — Permanently removes from `approved_users` and `auth.users`
+- `public.can_delete_vendor()` — RLS guard for deleting `vendors`, `products`, and `product_prices`
+
+---
+
+## 7. Key UI & Technical Conventions
+
+1. **Keyboard-Aware Dialogs (Reanimated v4):**
+   Never wrap `<DialogContent>` in `Animated.createAnimatedComponent`. Strip `<DialogContent>` styles (`border-0 bg-transparent p-0 shadow-none`) and animate an inner `<Animated.View style={animatedDialogStyle}>` powered by `useKeyboardDialogOffset()` from `hooks/use-keyboard-dialog-offset.ts`.
+2. **Confirmations & Error Alerts:**
+   Use `useAlertDialog()` (`showAlert` / `showConfirm`) instead of `Alert.alert` so alerts match NativeWind light/dark themes.
+3. **Auth Gating:**
+   Wrap privileged UI interactions with `useAuth().requireAuth(action, 'feature description')` or check `canEdit` / `canManageUsers` / `canDeleteProduct` / `canDeleteVendor`.
+4. **Tactile Feedback:**
+   Use `expo-haptics` (`selectionAsync` for taps/toggles, `notificationAsync` for success/warning/destructive completions).
+5. **File Naming:**
+   Kebab-case for all files (`my-new-component.tsx`, `use-my-hook.ts`, `my-helpers.ts`), PascalCase for React components/types, camelCase for functions/hooks.
+
+---
+
+## 8. Build Variants & Configuration
+
+`app.config.ts` dynamically transforms `app.json` based on `process.env.APP_VARIANT` (set in `eas.json`):
+
+| EAS Profile | `APP_VARIANT` | App Name | Android Package | URL Scheme |
+| :--- | :--- | :--- | :--- | :--- |
+| `development` | `development` | `Price Checker (Dev)` | `com.robjinon.pricechecker.dev` | `price-checker-dev` |
+| `preview` | `alpha` | `Price Checker (Alpha)` | `com.robjinon.pricechecker.alpha` | `price-checker-alpha` |
+| `production` | *(unset)* | `Price Checker` | `com.robjinon.pricechecker` | `price-checker` |
+
+- **EAS Project ID:** Configured in `app.json` (`extra.eas.projectId`).
+- **Package Manager:** Always use `pnpm` (`pnpm expo install <pkg>` for native Expo modules).
+
+---
+
+## 9. Quick Guide: Where to Put New Code
+
+When adding or updating a feature, follow this placement map:
+
+| Need | Target Location |
+| :--- | :--- |
+| New screen or route | `app/(tabs)/...` (or nested stack under a tab, like `app/(tabs)/settings/`) |
+| Feature-specific UI (header, filter bar, card, dialog) | `components/<feature>/` |
+| UI shared across 2+ features | `components/` (domain widget) or `components/ui/` (design primitive) |
+| Global state shared across tabs / tab bar badges | `context/<domain>-context.tsx` (mount in `app/_layout.tsx` respecting dependency order) |
+| Device API, subscription, or reusable stateful logic | `hooks/use-<name>.ts` |
+| Pure formatting, filtering, sorting, or permission logic | `lib/<domain>-helpers.ts` |
+| Third-party API client | `services/<provider>.ts` |
+| Static options / enums | `constants/<topic>.ts` |
+| Supabase SQL migrations, triggers, RLS, RPCs | `supabase/<feature>.sql` |
+| Supabase Edge Functions | `supabase/functions/<function-name>/index.ts` |
