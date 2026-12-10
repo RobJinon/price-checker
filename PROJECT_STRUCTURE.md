@@ -26,12 +26,14 @@ price-checker/
 ├── data/                 # Core TypeScript domain types and legacy seed/mock datasets
 ├── supabase/             # SQL migrations, RLS policies, RPCs, and Edge Functions
 │   └── functions/        # Deno Edge Functions (notification dispatcher)
+├── docs/                 # Planning docs and exported implementation references
 ├── assets/               # App icons, splash screens, and static media
 ├── google-services.json  # Combined Firebase Android config (dev, alpha, production)
 ├── app.config.ts         # Dynamic Expo config (dev / alpha / production variants)
 ├── app.json              # Static Expo config, plugins, permissions, and EAS projectId
 ├── eas.json              # EAS Build & Update profiles
-└── GEMINI.md             # Project rules and technical constraints
+├── PROJECT_STRUCTURE.md  # Architecture and layer placement reference
+└── GEMINI.md             # Project rules, workflow preferences, and technical constraints
 ```
 
 > **Path alias:** `@/*` resolves to the repository root (configured in `tsconfig.json` and `components.json`). Always import internal modules using `@/...`.
@@ -205,6 +207,12 @@ Backend SQL scripts and Edge Functions live in `supabase/`:
    Use `expo-haptics` (`selectionAsync` for taps/toggles, `notificationAsync` for success/warning/destructive completions).
 5. **File Naming:**
    Kebab-case for all files (`my-new-component.tsx`, `use-my-hook.ts`, `my-helpers.ts`), PascalCase for React components/types, camelCase for functions/hooks.
+6. **Expo Notifications & Account Moderation:**
+   - Omit `sound` in `Notifications.setNotificationChannelAsync()` on Android so the OS uses the default notification sound (passing `sound: 'default'` triggers a missing custom sound error in SDK 57). Keep `sound: 'default'` in Expo Push API payloads.
+   - Always unlink device push tokens before sign-out / account switching via `AuthProvider.registerBeforeSignOut()`.
+   - Bans apply to user accounts only—never ban a physical device. Keep admin `note` fields and acting admin emails internal (not exposed in user-facing emails/alerts).
+7. **Supabase Edge Functions & TypeScript:**
+   Deno functions in `supabase/functions/` are excluded from root `tsconfig.json` so Deno imports (`npm:...`) do not conflict with React Native type checks.
 
 ---
 
@@ -239,3 +247,20 @@ When adding or updating a feature, follow this placement map:
 | Static options / enums | `constants/<topic>.ts` |
 | Supabase SQL migrations, triggers, RLS, RPCs | `supabase/<feature>.sql` |
 | Supabase Edge Functions | `supabase/functions/<function-name>/index.ts` |
+
+---
+
+## 10. Feature Implementation Workflow
+
+When adding or updating multi-layer features in this repository, follow this standard cadence:
+
+1. **Design & Walkthrough First (No Premature Edits):**
+   Inspect impacted files against this reference, map changes layer-by-layer, surface edge cases and design choices, and confirm the plan before modifying code.
+2. **Step-by-Step Layered Delivery:**
+   Execute one checkpoint at a time—typically **Supabase SQL → Edge Function / External Setup → App Helpers/Hooks/Context → UI Screens/Components → Verification**—running `pnpm tsc --noEmit` after TypeScript steps.
+3. **Commit Checkpoints:**
+   Summarize changes, modified/untracked files, and a Conventional Commit message between steps so git history stays clean and easy to review.
+4. **User-Run External & Build Steps:**
+   Package installs (`pnpm install` / `pnpm expo install`), EAS native builds, Supabase SQL Editor runs, Firebase/EAS credential uploads, and Edge Function deployments are executed by the maintainer with clear copy-paste commands and verification queries.
+5. **Keep Docs in Sync:**
+   Update `PROJECT_STRUCTURE.md` (and `GEMINI.md` if tech stack, rules, or workflow conventions change) whenever new layers, tables, RPCs, or architectural patterns ship.
