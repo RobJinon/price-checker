@@ -57,15 +57,64 @@ create policy "Users read own push tokens"
 create table if not exists public.notification_events (
   id uuid primary key default gen_random_uuid(),
   event_type text not null
-    check (event_type in ('new_user_signup', 'user_approved')),
+    check (event_type in (
+      'new_user_signup',
+      'user_approved',
+      'user_role_changed',
+      'user_unapproved',
+      'user_banned',
+      'user_unbanned',
+      'user_deleted'
+    )),
   target_user_id uuid references auth.users(id) on delete set null,
   target_email text not null,
   target_name text,
   assigned_role text
     check (assigned_role is null or assigned_role in ('owner', 'developer', 'admin', 'editor')),
+  previous_role text
+    check (previous_role is null or previous_role in ('owner', 'developer', 'admin', 'editor')),
   is_preapproved boolean not null default false,
+  metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+
+-- Idempotent schema upgrades for existing installations
+alter table public.notification_events
+  add column if not exists previous_role text,
+  add column if not exists metadata jsonb not null default '{}'::jsonb;
+
+do $$
+declare
+  v_constraint text;
+begin
+  for v_constraint in
+    select conname
+    from pg_constraint
+    where conrelid = 'public.notification_events'::regclass
+      and contype = 'c'
+      and (
+        pg_get_constraintdef(oid) ilike '%event_type%'
+        or pg_get_constraintdef(oid) ilike '%previous_role%'
+      )
+  loop
+    execute format('alter table public.notification_events drop constraint %I', v_constraint);
+  end loop;
+end;
+$$;
+
+alter table public.notification_events
+  add constraint notification_events_event_type_check
+    check (event_type in (
+      'new_user_signup',
+      'user_approved',
+      'user_role_changed',
+      'user_unapproved',
+      'user_banned',
+      'user_unbanned',
+      'user_deleted'
+    )),
+  add constraint notification_events_previous_role_check
+    check (previous_role is null or previous_role in ('owner', 'developer', 'admin', 'editor'));
 
 create index if not exists notification_events_created_at_idx
   on public.notification_events (created_at desc);
@@ -84,12 +133,20 @@ create policy "Managers read new user signup events"
     and public.is_user_manager()
   );
 
--- Signed-in users can read/subscribe ONLY to their own approval events
+-- Signed-in users can read/subscribe ONLY to their own account events
 drop policy if exists "Users read own approval events" on public.notification_events;
-create policy "Users read own approval events"
+drop policy if exists "Users read own account events" on public.notification_events;
+create policy "Users read own account events"
   on public.notification_events for select to authenticated
   using (
-    event_type = 'user_approved'
+    event_type in (
+      'user_approved',
+      'user_role_changed',
+      'user_unapproved',
+      'user_banned',
+      'user_unbanned',
+      'user_deleted'
+    )
     and target_email = lower(coalesce(auth.jwt() ->> 'email', ''))
   );
 
@@ -358,9 +415,10 @@ create trigger on_auth_user_created_notify
   for each row
   execute function public.handle_new_user_notification();
 
--- 7. Trigger 2: Emit 'user_approved' when an already signed-in user becomes approved
--- Skips Pre-Approved emails that have not signed in yet, and skips note/role edits on already-approved users
-create or replace function public.handle_user_approved_notification()
+-- 7. Trigger 2: Emit account lifecycle events on public.approved_users changes
+-- Covers: user_approved, user_role_changed, user_unapproved, user_banned, user_unbanned
+-- Skips Pre-Approved emails that have not signed in yet, and skips note-only edits
+create or replace function public.handle_approved_user_change_notification()
 returns trigger
 language plpgsql
 security definer
@@ -368,6 +426,12 @@ set search_path = ''
 as $$
 declare
   v_email text := lower(trim(coalesce(new.email, '')));
+  v_old_status text := null;
+  v_old_role text := null;
+  v_event_type text;
+  v_assigned_role text := null;
+  v_previous_role text := null;
+  v_metadata jsonb := '{}'::jsonb;
   v_user_id uuid;
   v_full_name text;
 begin
@@ -375,12 +439,32 @@ begin
     return new;
   end if;
 
-  -- Only fire when transitioning INTO 'approved'
-  if new.status is distinct from 'approved' then
-    return new;
+  if tg_op = 'UPDATE' then
+    v_old_status := old.status;
+    v_old_role := old.role;
   end if;
 
-  if tg_op = 'UPDATE' and old.status = 'approved' then
+  -- Determine exactly one mutually-exclusive lifecycle event (note-only edits emit nothing)
+  if v_old_status = 'banned' and new.status in ('pending', 'approved') then
+    v_event_type := 'user_unbanned';
+    v_assigned_role := case when new.status = 'approved' then new.role else null end;
+    v_metadata := jsonb_build_object('next_status', new.status);
+  elsif new.status = 'banned' and v_old_status is distinct from 'banned' then
+    v_event_type := 'user_banned';
+    v_assigned_role := new.role;
+  elsif new.status = 'approved' and v_old_status is distinct from 'approved' then
+    v_event_type := 'user_approved';
+    v_assigned_role := new.role;
+  elsif v_old_status = 'approved' and new.status = 'pending' then
+    v_event_type := 'user_unapproved';
+    v_previous_role := v_old_role;
+  elsif v_old_status = 'approved'
+        and new.status = 'approved'
+        and v_old_role is distinct from new.role then
+    v_event_type := 'user_role_changed';
+    v_previous_role := v_old_role;
+    v_assigned_role := new.role;
+  else
     return new;
   end if;
 
@@ -408,19 +492,24 @@ begin
       target_email,
       target_name,
       assigned_role,
-      is_preapproved
+      previous_role,
+      is_preapproved,
+      metadata
     )
     values (
-      'user_approved',
+      v_event_type,
       v_user_id,
       v_email,
       v_full_name,
-      new.role,
-      false
+      v_assigned_role,
+      v_previous_role,
+      false,
+      v_metadata
     );
   exception when others then
-    -- Never block admin approval if notification logging encounters an error
-    raise warning 'handle_user_approved_notification failed for %: %', v_email, sqlerrm;
+    -- Never block admin moderation if notification logging encounters an error
+    raise warning 'handle_approved_user_change_notification failed for % (%): %',
+      v_email, v_event_type, sqlerrm;
   end;
 
   return new;
@@ -431,4 +520,69 @@ drop trigger if exists on_approved_user_status_notify on public.approved_users;
 create trigger on_approved_user_status_notify
   after insert or update on public.approved_users
   for each row
-  execute function public.handle_user_approved_notification();
+  execute function public.handle_approved_user_change_notification();
+
+drop function if exists public.handle_user_approved_notification();
+
+-- 8. Trigger 3: Emit 'user_deleted' right before an auth.users account is deleted
+-- Snapshots push tokens before ON DELETE CASCADE removes public.user_push_tokens
+create or replace function public.handle_user_deleted_notification()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_email text := lower(trim(coalesce(old.email, '')));
+  v_full_name text := nullif(trim(coalesce(
+    old.raw_user_meta_data ->> 'full_name',
+    old.raw_user_meta_data ->> 'name',
+    ''
+  )), '');
+  v_push_tokens jsonb := '[]'::jsonb;
+begin
+  if v_email = '' then
+    return old;
+  end if;
+
+  select coalesce(jsonb_agg(distinct t.expo_push_token), '[]'::jsonb)
+  into v_push_tokens
+  from public.user_push_tokens t
+  where t.user_id = old.id
+     or t.email = v_email;
+
+  begin
+    insert into public.notification_events (
+      event_type,
+      target_user_id,
+      target_email,
+      target_name,
+      assigned_role,
+      previous_role,
+      is_preapproved,
+      metadata
+    )
+    values (
+      'user_deleted',
+      null,
+      v_email,
+      v_full_name,
+      null,
+      null,
+      false,
+      jsonb_build_object('push_tokens', coalesce(v_push_tokens, '[]'::jsonb))
+    );
+  exception when others then
+    -- Never block account deletion if notification logging encounters an error
+    raise warning 'handle_user_deleted_notification failed for %: %', v_email, sqlerrm;
+  end;
+
+  return old;
+end;
+$$;
+
+drop trigger if exists on_auth_user_deleted_notify on auth.users;
+create trigger on_auth_user_deleted_notify
+  before delete on auth.users
+  for each row
+  execute function public.handle_user_deleted_notification();
