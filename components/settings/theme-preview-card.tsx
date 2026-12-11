@@ -1,4 +1,6 @@
 import { ShoppingCart, Tag } from 'lucide-react-native';
+import { vars } from 'nativewind';
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { Badge } from '@/components/ui/badge';
@@ -7,12 +9,31 @@ import { Icon } from '@/components/ui/icon';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { useAppTheme } from '@/context/theme-context';
+import { resolveThemePalette } from '@/lib/theme-helpers';
 
-export function ThemePreviewCard() {
-  const { colors } = useAppTheme();
+export type ThemePreviewCardProps = {
+  /** Optional unsaved draft hex from the custom color picker to preview locally without re-rendering the whole app. */
+  previewHex?: string | null;
+};
+
+export function ThemePreviewCard({ previewHex }: ThemePreviewCardProps) {
+  const { preferences, colorScheme } = useAppTheme();
+
+  const palette = useMemo(() => {
+    const effectivePrefs = previewHex
+      ? { ...preferences, presetId: 'custom' as const, customHex: previewHex }
+      : preferences;
+    return resolveThemePalette(effectivePrefs, colorScheme);
+  }, [preferences, previewHex, colorScheme]);
+
+  // Always pass vars() from initial render so NativeWind never remounts this subtree.
+  const previewVarsStyle = useMemo(() => vars(palette.cssVars), [palette.cssVars]);
 
   return (
-    <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+    <View
+      style={previewVarsStyle}
+      className="gap-2.5 rounded-2xl border border-border bg-card p-3"
+    >
       {/* Top Row: Mini Filter Chips + Switch */}
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-row items-center gap-1.5">
@@ -45,7 +66,7 @@ export function ThemePreviewCard() {
             </Badge>
           </View>
           <View className="flex-row items-center gap-1">
-            <Tag size={11} color={colors.mutedForeground} />
+            <Tag size={11} color={palette.colors.mutedForeground} />
             <Text className="text-xs text-muted-foreground">
               3 stores compared
             </Text>

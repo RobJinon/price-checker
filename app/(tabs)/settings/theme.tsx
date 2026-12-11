@@ -61,9 +61,7 @@ function SurfaceMiniPreview({
     isMonochrome
   );
   const bgColor = hslTripletToHex(tokens.background);
-  const cardColor = hslTripletToHex(
-    style === 'neutral' && previewDark ? tokens.secondary : tokens.card
-  );
+  const cardColor = hslTripletToHex(tokens.card);
   const borderColor = hslTripletToHex(tokens.border);
 
   return (
@@ -101,14 +99,20 @@ export default function ThemeSettingsScreen() {
   } = useAppTheme();
 
   const [isDraggingSlider, setIsDraggingSlider] = useState(false);
+  const [draftCustomHex, setDraftCustomHex] = useState<string | null>(null);
 
   const isDefault =
     preferences.mode === DEFAULT_THEME_PREFERENCES.mode &&
     preferences.presetId === DEFAULT_THEME_PREFERENCES.presetId &&
     preferences.surfaceStyle === DEFAULT_THEME_PREFERENCES.surfaceStyle;
 
+  const hasUnsavedDraft =
+    Boolean(draftCustomHex) &&
+    draftCustomHex!.toLowerCase() !== accentHex.toLowerCase();
+
   const handleReset = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setDraftCustomHex(null);
     resetTheme();
   };
 
@@ -147,6 +151,23 @@ export default function ThemeSettingsScreen() {
         </Button>
       </View>
 
+      {/* Pinned Live Preview */}
+      <View className="gap-2 border-b border-border bg-background px-4 py-3">
+        <View className="flex-row items-center justify-between px-1">
+          <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Preview
+          </Text>
+          {hasUnsavedDraft && (
+            <Badge variant="outline" className="px-2 py-0">
+              <Text className="text-[10px] font-medium text-muted-foreground">
+                Unsaved custom color
+              </Text>
+            </Badge>
+          )}
+        </View>
+        <ThemePreviewCard previewHex={draftCustomHex} />
+      </View>
+
       <ScrollView
         className="flex-1"
         scrollEnabled={!isDraggingSlider}
@@ -154,14 +175,6 @@ export default function ThemeSettingsScreen() {
         contentContainerClassName="gap-5 p-4 pb-10"
         showsVerticalScrollIndicator={false}
       >
-        {/* Live Preview */}
-        <View className="gap-2">
-          <Text className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Preview
-          </Text>
-          <ThemePreviewCard />
-        </View>
-
         {/* Appearance Mode */}
         <View className="gap-2">
           <Text className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -225,8 +238,8 @@ export default function ThemeSettingsScreen() {
                   <SurfaceMiniPreview
                     style={option.value}
                     isDark={isDark}
-                    accentHex={accentHex}
-                    isMonochrome={isMonochrome}
+                    accentHex={draftCustomHex ?? accentHex}
+                    isMonochrome={draftCustomHex ? false : isMonochrome}
                   />
                   <View className="items-center">
                     <Text
@@ -274,6 +287,7 @@ export default function ThemeSettingsScreen() {
                     key={preset.id}
                     onPress={() => {
                       Haptics.selectionAsync();
+                      setDraftCustomHex(null);
                       setPreset(preset.id);
                     }}
                     className="w-1/4 items-center gap-1.5 py-2.5 active:opacity-75"
@@ -331,8 +345,13 @@ export default function ThemeSettingsScreen() {
           <View className="rounded-2xl border border-border bg-card p-4">
             <ThemeCustomColorPicker
               hex={accentHex}
+              isCustomActive={preferences.presetId === 'custom'}
               isDark={isDark}
-              onChangeHex={setCustomHex}
+              onDraftHexChange={setDraftCustomHex}
+              onApplyHex={(nextHex) => {
+                setDraftCustomHex(null);
+                setCustomHex(nextHex);
+              }}
               onDragChange={setIsDraggingSlider}
             />
           </View>
