@@ -3,6 +3,12 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { useAuth } from '@/context/auth-context';
 import { Product } from '@/data/mock-products';
 import { Vendor, VendorCategory } from '@/data/mock-vendors';
+import { PickedVendorLogo } from '@/hooks/use-vendor-logo-picker';
+import { isValidVendorLogoUrl, normalizeVendorLogoUrl } from '@/lib/vendor-helpers';
+import {
+  deleteVendorLogoByUrl,
+  uploadVendorLogo,
+} from '@/services/vendor-logo-storage';
 import { supabase } from '@/utils/supabase';
 
 export type NewVendorInput = {
@@ -10,6 +16,8 @@ export type NewVendorInput = {
   category?: VendorCategory;
   description?: string;
   location?: string;
+  logoUrl?: string | null;
+  logoFile?: PickedVendorLogo | null;
 };
 export type NewProductInput = {
   barcode: string;
@@ -79,6 +87,34 @@ function buildVendorId(name: string, existingIds: Set<string>): string {
   return `${baseId}_${counter}`;
 }
 
+type VendorDbRow = {
+  id: string;
+  name: string;
+  category: string;
+  description?: string | null;
+  location?: string | null;
+  logo_url?: string | null;
+};
+
+function mapVendorRow(row: VendorDbRow): Vendor {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category as VendorCategory,
+    description: row.description ?? '',
+    location: row.location ?? '',
+    logoUrl: normalizeVendorLogoUrl(row.logo_url),
+  };
+}
+
+function resolveLogoUrlInput(rawUrl?: string | null): string | null {
+  const normalized = normalizeVendorLogoUrl(rawUrl);
+  if (normalized && !isValidVendorLogoUrl(normalized)) {
+    throw new Error('Please enter a valid http:// or https:// image URL.');
+  }
+  return normalized;
+}
+
 export function ProductsProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, canEdit, canDeleteProduct, canDeleteVendor } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
@@ -113,13 +149,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       if (productsRes.error) throw productsRes.error;
       if (pricesRes.error) throw pricesRes.error;
 
-      const mappedVendors: Vendor[] = (vendorsRes.data ?? []).map((row) => ({
-        id: row.id,
-        name: row.name,
-        category: row.category as VendorCategory,
-        description: row.description ?? '',
-        location: row.location ?? '',
-      }));
+      const mappedVendors: Vendor[] = (vendorsRes.data ?? []).map(mapVendorRow);
 
       const pricesByProduct = new Map<
         string,
@@ -171,21 +201,35 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
     );
     if (existing) return existing;
 
-    const newVendor: Vendor = {
-      id: buildVendorId(cleanName, new Set(vendors.map((v) => v.id))),
-      name: cleanName,
-      category: input.category ?? 'general_store',
-      description: input.description?.trim() ?? '',
-      location: input.location?.trim() ?? '',
-    };
+    const vendorId = buildVendorId(cleanName, new Set(vendors.map((v) => v.id)));
+    let uploadedLogoUrl: string | null = null;
+    let finalLogoUrl: string | null = null;
+
+    if (input.logoFile) {
+      uploadedLogoUrl = await uploadVendorLogo(vendorId, input.logoFile);
+      finalLogoUrl = uploadedLogoUrl;
+    } else if (input.logoUrl !== undefined) {
+      finalLogoUrl = resolveLogoUrlInput(input.logoUrl);
+    }
 
     const { data, error } = await supabase
       .from('vendors')
-      .insert(newVendor)
+      .insert({
+        id: vendorId,
+        name: cleanName,
+        category: input.category ?? 'general_store',
+        description: input.description?.trim() ?? '',
+        location: input.location?.trim() ?? '',
+        logo_url: finalLogoUrl,
+      })
       .select()
       .single();
 
     if (error) {
+      if (uploadedLogoUrl) {
+        void deleteVendorLogoByUrl(uploadedLogoUrl);
+      }
+
       // Handle race condition if vendor name already exists in DB (UNIQUE constraint)
       const { data: fallback } = await supabase
         .from('vendors')
@@ -194,13 +238,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         .maybeSingle();
 
       if (fallback) {
-        const mapped: Vendor = {
-          id: fallback.id,
-          name: fallback.name,
-          category: fallback.category as VendorCategory,
-          description: fallback.description ?? '',
-          location: fallback.location ?? '',
-        };
+        const mapped = mapVendorRow(fallback);
         setVendors((prev) =>
           prev.some((v) => v.id === mapped.id) ? prev : [...prev, mapped]
         );
@@ -209,13 +247,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       throw error;
     }
 
-    const created: Vendor = {
-      id: data.id,
-      name: data.name,
-      category: data.category as VendorCategory,
-      description: data.description ?? '',
-      location: data.location ?? '',
-    };
+    const created = mapVendorRow(data);
 
     setVendors((prev) => [...prev, created]);
     return created;
@@ -228,7 +260,19 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   const updateVendor = async (vendorId: string, input: NewVendorInput) => {
     await assertAuthenticated();
     const existing = getVendorById(vendorId);
-    const updates = {
+    const previousLogoUrl = existing?.logoUrl ?? null;
+
+    let uploadedLogoUrl: string | null = null;
+    let nextLogoUrl: string | null = previousLogoUrl;
+
+    if (input.logoFile) {
+      uploadedLogoUrl = await uploadVendorLogo(vendorId, input.logoFile);
+      nextLogoUrl = uploadedLogoUrl;
+    } else if (input.logoUrl !== undefined) {
+      nextLogoUrl = resolveLogoUrlInput(input.logoUrl);
+    }
+
+    const cleanUpdates = {
       name: input.name.trim(),
       category: input.category ?? existing?.category ?? 'general_store',
       description: input.description?.trim() ?? '',
@@ -237,14 +281,28 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
 
     const { error } = await supabase
       .from('vendors')
-      .update(updates)
+      .update({
+        ...cleanUpdates,
+        logo_url: nextLogoUrl,
+      })
       .eq('id', vendorId);
 
-    if (error) throw error;
+    if (error) {
+      if (uploadedLogoUrl) {
+        void deleteVendorLogoByUrl(uploadedLogoUrl);
+      }
+      throw error;
+    }
+
+    if (previousLogoUrl && previousLogoUrl !== nextLogoUrl) {
+      void deleteVendorLogoByUrl(previousLogoUrl);
+    }
 
     setVendors((prev) =>
       prev.map((vendor) =>
-        vendor.id === vendorId ? { ...vendor, ...updates } : vendor
+        vendor.id === vendorId
+          ? { ...vendor, ...cleanUpdates, logoUrl: nextLogoUrl }
+          : vendor
       )
     );
   };
@@ -254,6 +312,8 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
     if (!canDeleteVendor) {
       throw new Error('Only Owner, Developer, or Admin accounts can delete stores.');
     }
+    const existingLogoUrl = getVendorById(vendorId)?.logoUrl ?? null;
+
     const { error: pricesError } = await supabase
       .from('product_prices')
       .delete()
@@ -265,6 +325,8 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
       .delete()
       .eq('id', vendorId);
     if (vendorError) throw vendorError;
+
+    void deleteVendorLogoByUrl(existingLogoUrl);
 
     setVendors((prev) => prev.filter((vendor) => vendor.id !== vendorId));
     setProducts((prev) =>
