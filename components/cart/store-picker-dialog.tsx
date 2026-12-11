@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Text } from '@/components/ui/text';
+import { VendorAvatar } from '@/components/vendor-avatar';
 import { Vendor } from '@/data/mock-vendors';
 
 export type StorePickerDialogProps = {
@@ -49,21 +50,34 @@ export function StorePickerDialog({
                     onSelectVendor(vendor.id);
                     onOpenChange(false);
                   }}
-                  className={`flex-row items-center justify-between rounded-xl border px-4 py-3 ${
+                  className={`flex-row items-center justify-between rounded-xl border px-3 py-2.5 ${
                     isSelected
                       ? 'border-primary bg-primary/10'
                       : 'border-border bg-card'
                   }`}
                 >
-                  <View className="flex-1 pr-2">
-                    <Text className="text-sm font-semibold text-foreground">
-                      {vendor.name}
-                    </Text>
-                    {Boolean(vendor.location) && (
-                      <Text className="text-xs text-muted-foreground">
-                        {vendor.location}
+                  <View className="flex-1 flex-row items-center gap-3 pr-2">
+                    <VendorAvatar
+                      name={vendor.name}
+                      logoUrl={vendor.logoUrl}
+                      size="md"
+                    />
+                    <View className="flex-1">
+                      <Text
+                        numberOfLines={1}
+                        className="text-sm font-semibold text-foreground"
+                      >
+                        {vendor.name}
                       </Text>
-                    )}
+                      {Boolean(vendor.location) && (
+                        <Text
+                          numberOfLines={1}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {vendor.location}
+                        </Text>
+                      )}
+                    </View>
                   </View>
                   {isSelected && (
                     <Badge className="bg-primary">

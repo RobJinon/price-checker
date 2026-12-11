@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
+import { VendorAvatar } from '@/components/vendor-avatar';
 import { useAppTheme } from '@/context/theme-context';
 import { Vendor } from '@/data/mock-vendors';
 
@@ -25,10 +26,18 @@ export function ActiveStoreBanner({
         onPress={onPressChange}
         className="flex-row items-center justify-between rounded-xl border border-border bg-white dark:bg-background px-3.5 py-2.5 active:opacity-80"
       >
-        <View className="flex-1 flex-row items-center gap-2.5 pr-2">
-          <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
-            <Store size={16} color={colors.brandText} />
-          </View>
+        <View className="flex-1 flex-row items-center gap-3 pr-2">
+          {activeVendor ? (
+            <VendorAvatar
+              name={activeVendor.name}
+              logoUrl={activeVendor.logoUrl}
+              size="md"
+            />
+          ) : (
+            <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary/15">
+              <Store size={18} color={colors.brandText} />
+            </View>
+          )}
           <View className="flex-1">
             <Text
               numberOfLines={1}

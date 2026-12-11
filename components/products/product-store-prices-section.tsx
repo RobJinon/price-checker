@@ -2,6 +2,7 @@ import { Lock, Plus } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import { VendorAvatar } from '@/components/vendor-avatar';
 import { useAppTheme } from '@/context/theme-context';
 import { EnrichedPriceEntry, formatUpdatedDate } from '@/lib/product-pricing';
 
@@ -79,45 +80,52 @@ export function ProductStorePricesSection({
                     : 'border-border/60 bg-secondary/50'
                 }`}
               >
-                <View className="flex-1 gap-0.5 pr-3">
-                  <View className="flex-row flex-wrap items-center gap-1.5">
-                    <Text className="text-sm font-semibold text-foreground">
-                      {entry.vendor?.name ?? 'Unknown Store'}
+                <View className="flex-1 flex-row items-center gap-2.5 pr-3">
+                  <VendorAvatar
+                    name={entry.vendor?.name ?? 'Unknown Store'}
+                    logoUrl={entry.vendor?.logoUrl}
+                    size="sm"
+                  />
+                  <View className="flex-1 gap-0.5">
+                    <View className="flex-row flex-wrap items-center gap-1.5">
+                      <Text className="text-sm font-semibold text-foreground">
+                        {entry.vendor?.name ?? 'Unknown Store'}
+                      </Text>
+                      {isCurrentStore && (
+                        <View className="rounded-full bg-secondary px-2 py-0">
+                          <Text className="text-[10px] font-semibold text-muted-foreground">
+                            Current
+                          </Text>
+                        </View>
+                      )}
+                      {isBest && (
+                        <View className="rounded-full bg-primary/20 px-2 py-0">
+                          <Text className="text-[10px] font-bold text-brand-text">
+                            Best
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+
+                    {Boolean(entry.vendor?.location) && (
+                      <Text
+                        className="text-xs text-muted-foreground/50"
+                        numberOfLines={1}
+                      >
+                        {entry.vendor?.location}
+                      </Text>
+                    )}
+
+                    {entry.packCount > 1 && (
+                      <Text className="text-[11px] font-medium text-muted-foreground">
+                        Bundle of {entry.packCount}
+                      </Text>
+                    )}
+
+                    <Text className="text-[11px] text-muted-foreground/50">
+                      Updated {formatUpdatedDate(entry.updatedAt)}
                     </Text>
-                    {isCurrentStore && (
-                      <View className="rounded-full bg-secondary px-2 py-0">
-                        <Text className="text-[10px] font-semibold text-muted-foreground">
-                          Current
-                        </Text>
-                      </View>
-                    )}
-                    {isBest && (
-                      <View className="rounded-full bg-primary/20 px-2 py-0">
-                        <Text className="text-[10px] font-bold text-brand-text">
-                          Best
-                        </Text>
-                      </View>
-                    )}
                   </View>
-
-                  {Boolean(entry.vendor?.location) && (
-                    <Text
-                      className="text-xs text-muted-foreground/50"
-                      numberOfLines={1}
-                    >
-                      {entry.vendor?.location}
-                    </Text>
-                  )}
-
-                  {entry.packCount > 1 && (
-                    <Text className="text-[11px] font-medium text-muted-foreground">
-                      Bundle of {entry.packCount}
-                    </Text>
-                  )}
-
-                  <Text className="text-[11px] text-muted-foreground/50">
-                    Updated {formatUpdatedDate(entry.updatedAt)}
-                  </Text>
                 </View>
 
                 <View className="shrink-0 items-end">
