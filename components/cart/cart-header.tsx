@@ -42,7 +42,7 @@ export function CartHeader({
                 onPress={onToggleSelectAll}
                 className="rounded-full px-2.5"
               >
-                <Text className="text-xs font-medium text-foreground">
+                <Text className="text-xs text-foreground">
                   {selectedCount === itemsCount ? 'None' : 'All'}
                 </Text>
               </Button>
@@ -55,7 +55,7 @@ export function CartHeader({
                 className="flex-row items-center gap-1 rounded-full px-3"
               >
                 <Trash2 size={13} color="#ffffff" />
-                <Text className="text-xs font-semibold text-white">
+                <Text className="text-xs text-white">
                   Remove ({selectedCount})
                 </Text>
               </Button>
@@ -66,7 +66,7 @@ export function CartHeader({
                 onPress={onToggleSelectionMode}
                 className="rounded-full px-2.5"
               >
-                <Text className="text-xs font-medium text-muted-foreground">Done</Text>
+                <Text className="text-xs text-muted-foreground">Done</Text>
               </Button>
             </>
           ) : (
@@ -78,7 +78,7 @@ export function CartHeader({
                 className="flex-row items-center gap-1.5 rounded-full px-3"
               >
                 <CheckSquare size={13} color="#a1a1aa" />
-                <Text className="text-xs font-medium text-foreground">Select</Text>
+                <Text className="text-xs text-foreground">Select</Text>
               </Button>
 
               <Button
@@ -88,7 +88,7 @@ export function CartHeader({
                 className="flex-row items-center gap-1.5 rounded-full px-2.5"
               >
                 <Trash2 size={14} color="#ef4444" />
-                <Text className="text-xs font-medium text-destructive">Clear</Text>
+                <Text className="text-xs text-destructive">Clear</Text>
               </Button>
             </>
           )

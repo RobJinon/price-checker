@@ -150,7 +150,7 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
                     color={dialog.destructive ? '#ffffff' : colors.primaryForeground}
                   />
                 ) : (
-                  <Text className={dialog.destructive ? 'font-semibold text-white text-center' : undefined}>
+                  <Text className={dialog.destructive ? 'text-white text-center' : undefined}>
                     {dialog.confirmLabel}
                   </Text>
                 )}

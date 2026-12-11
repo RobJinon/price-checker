@@ -29,7 +29,7 @@ export function StoresHeader({
           onPress={onPressAddStore}
         >
           {canEdit ? <Icon as={Plus} size={15} /> : <Lock size={14} color="#71717a" />}
-          <Text className="text-xs font-bold">Add Store</Text>
+          <Text className="text-xs">Add Store</Text>
         </Button>
       }
     />

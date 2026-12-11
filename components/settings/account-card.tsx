@@ -280,7 +280,7 @@ export function AccountCard({
                           ) : (
                             <RefreshCw size={14} color="#f59e0b" />
                           )}
-                          <Text className="text-xs font-semibold">
+                          <Text className="text-xs">
                             {isCheckingApproval ? 'Checking Status...' : 'Refresh Status'}
                           </Text>
                         </Button>
@@ -340,7 +340,7 @@ export function AccountCard({
                           <GoogleIcon size={15} />
                         </View>
                       )}
-                      <Text className="font-semibold">
+                      <Text>
                         {isSigningIn ? 'Signing in...' : 'Continue with Google'}
                       </Text>
                     </Button>

@@ -83,7 +83,7 @@ export function NotificationSettingsCard({
           className="w-full flex-row items-center justify-center gap-2"
         >
           <ExternalLink size={14} color="#f59e0b" />
-          <Text className="text-xs font-semibold">Open Device Settings</Text>
+          <Text className="text-xs">Open Device Settings</Text>
         </Button>
       )}
 
@@ -100,7 +100,7 @@ export function NotificationSettingsCard({
             className="w-full flex-row items-center justify-center gap-2"
           >
             <RefreshCw size={13} color="#f59e0b" />
-            <Text className="text-xs font-semibold">Retry Push Setup</Text>
+            <Text className="text-xs">Retry Push Setup</Text>
           </Button>
         </View>
       )}

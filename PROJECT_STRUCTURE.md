@@ -94,7 +94,7 @@ GestureHandlerRootView
 Components are divided into **three tiers**:
 
 ### Tier 1 — Design-System Primitives (`components/ui/`)
-32 **React Native Reusables** components backed by `@rn-primitives/*` and NativeWind (`accordion`, `alert`, `alert-dialog`, `aspect-ratio`, `avatar`, `badge`, `button`, `card`, `checkbox`, `collapsible`, `context-menu`, `dialog`, `dropdown-menu`, `hover-card`, `icon`, `input`, `label`, `menubar`, `native-only-animated-view`, `popover`, `progress`, `radio-group`, `select`, `separator`, `skeleton`, `switch`, `tabs`, `text`, `textarea`, `toggle`, `toggle-group`, `tooltip`).
+32 **[React Native Reusables](https://reactnativereusables.com/)** components backed by `@rn-primitives/*` and NativeWind (`accordion`, `alert`, `alert-dialog`, `aspect-ratio`, `avatar`, `badge`, `button`, `card`, `checkbox`, `collapsible`, `context-menu`, `dialog`, `dropdown-menu`, `hover-card`, `icon`, `input`, `label`, `menubar`, `native-only-animated-view`, `popover`, `progress`, `radio-group`, `select`, `separator`, `skeleton`, `switch`, `tabs`, `text`, `textarea`, `toggle`, `toggle-group`, `tooltip`).
 - Always prefer `@/components/ui/*` over raw React Native primitives so dark/light theme tokens stay consistent.
 - Add new primitives with the RNR CLI rather than hand-rolling duplicates.
 
@@ -226,6 +226,8 @@ Backend SQL scripts and Edge Functions live in `supabase/`:
 9. **Vendor Logos & `expo-image`:**
    - Always use `<VendorAvatar />` (`components/vendor-avatar.tsx`), which sizes `expo-image` via `style={{ width: '100%', height: '100%' }}` inside a NativeWind wrapper (avoiding NativeWind v4 `className` interop quirks), uses `contentFit="contain"` + padding on `bg-white` so dark/transparent brand wordmarks remain unclipped and legible in dark mode, and falls back to store initials (`getVendorInitials`).
    - Process uploads through `hooks/use-vendor-logo-picker.ts` (`ImageManipulator.manipulate()`, max 512px, preserving PNG transparency for gallery logos) and `services/vendor-logo-storage.ts` (cache-busted paths + safe external-URL exclusion on cleanup).
+10. **Button & Centered Text Weights (Android Text Clipping):**
+    - Do not apply `font-medium`, `font-semibold`, or `font-bold` inside `<Button>` labels (`buttonTextVariants` in `components/ui/button.tsx` omits `font-medium`), `<Pressable>` action buttons, or centered empty-state headings—on Android without custom bundled font files, non-400 `fontWeight` causes text measurement to clip the trailing word.
 
 ---
 

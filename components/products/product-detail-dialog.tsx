@@ -164,7 +164,7 @@ export function ProductDetailDialog({ product, onClose }: ProductDetailDialogPro
                   }}
                 >
                   <Icon as={ShoppingCart} size={16} />
-                  <Text className="font-bold">Add to Cart</Text>
+                  <Text>Add to Cart</Text>
                 </Button>
               </DialogFooter>
             </>

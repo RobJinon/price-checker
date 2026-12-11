@@ -86,7 +86,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
         }`}
       >
         <Pencil size={16} color="#e4e4e7" />
-        <Text className="text-[11px] font-semibold text-secondary-foreground">Edit</Text>
+        <Text className="text-[11px] text-secondary-foreground">Edit</Text>
       </Pressable>
 
       {canDeleteProduct && (
@@ -96,7 +96,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
           className="w-16 items-center justify-center gap-1 rounded-r-xl bg-destructive active:opacity-80"
         >
           <Trash2 size={16} color="#ffffff" />
-          <Text className="text-[11px] font-semibold text-white">Delete</Text>
+          <Text className="text-[11px] text-white">Delete</Text>
         </Pressable>
       )}
     </View>
@@ -171,7 +171,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
               className="shrink-0 flex-row items-center gap-1.5 rounded-md bg-primary px-3 py-2 active:bg-primary/90"
             >
               <ShoppingCart size={13} color={colors.primaryForeground} />
-              <Text className="text-xs font-bold text-primary-foreground" numberOfLines={1}>
+              <Text className="text-xs text-primary-foreground" numberOfLines={1}>
                 Add to cart
               </Text>
             </Pressable>

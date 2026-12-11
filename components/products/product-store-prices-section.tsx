@@ -45,8 +45,8 @@ export function ProductStorePricesSection({
           <Text
             className={
               canEdit
-                ? 'text-xs font-semibold text-brand-text'
-                : 'text-xs font-semibold text-muted-foreground'
+                ? 'text-xs text-brand-text'
+                : 'text-xs text-muted-foreground'
             }
           >
             Add Price
