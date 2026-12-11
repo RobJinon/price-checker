@@ -34,9 +34,14 @@ export type ThemePreferences = {
   presetId: ThemePresetId;
   customHex: string;
   surfaceStyle: SurfaceStyle;
+  /** Tinted surface intensity percentage [10, 100]. */
+  tintIntensity: number;
 };
 
 export const THEME_STORAGE_KEY = '@price-checker/theme-preferences';
+export const MIN_TINT_INTENSITY = 10;
+export const MAX_TINT_INTENSITY = 100;
+export const DEFAULT_TINT_INTENSITY = 50;
 
 export const THEME_PRESETS: ThemePreset[] = [
   { id: 'emerald', label: 'Emerald', hex: '#10b981' },
@@ -84,4 +89,5 @@ export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
   presetId: 'emerald',
   customHex: '#10b981',
   surfaceStyle: 'neutral',
+  tintIntensity: DEFAULT_TINT_INTENSITY,
 };

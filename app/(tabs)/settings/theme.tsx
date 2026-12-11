@@ -9,17 +9,23 @@ import {
   Sliders,
   Sun,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemeCustomColorPicker } from '@/components/settings/theme-custom-color-picker';
+import {
+  GradientStop,
+  ThemeGradientSlider,
+} from '@/components/settings/theme-gradient-slider';
 import { ThemePreviewCard } from '@/components/settings/theme-preview-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import {
   DEFAULT_THEME_PREFERENCES,
+  MAX_TINT_INTENSITY,
+  MIN_TINT_INTENSITY,
   SURFACE_STYLE_OPTIONS,
   SurfaceStyle,
   THEME_MODE_OPTIONS,
@@ -47,18 +53,21 @@ function SurfaceMiniPreview({
   isDark,
   accentHex,
   isMonochrome,
+  tintIntensity,
 }: {
   style: SurfaceStyle;
   isDark: boolean;
   accentHex: string;
   isMonochrome: boolean;
+  tintIntensity: number;
 }) {
   const previewDark = style === 'amoled' ? true : isDark;
   const tokens = buildSurfaceTokens(
     previewDark,
     style,
     hexToHsl(accentHex),
-    isMonochrome
+    isMonochrome,
+    tintIntensity
   );
   const bgColor = hslTripletToHex(tokens.background);
   const cardColor = hslTripletToHex(tokens.card);
@@ -95,24 +104,67 @@ export default function ThemeSettingsScreen() {
     setPreset,
     setCustomHex,
     setSurfaceStyle,
+    setTintIntensity,
     resetTheme,
   } = useAppTheme();
 
   const [isDraggingSlider, setIsDraggingSlider] = useState(false);
   const [draftCustomHex, setDraftCustomHex] = useState<string | null>(null);
+  const [draftTintIntensity, setDraftTintIntensity] = useState<number | null>(null);
+
+  const effectiveAccentHex = draftCustomHex ?? accentHex;
+  const effectiveIsMonochrome = draftCustomHex ? false : isMonochrome;
+  const effectiveTintIntensity = draftTintIntensity ?? preferences.tintIntensity;
 
   const isDefault =
     preferences.mode === DEFAULT_THEME_PREFERENCES.mode &&
     preferences.presetId === DEFAULT_THEME_PREFERENCES.presetId &&
-    preferences.surfaceStyle === DEFAULT_THEME_PREFERENCES.surfaceStyle;
+    preferences.surfaceStyle === DEFAULT_THEME_PREFERENCES.surfaceStyle &&
+    preferences.tintIntensity === DEFAULT_THEME_PREFERENCES.tintIntensity;
 
   const hasUnsavedDraft =
     Boolean(draftCustomHex) &&
     draftCustomHex!.toLowerCase() !== accentHex.toLowerCase();
 
+  const tintIntensityStops = useMemo<GradientStop[]>(() => {
+    const hsl = hexToHsl(effectiveAccentHex);
+    const low = buildSurfaceTokens(
+      isDark,
+      'tinted',
+      hsl,
+      effectiveIsMonochrome,
+      MIN_TINT_INTENSITY
+    );
+    const mid = buildSurfaceTokens(isDark, 'tinted', hsl, effectiveIsMonochrome, 55);
+    const high = buildSurfaceTokens(
+      isDark,
+      'tinted',
+      hsl,
+      effectiveIsMonochrome,
+      MAX_TINT_INTENSITY
+    );
+    return [
+      { offset: '0%', color: hslTripletToHex(isDark ? low.card : low.background) },
+      { offset: '50%', color: hslTripletToHex(isDark ? mid.card : mid.background) },
+      { offset: '100%', color: hslTripletToHex(isDark ? high.card : high.background) },
+    ];
+  }, [effectiveAccentHex, effectiveIsMonochrome, isDark]);
+
+  const tintThumbColor = useMemo(() => {
+    const tokens = buildSurfaceTokens(
+      isDark,
+      'tinted',
+      hexToHsl(effectiveAccentHex),
+      effectiveIsMonochrome,
+      effectiveTintIntensity
+    );
+    return hslTripletToHex(isDark ? tokens.card : tokens.background);
+  }, [effectiveAccentHex, effectiveIsMonochrome, effectiveTintIntensity, isDark]);
+
   const handleReset = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setDraftCustomHex(null);
+    setDraftTintIntensity(null);
     resetTheme();
   };
 
@@ -165,7 +217,10 @@ export default function ThemeSettingsScreen() {
             </Badge>
           )}
         </View>
-        <ThemePreviewCard previewHex={draftCustomHex} />
+        <ThemePreviewCard
+          previewHex={draftCustomHex}
+          previewTintIntensity={draftTintIntensity}
+        />
       </View>
 
       <ScrollView
@@ -238,8 +293,9 @@ export default function ThemeSettingsScreen() {
                   <SurfaceMiniPreview
                     style={option.value}
                     isDark={isDark}
-                    accentHex={draftCustomHex ?? accentHex}
-                    isMonochrome={draftCustomHex ? false : isMonochrome}
+                    accentHex={effectiveAccentHex}
+                    isMonochrome={effectiveIsMonochrome}
+                    tintIntensity={effectiveTintIntensity}
                   />
                   <View className="items-center">
                     <Text
@@ -260,10 +316,30 @@ export default function ThemeSettingsScreen() {
               AMOLED true-black surfaces take effect when Dark mode is active.
             </Text>
           )}
-          {preferences.surfaceStyle === 'tinted' && isMonochrome && (
+          {preferences.surfaceStyle === 'tinted' && effectiveIsMonochrome && (
             <Text className="px-1 text-xs text-muted-foreground">
               Pick a chromatic color below to tint surfaces with your theme hue.
             </Text>
+          )}
+          {preferences.surfaceStyle === 'tinted' && !effectiveIsMonochrome && (
+            <View className="mt-1 rounded-2xl border border-border bg-card px-4 py-3">
+              <ThemeGradientSlider
+                id="theme-tint-intensity-gradient"
+                label="Tint Intensity"
+                valueLabel={`${effectiveTintIntensity}%`}
+                value={effectiveTintIntensity}
+                min={MIN_TINT_INTENSITY}
+                max={MAX_TINT_INTENSITY}
+                stops={tintIntensityStops}
+                thumbColor={tintThumbColor}
+                onChange={setDraftTintIntensity}
+                onChangeEnd={(finalValue) => {
+                  setDraftTintIntensity(null);
+                  setTintIntensity(finalValue);
+                }}
+                onDragChange={setIsDraggingSlider}
+              />
+            </View>
           )}
         </View>
 

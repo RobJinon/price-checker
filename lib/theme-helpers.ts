@@ -1,5 +1,8 @@
 import {
   DEFAULT_THEME_PREFERENCES,
+  DEFAULT_TINT_INTENSITY,
+  MAX_TINT_INTENSITY,
+  MIN_TINT_INTENSITY,
   PresetAccentId,
   SurfaceStyle,
   THEME_PRESETS,
@@ -292,14 +295,20 @@ export function parseThemePreferences(raw: unknown): ThemePreferences {
       ? (record.surfaceStyle as SurfaceStyle)
       : DEFAULT_THEME_PREFERENCES.surfaceStyle;
 
-  return { mode, presetId, customHex, surfaceStyle };
+  const tintIntensity =
+    typeof record.tintIntensity === 'number' && Number.isFinite(record.tintIntensity)
+      ? Math.round(clamp(record.tintIntensity, MIN_TINT_INTENSITY, MAX_TINT_INTENSITY))
+      : DEFAULT_THEME_PREFERENCES.tintIntensity;
+
+  return { mode, presetId, customHex, surfaceStyle, tintIntensity };
 }
 
 export function buildSurfaceTokens(
   isDark: boolean,
   surfaceStyle: SurfaceStyle,
   accentHsl: HslColor,
-  isMonochrome: boolean
+  isMonochrome: boolean,
+  tintIntensity: number = DEFAULT_TINT_INTENSITY
 ): ThemeSurfaceTokens {
   if (surfaceStyle === 'amoled' && isDark) {
     return {
@@ -322,40 +331,62 @@ export function buildSurfaceTokens(
 
   if (surfaceStyle === 'tinted' && !isMonochrome && accentHsl.s >= 8) {
     const h = Math.round(((accentHsl.h % 360) + 360) % 360);
+    const t = clamp(tintIntensity, MIN_TINT_INTENSITY, MAX_TINT_INTENSITY) / 100;
+
     if (isDark) {
+      const bgSat = Math.round(10 + t * 42);
+      const bgLight = Math.round(6 + t * 7);
+      const cardSat = Math.round(10 + t * 36);
+      const cardLight = Math.round(11 + t * 8);
+      const secSat = Math.round(10 + t * 30);
+      const secLight = Math.round(17 + t * 8);
+      const borderSat = Math.round(10 + t * 28);
+      const borderLight = Math.round(20 + t * 9);
+      const mutedFgSat = Math.round(10 + t * 14);
+
       return {
-        background: `${h} 26% 8%`,
+        background: `${h} ${bgSat}% ${bgLight}%`,
         foreground: `${h} 15% 97%`,
-        card: `${h} 22% 13%`,
+        card: `${h} ${cardSat}% ${cardLight}%`,
         cardForeground: `${h} 15% 97%`,
-        popover: `${h} 22% 13%`,
+        popover: `${h} ${cardSat}% ${cardLight}%`,
         popoverForeground: `${h} 15% 97%`,
-        secondary: `${h} 18% 19%`,
+        secondary: `${h} ${secSat}% ${secLight}%`,
         secondaryForeground: `${h} 15% 97%`,
-        muted: `${h} 18% 19%`,
-        mutedForeground: `${h} 14% 65%`,
-        accent: `${h} 18% 20%`,
+        muted: `${h} ${secSat}% ${secLight}%`,
+        mutedForeground: `${h} ${mutedFgSat}% 68%`,
+        accent: `${h} ${secSat}% ${secLight + 1}%`,
         accentForeground: `${h} 15% 97%`,
-        border: `${h} 18% 23%`,
-        input: `${h} 18% 23%`,
+        border: `${h} ${borderSat}% ${borderLight}%`,
+        input: `${h} ${borderSat}% ${borderLight}%`,
       };
     }
 
+    const bgSat = Math.round(12 + t * 50);
+    const bgLight = Math.round(98 - t * 7);
+    const cardSat = Math.round(6 + t * 36);
+    const cardLight = Math.round(100 - t * 3);
+    const secSat = Math.round(12 + t * 40);
+    const secLight = Math.round(94 - t * 7);
+    const borderSat = Math.round(12 + t * 34);
+    const borderLight = Math.round(89 - t * 9);
+    const mutedFgSat = Math.round(10 + t * 18);
+
     return {
-      background: `${h} 28% 97%`,
+      background: `${h} ${bgSat}% ${bgLight}%`,
       foreground: `${h} 25% 7%`,
-      card: '0 0% 100%',
+      card: `${h} ${cardSat}% ${cardLight}%`,
       cardForeground: `${h} 25% 7%`,
-      popover: '0 0% 100%',
+      popover: `${h} ${cardSat}% ${cardLight}%`,
       popoverForeground: `${h} 25% 7%`,
-      secondary: `${h} 22% 92%`,
+      secondary: `${h} ${secSat}% ${secLight}%`,
       secondaryForeground: `${h} 25% 11%`,
-      muted: `${h} 20% 93%`,
-      mutedForeground: `${h} 14% 42%`,
-      accent: `${h} 22% 92%`,
+      muted: `${h} ${secSat}% ${secLight}%`,
+      mutedForeground: `${h} ${mutedFgSat}% 39%`,
+      accent: `${h} ${secSat}% ${secLight}%`,
       accentForeground: `${h} 25% 11%`,
-      border: `${h} 18% 86%`,
-      input: `${h} 18% 86%`,
+      border: `${h} ${borderSat}% ${borderLight}%`,
+      input: `${h} ${borderSat}% ${borderLight}%`,
     };
   }
 
@@ -417,7 +448,8 @@ export function resolveThemePalette(
     isDark,
     preferences.surfaceStyle,
     accentHsl,
-    isMonochrome
+    isMonochrome,
+    preferences.tintIntensity
   );
 
   const primaryForegroundHsl = getContrastForegroundHsl(accentRgb);

@@ -1,15 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { AlertTriangle, Check } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  GestureResponderEvent,
-  PanResponder,
-  PanResponderGestureState,
-  Pressable,
-  View,
-} from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Pressable, View } from 'react-native';
 
+import {
+  GradientStop,
+  ThemeGradientSlider,
+} from '@/components/settings/theme-gradient-slider';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
@@ -21,163 +18,6 @@ import {
   hslToHex,
   normalizeHex,
 } from '@/lib/theme-helpers';
-
-type GradientStop = {
-  offset: string;
-  color: string;
-};
-
-type GradientSliderProps = {
-  id: string;
-  label: string;
-  valueLabel: string;
-  value: number;
-  min: number;
-  max: number;
-  stops: GradientStop[];
-  thumbColor: string;
-  onChange: (value: number) => void;
-  onDragChange?: (isDragging: boolean) => void;
-};
-
-function GradientSlider({
-  id,
-  label,
-  valueLabel,
-  value,
-  min,
-  max,
-  stops,
-  thumbColor,
-  onChange,
-  onDragChange,
-}: GradientSliderProps) {
-  const [trackWidth, setTrackWidth] = useState(0);
-  const trackRef = useRef<View>(null);
-  const layoutRef = useRef<{ pageX: number; width: number }>({ pageX: 0, width: 0 });
-  const onChangeRef = useRef(onChange);
-  const onDragChangeRef = useRef(onDragChange);
-  const lastValueRef = useRef(value);
-
-  onChangeRef.current = onChange;
-  onDragChangeRef.current = onDragChange;
-  lastValueRef.current = value;
-
-  const measureTrack = useCallback(() => {
-    trackRef.current?.measureInWindow((x, _y, width) => {
-      if (width > 0) {
-        layoutRef.current = { pageX: x, width };
-        setTrackWidth(width);
-      }
-    });
-  }, []);
-
-  const updateFromPageX = useCallback(
-    (pageX: number) => {
-      const { pageX: trackX, width } = layoutRef.current;
-      if (width <= 0) return;
-      const fraction = Math.max(0, Math.min(1, (pageX - trackX) / width));
-      const next = Math.round(min + fraction * (max - min));
-      if (next !== lastValueRef.current) {
-        lastValueRef.current = next;
-        onChangeRef.current(next);
-      }
-    },
-    [min, max]
-  );
-
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (evt: GestureResponderEvent) => {
-        onDragChangeRef.current?.(true);
-        const startPageX = evt.nativeEvent.pageX;
-        if (trackRef.current) {
-          trackRef.current.measureInWindow((x, _y, width) => {
-            if (width > 0) {
-              layoutRef.current = { pageX: x, width };
-              setTrackWidth(width);
-            }
-            updateFromPageX(startPageX);
-          });
-        } else {
-          updateFromPageX(startPageX);
-        }
-        Haptics.selectionAsync();
-      },
-      onPanResponderMove: (
-        _evt: GestureResponderEvent,
-        gestureState: PanResponderGestureState
-      ) => {
-        updateFromPageX(gestureState.moveX);
-      },
-      onPanResponderRelease: () => {
-        onDragChangeRef.current?.(false);
-      },
-      onPanResponderTerminate: () => {
-        onDragChangeRef.current?.(false);
-      },
-    })
-  ).current;
-
-  const clampedValue = Math.max(min, Math.min(max, value));
-  const fraction = max > min ? (clampedValue - min) / (max - min) : 0;
-  const thumbSize = 22;
-  const thumbLeft =
-    trackWidth > 0
-      ? fraction * Math.max(0, trackWidth - thumbSize)
-      : 0;
-
-  return (
-    <View className="gap-1">
-      <View className="flex-row items-center justify-between">
-        <Text className="text-xs font-medium text-muted-foreground">{label}</Text>
-        <Text className="font-mono text-xs font-semibold text-foreground">
-          {valueLabel}
-        </Text>
-      </View>
-
-      <View
-        ref={trackRef}
-        onLayout={measureTrack}
-        {...panResponder.panHandlers}
-        className="h-9 justify-center"
-      >
-        <View className="h-4 w-full overflow-hidden rounded-full border border-border">
-          <Svg width="100%" height="100%">
-            <Defs>
-              <LinearGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
-                {stops.map((stop) => (
-                  <Stop
-                    key={`${id}-${stop.offset}`}
-                    offset={stop.offset}
-                    stopColor={stop.color}
-                  />
-                ))}
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
-          </Svg>
-        </View>
-
-        {trackWidth > 0 && (
-          <View
-            pointerEvents="none"
-            style={{
-              left: thumbLeft,
-              width: thumbSize,
-              height: thumbSize,
-              backgroundColor: thumbColor,
-            }}
-            className="absolute rounded-full border-2 border-white shadow-md elevation-4"
-          />
-        )}
-      </View>
-    </View>
-  );
-}
 
 const HUE_STOPS: GradientStop[] = [
   { offset: '0%', color: '#ff0000' },
@@ -319,7 +159,7 @@ export function ThemeCustomColorPicker({
 
   return (
     <View className="gap-3.5">
-      <GradientSlider
+      <ThemeGradientSlider
         id="theme-hue-gradient"
         label="Hue"
         valueLabel={`${hsl.h}°`}
@@ -332,7 +172,7 @@ export function ThemeCustomColorPicker({
         onDragChange={onDragChange}
       />
 
-      <GradientSlider
+      <ThemeGradientSlider
         id="theme-sat-gradient"
         label="Saturation"
         valueLabel={`${hsl.s}%`}
@@ -345,7 +185,7 @@ export function ThemeCustomColorPicker({
         onDragChange={onDragChange}
       />
 
-      <GradientSlider
+      <ThemeGradientSlider
         id="theme-light-gradient"
         label="Lightness"
         valueLabel={`${hsl.l}%`}
