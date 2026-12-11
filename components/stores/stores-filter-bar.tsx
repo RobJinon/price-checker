@@ -27,7 +27,7 @@ export function StoresFilterBar({
           <Search size={16} color="#71717a" />
         </View>
         <Input
-          className="pl-9 pr-9"
+          className="bg-white pl-9 pr-9 dark:bg-input/30"
           placeholder="Search store name, location, or description..."
           value={searchQuery}
           onChangeText={onChangeSearchQuery}

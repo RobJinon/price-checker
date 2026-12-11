@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountCard } from '@/components/settings/account-card';
 import { NotificationSettingsCard } from '@/components/settings/notification-settings-card';
+import { ScreenHeader } from '@/components/screen-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -97,12 +98,11 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
-      <View className="border-b border-border px-4 py-3">
-        <Text className="text-xl font-bold text-foreground">Settings</Text>
-        <Text className="text-xs text-muted-foreground">
-          Account & app configuration
-        </Text>
-      </View>
+      <ScreenHeader
+        icon={Settings}
+        eyebrow="Account & App Config"
+        title="Settings"
+      />
 
       <ScrollView
         className="flex-1"

@@ -102,6 +102,7 @@ Components are divided into **three tiers**:
 Reusable business widgets shared across multiple feature domains:
 | File | Responsibility | Used By |
 | :--- | :--- | :--- |
+| `components/screen-header.tsx` | Unified Mix B screen header (themed icon tile / back button + uppercase stat eyebrow + bold title + right action slot) | All 5 tab screens (`cart-header`, `products`, `index`, `stores-header`, `settings/index`) & Settings sub-pages (`settings/users`, `settings/theme`) |
 | `components/unit-select.tsx` | Grouped unit picker (Weight / Volume / Count & Packaging) | `manual-add-product-dialog`, `add-product-form` |
 | `components/vendor-category-select.tsx` | Store category selector (`VENDOR_CATEGORIES`) | `vendor-input`, store forms |
 | `components/vendor-input.tsx` | Store autocomplete + inline quick-create category/location fields | `manual-add-product-dialog`, `add-product-form` |

@@ -1,5 +1,4 @@
-import { Lock, MoonStar, Package, Plus, Search, Sun, X } from 'lucide-react-native';
-import { useColorScheme } from 'nativewind';
+import { Groceries, Lock, Plus, Search, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ManualAddProductDialog } from '@/components/products/manual-add-product-dialog';
 import { ProductCard } from '@/components/products/product-card';
 import { ProductDetailDialog } from '@/components/products/product-detail-dialog';
+import { ScreenHeader } from '@/components/screen-header';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -14,11 +14,6 @@ import { Text } from '@/components/ui/text';
 import { useAuth } from '@/context/auth-context';
 import { useProducts } from '@/context/products-context';
 import { Product } from '@/data/mock-products';
-
-const THEME_ICONS = {
-  light: Sun,
-  dark: MoonStar,
-};
 
 export default function ProductsScreen() {
   const { isAuthenticated, canEdit, requireAuth } = useAuth();
@@ -69,18 +64,15 @@ export default function ProductsScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
-      <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-        <View>
-          <Text className="text-xl font-bold text-foreground">Products</Text>
-          <Text className="text-xs text-muted-foreground">
-            {products.length} {products.length === 1 ? 'item' : 'items'} tracked
-          </Text>
-        </View>
-
-        <View className="flex-row items-center gap-2">
+      <ScreenHeader
+        icon={Groceries}
+        eyebrow={`Catalog • ${products.length} ${products.length === 1 ? 'item' : 'items'}`}
+        title="Products"
+        right={
           <Button
             size="sm"
             variant={canEdit ? 'default' : 'outline'}
+            className="rounded-full px-3.5"
             onPress={() =>
               requireAuth(() => {
                 setEditingProduct(null);
@@ -88,11 +80,11 @@ export default function ProductsScreen() {
               }, 'add new products')
             }
           >
-            {canEdit ? <Icon as={Plus} size={16} /> : <Lock size={14} color="#71717a" />}
-            <Text>Add Product</Text>
+            {canEdit ? <Icon as={Plus} size={15} /> : <Lock size={14} color="#71717a" />}
+            <Text className="text-xs font-bold">Add Product</Text>
           </Button>
-        </View>
-      </View>
+        }
+      />
 
       {/* Search & Store Filters */}
       <View className="gap-2.5 border-b border-border px-4 py-3">
@@ -101,7 +93,7 @@ export default function ProductsScreen() {
             <Search size={16} color="#71717a" />
           </View>
           <Input
-            className="pl-9 pr-9"
+            className="bg-white pl-9 pr-9 dark:bg-input/30"
             placeholder="Search product, barcode, or store..."
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -189,7 +181,7 @@ export default function ProductsScreen() {
         )}
         ListEmptyComponent={
           <View className="items-center justify-center gap-2 py-16">
-            <Package size={36} color="#71717a" />
+            <Groceries size={36} color="#71717a" />
             <Text className="text-base font-semibold text-foreground">No products found</Text>
             <Text className="text-center text-xs text-muted-foreground">
               {canEdit

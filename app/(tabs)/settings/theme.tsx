@@ -1,10 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   Check,
   Monitor,
   Moon,
+  Palette,
   RotateCcw,
   Sliders,
   Sun,
@@ -12,6 +12,8 @@ import {
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ScreenHeader } from '@/components/screen-header';
 
 import { ThemeCustomColorPicker } from '@/components/settings/theme-custom-color-picker';
 import {
@@ -171,37 +173,25 @@ export default function ThemeSettingsScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
-      <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-        <View className="flex-1 flex-row items-center gap-3 pr-2">
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={8}
-            accessibilityLabel="Back to Settings"
-            className="h-9 w-9 items-center justify-center rounded-full bg-secondary active:opacity-75"
+      <ScreenHeader
+        onBack={() => router.back()}
+        backAccessibilityLabel="Back to Settings"
+        icon={Palette}
+        eyebrow="Mode, Surfaces & Colors"
+        title="Theme & Appearance"
+        right={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isDefault}
+            onPress={handleReset}
+            className="h-8 gap-1.5 rounded-full px-3"
           >
-            <ArrowLeft size={18} color={colors.mutedForeground} />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
-              Theme & Appearance
-            </Text>
-            <Text className="text-xs text-muted-foreground">
-              Customize mode, surfaces, and colors
-            </Text>
-          </View>
-        </View>
-
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={isDefault}
-          onPress={handleReset}
-          className="h-8 gap-1.5 px-2.5"
-        >
-          <RotateCcw size={13} color={colors.mutedForeground} />
-          <Text className="text-xs">Reset</Text>
-        </Button>
-      </View>
+            <RotateCcw size={13} color={colors.mutedForeground} />
+            <Text className="text-xs font-semibold">Reset</Text>
+          </Button>
+        }
+      />
 
       {/* Pinned Live Preview */}
       <View className="gap-2 border-b border-border bg-background px-4 py-3">

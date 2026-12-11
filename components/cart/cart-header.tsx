@@ -1,6 +1,6 @@
-import { CheckSquare, Trash2 } from 'lucide-react-native';
-import { View } from 'react-native';
+import { CheckSquare, ShoppingCart, Trash2 } from 'lucide-react-native';
 
+import { ScreenHeader } from '@/components/screen-header';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 
@@ -24,19 +24,17 @@ export function CartHeader({
   onConfirmClear,
 }: CartHeaderProps) {
   return (
-    <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-      <View>
-        <Text className="text-xl font-bold text-foreground">Shopping Cart</Text>
-        <Text className="text-xs text-muted-foreground">
-          {isSelectionMode
-            ? `${selectedCount} of ${itemsCount} selected`
-            : `${itemsCount} ${itemsCount === 1 ? 'item' : 'items'} • Active trip`}
-        </Text>
-      </View>
-
-      {itemsCount > 0 && (
-        <View className="flex-row items-center gap-1.5">
-          {isSelectionMode ? (
+    <ScreenHeader
+      icon={ShoppingCart}
+      eyebrow={
+        isSelectionMode
+          ? `Selecting • ${selectedCount} of ${itemsCount}`
+          : `Active Trip • ${itemsCount} ${itemsCount === 1 ? 'item' : 'items'}`
+      }
+      title="Shopping Cart"
+      right={
+        itemsCount > 0 ? (
+          isSelectionMode ? (
             <>
               <Button
                 size="sm"
@@ -93,9 +91,9 @@ export function CartHeader({
                 <Text className="text-xs font-medium text-destructive">Clear</Text>
               </Button>
             </>
-          )}
-        </View>
-      )}
-    </View>
+          )
+        ) : undefined
+      }
+    />
   );
 }
