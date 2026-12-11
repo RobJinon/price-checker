@@ -179,7 +179,7 @@ export function AddApprovedEmailDialog({
               ) : (
                 <UserPlus size={15} color={colors.primaryForeground} />
               )}
-              <Text className="font-bold">Approve</Text>
+              <Text>Approve</Text>
             </Button>
           </DialogFooter>
         </Animated.View>

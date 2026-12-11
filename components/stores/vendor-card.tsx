@@ -62,7 +62,7 @@ export function VendorCard({
         }`}
       >
         <Pencil size={16} color="#e4e4e7" />
-        <Text className="text-[11px] font-semibold text-secondary-foreground">Edit</Text>
+        <Text className="text-[11px] text-secondary-foreground">Edit</Text>
       </Pressable>
 
       {deleteEnabled && (
@@ -72,7 +72,7 @@ export function VendorCard({
           className="w-16 items-center justify-center gap-1 rounded-r-xl bg-destructive active:opacity-80"
         >
           <Trash2 size={16} color="#ffffff" />
-          <Text className="text-[11px] font-semibold text-white">Delete</Text>
+          <Text className="text-[11px] text-white">Delete</Text>
         </Pressable>
       )}
     </View>

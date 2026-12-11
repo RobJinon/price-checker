@@ -305,7 +305,7 @@ export function ManageUserDialog({
                 ) : (
                   <UserCheck size={15} color={colors.primaryForeground} />
                 )}
-                <Text className="font-bold">
+                <Text>
                   {targetUser.status === 'approved'
                     ? 'Save Role'
                     : targetUser.status === 'banned'

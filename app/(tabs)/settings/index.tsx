@@ -211,7 +211,7 @@ export default function SettingsScreen() {
               className="w-full flex-row items-center justify-center gap-2"
             >
               <LogOut size={16} color="#ef4444" />
-              <Text className="font-semibold text-destructive">Sign Out</Text>
+              <Text className="text-destructive">Sign Out</Text>
             </Button>
           </View>
         )}

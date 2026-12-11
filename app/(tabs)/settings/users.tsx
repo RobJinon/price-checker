@@ -185,7 +185,7 @@ export default function UserManagementScreen() {
             onPress={() => setIsAddEmailOpen(true)}
           >
             <Icon as={UserPlus} size={15} />
-            <Text className="text-xs font-bold">Pre-Approve</Text>
+            <Text className="text-xs">Pre-Approve</Text>
           </Button>
         }
       />
@@ -237,7 +237,7 @@ export default function UserManagementScreen() {
           ListEmptyComponent={
             <View className="items-center justify-center gap-2 py-16">
               <Users size={36} color="#71717a" />
-              <Text className="text-base font-semibold text-foreground">No users found</Text>
+              <Text className="text-base text-foreground">No users found</Text>
               <Text className="text-center text-xs text-muted-foreground">
                 Try clearing your search filter or tap "Pre-Approve" to add an email.
               </Text>

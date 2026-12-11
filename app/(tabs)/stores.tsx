@@ -99,7 +99,7 @@ export default function StoresScreen() {
         ListEmptyComponent={
           <View className="items-center justify-center gap-2 py-16">
             <Store size={36} color="#71717a" />
-            <Text className="text-base font-semibold text-foreground">No stores found</Text>
+            <Text className="text-base text-foreground">No stores found</Text>
             <Text className="text-center text-xs text-muted-foreground">
               {canEdit
                 ? 'Try clearing your search filter or add a new store.'

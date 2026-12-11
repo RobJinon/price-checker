@@ -129,7 +129,7 @@ export default function CartScreen() {
           <View className="h-14 w-14 items-center justify-center rounded-full bg-secondary">
             <ShoppingCart size={26} color="#71717a" />
           </View>
-          <Text className="text-center text-base font-semibold text-foreground">
+          <Text className="text-center text-foreground">
             Your cart is empty
           </Text>
           <Text className="text-center text-xs leading-5 text-muted-foreground">

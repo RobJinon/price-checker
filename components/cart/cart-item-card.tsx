@@ -113,7 +113,7 @@ export function CartItemCard({
               className="w-20 items-center justify-center gap-1 rounded-2xl bg-destructive active:opacity-80"
             >
               <Trash2 size={18} color="#ffffff" />
-              <Text className="text-xs font-semibold text-white">
+              <Text className="text-xs text-white">
                 Remove
               </Text>
             </Pressable>
@@ -221,7 +221,7 @@ export function CartItemCard({
                   color={item.mode === 'qty' ? colors.brandText : colors.mutedForeground}
                 />
                 <Text
-                  className={`text-xs font-medium ${
+                  className={`text-xs ${
                     item.mode === 'qty'
                       ? 'text-foreground'
                       : 'text-muted-foreground'
@@ -242,7 +242,7 @@ export function CartItemCard({
                   color={item.mode === 'weight' ? colors.brandText : colors.mutedForeground}
                 />
                 <Text
-                  className={`text-xs font-medium ${
+                  className={`text-xs ${
                     item.mode === 'weight'
                       ? 'text-foreground'
                       : 'text-muted-foreground'
@@ -269,7 +269,7 @@ export function CartItemCard({
                     }`}
                   >
                     <Text
-                      className={`text-xs font-semibold ${
+                      className={`text-xs ${
                         item.unit === unitOption
                           ? 'text-brand-text'
                           : 'text-muted-foreground'

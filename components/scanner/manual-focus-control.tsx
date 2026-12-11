@@ -33,7 +33,7 @@ export function ManualFocusControl({
         <Focus size={14} color={isLockedOrManual ? '#000' : '#a1a1aa'} />
         <Text
           numberOfLines={1}
-          className={`text-xs font-bold ${
+          className={`text-xs ${
             isLockedOrManual ? 'text-black' : 'text-foreground'
           }`}
         >

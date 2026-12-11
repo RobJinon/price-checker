@@ -145,7 +145,7 @@ export function ExposureSlider({
             className="h-6 gap-1 rounded-full border-border bg-secondary px-2 py-0 active:opacity-75"
           >
             <RotateCcw size={10} color="#94a3b8" />
-            <Text className="text-[11px] font-medium text-muted-foreground">Reset</Text>
+            <Text className="text-[11px] text-muted-foreground">Reset</Text>
           </Button>
         )}
       </View>

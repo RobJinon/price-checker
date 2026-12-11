@@ -81,7 +81,7 @@ export default function ProductsScreen() {
             }
           >
             {canEdit ? <Icon as={Plus} size={15} /> : <Lock size={14} color="#71717a" />}
-            <Text className="text-xs font-bold">Add Product</Text>
+            <Text className="text-xs">Add Product</Text>
           </Button>
         }
       />
@@ -182,7 +182,7 @@ export default function ProductsScreen() {
         ListEmptyComponent={
           <View className="items-center justify-center gap-2 py-16">
             <Groceries size={36} color="#71717a" />
-            <Text className="text-base font-semibold text-foreground">No products found</Text>
+            <Text className="text-base text-foreground">No products found</Text>
             <Text className="text-center text-xs text-muted-foreground">
               {canEdit
                 ? 'Scan a barcode or tap "Add Product" to track an item.'

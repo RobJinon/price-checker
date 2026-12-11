@@ -213,7 +213,7 @@ export default function ScannerScreen() {
               className="rounded-full px-3"
             >
               <GoogleIcon size={14} />
-              <Text className="text-xs font-semibold">Sign in</Text>
+              <Text className="text-xs">Sign in</Text>
             </Button>
           )
         }

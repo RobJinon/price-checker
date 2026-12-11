@@ -130,7 +130,7 @@ export function AuthPromptDialog() {
                     <GoogleIcon size={15} />
                   </View>
                 )}
-                <Text className="font-semibold">
+                <Text>
                   {isSigningIn ? 'Signing in...' : 'Login with Another Account'}
                 </Text>
               </Button>
@@ -156,7 +156,7 @@ export function AuthPromptDialog() {
                 ) : (
                   <RefreshCw size={15} color="#f59e0b" />
                 )}
-                <Text className="font-semibold">
+                <Text>
                   {isCheckingApproval ? 'Checking...' : 'Check Approval Status'}
                 </Text>
               </Button>
@@ -172,7 +172,7 @@ export function AuthPromptDialog() {
                 ) : (
                   <ArrowLeftRight size={15} color={colors.mutedForeground} />
                 )}
-                <Text className="font-semibold">
+                <Text>
                   {isSigningIn ? 'Switching...' : 'Switch User'}
                 </Text>
               </Button>
@@ -200,7 +200,7 @@ export function AuthPromptDialog() {
                     <GoogleIcon size={15} />
                   </View>
                 )}
-                <Text className="font-semibold">
+                <Text>
                   {isSigningIn ? 'Signing in...' : 'Continue with Google'}
                 </Text>
               </Button>

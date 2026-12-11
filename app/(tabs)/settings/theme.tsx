@@ -188,7 +188,7 @@ export default function ThemeSettingsScreen() {
             className="h-8 gap-1.5 rounded-full px-3"
           >
             <RotateCcw size={13} color={colors.mutedForeground} />
-            <Text className="text-xs font-semibold">Reset</Text>
+            <Text className="text-xs">Reset</Text>
           </Button>
         }
       />

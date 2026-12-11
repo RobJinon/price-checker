@@ -38,7 +38,7 @@ export function UserModerationActions({
             className="flex-1 flex-row items-center justify-center gap-1.5"
           >
             <UserX size={14} color="#f59e0b" />
-            <Text className="text-xs font-semibold text-amber-500">Unapprove</Text>
+            <Text className="text-xs text-amber-500">Unapprove</Text>
           </Button>
         )}
 
@@ -51,7 +51,7 @@ export function UserModerationActions({
             className="flex-1 flex-row items-center justify-center gap-1.5"
           >
             <Clock size={14} color="#f59e0b" />
-            <Text className="text-xs font-semibold text-amber-500">
+            <Text className="text-xs text-amber-500">
               Unban (Pending)
             </Text>
           </Button>
@@ -66,7 +66,7 @@ export function UserModerationActions({
             className="flex-1 flex-row items-center justify-center gap-1.5 border-destructive/40"
           >
             <Ban size={14} color="#ef4444" />
-            <Text className="text-xs font-semibold text-destructive">Ban</Text>
+            <Text className="text-xs text-destructive">Ban</Text>
           </Button>
         )}
 
@@ -78,7 +78,7 @@ export function UserModerationActions({
           className="flex-1 flex-row items-center justify-center gap-1.5"
         >
           <Trash2 size={14} color="#ffffff" />
-          <Text className="text-xs font-semibold text-white">Delete</Text>
+          <Text className="text-xs text-white">Delete</Text>
         </Button>
       </View>
     </View>
