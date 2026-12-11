@@ -37,6 +37,7 @@ export type Vendor = {
   category: VendorCategory;
   description: string;
   location: string;
+  logoUrl?: string | null;
 };
 
 export const MOCK_VENDORS: Vendor[] = [
