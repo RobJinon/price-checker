@@ -17,6 +17,7 @@ import { ManagedUserCard } from '@/components/settings/managed-user-card';
 import { ManagedUser } from '@/components/settings/user-management-types';
 import { UsersFilterBar } from '@/components/settings/users-filter-bar';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useAlertDialog } from '@/context/alert-dialog-context';
 import { useAuth } from '@/context/auth-context';
@@ -193,7 +194,7 @@ export default function UserManagementScreen() {
         </View>
 
         <Button size="sm" onPress={() => setIsAddEmailOpen(true)}>
-          <UserPlus size={15} />
+          <Icon as={UserPlus} size={15} />
           <Text>Pre-Approve</Text>
         </Button>
       </View>

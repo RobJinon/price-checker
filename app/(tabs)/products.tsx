@@ -8,6 +8,7 @@ import { ManualAddProductDialog } from '@/components/products/manual-add-product
 import { ProductCard } from '@/components/products/product-card';
 import { ProductDetailDialog } from '@/components/products/product-detail-dialog';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/context/auth-context';
@@ -87,7 +88,7 @@ export default function ProductsScreen() {
               }, 'add new products')
             }
           >
-            {canEdit ? <Plus size={16} /> : <Lock size={14} color="#71717a" />}
+            {canEdit ? <Icon as={Plus} size={16} /> : <Lock size={14} color="#71717a" />}
             <Text>Add Product</Text>
           </Button>
         </View>
