@@ -23,7 +23,7 @@ export function ActiveStoreBanner({
       </Text>
       <Pressable
         onPress={onPressChange}
-        className="flex-row items-center justify-between rounded-xl border border-border bg-background px-3.5 py-2.5 active:opacity-80"
+        className="flex-row items-center justify-between rounded-xl border border-border bg-white dark:bg-background px-3.5 py-2.5 active:opacity-80"
       >
         <View className="flex-1 flex-row items-center gap-2.5 pr-2">
           <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
