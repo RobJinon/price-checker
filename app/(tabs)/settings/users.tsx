@@ -1,15 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Lock, UserPlus, Users } from 'lucide-react-native';
+import { Lock, UserPlus, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ScreenHeader } from '@/components/screen-header';
 
 import { AddApprovedEmailDialog } from '@/components/settings/add-approved-email-dialog';
 import { ManageUserDialog } from '@/components/settings/manage-user-dialog';
@@ -142,16 +143,13 @@ export default function UserManagementScreen() {
   if (!canManageUsers) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={['top']}>
-        <View className="flex-row items-center gap-3 border-b border-border px-4 py-3">
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={8}
-            className="h-9 w-9 items-center justify-center rounded-full bg-secondary active:opacity-75"
-          >
-            <ArrowLeft size={18} color="#a1a1aa" />
-          </Pressable>
-          <Text className="text-xl font-bold text-foreground">User Management</Text>
-        </View>
+        <ScreenHeader
+          onBack={() => router.back()}
+          backAccessibilityLabel="Back to Settings"
+          icon={Users}
+          eyebrow="Administration"
+          title="User Management"
+        />
 
         <View className="flex-1 items-center justify-center gap-3 px-8">
           <View className="h-14 w-14 items-center justify-center rounded-full bg-secondary">
@@ -174,32 +172,23 @@ export default function UserManagementScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
-      <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-        <View className="flex-1 flex-row items-center gap-3 pr-2">
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={8}
-            accessibilityLabel="Back to Settings"
-            className="h-9 w-9 items-center justify-center rounded-full bg-secondary active:opacity-75"
+      <ScreenHeader
+        onBack={() => router.back()}
+        backAccessibilityLabel="Back to Settings"
+        icon={Users}
+        eyebrow={`${counts.all} ${counts.all === 1 ? 'account' : 'accounts'}${counts.pending > 0 ? ` • ${counts.pending} pending` : ''}`}
+        title="User Management"
+        right={
+          <Button
+            size="sm"
+            className="rounded-full px-3.5"
+            onPress={() => setIsAddEmailOpen(true)}
           >
-            <ArrowLeft size={18} color="#a1a1aa" />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
-              User Management
-            </Text>
-            <Text className="text-xs text-muted-foreground">
-              {counts.all} {counts.all === 1 ? 'account' : 'accounts'}
-              {counts.pending > 0 ? ` • ${counts.pending} pending` : ''}
-            </Text>
-          </View>
-        </View>
-
-        <Button size="sm" onPress={() => setIsAddEmailOpen(true)}>
-          <Icon as={UserPlus} size={15} />
-          <Text>Pre-Approve</Text>
-        </Button>
-      </View>
+            <Icon as={UserPlus} size={15} />
+            <Text className="text-xs font-bold">Pre-Approve</Text>
+          </Button>
+        }
+      />
 
       <UsersFilterBar
         searchQuery={searchQuery}

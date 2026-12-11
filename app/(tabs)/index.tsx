@@ -1,6 +1,7 @@
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { ScanBarcode } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import {
   GestureResponderEvent,
@@ -25,6 +26,7 @@ import {
   ScannedProductDialog,
 } from '@/components/scanner/scanned-product-dialog';
 import { ViewfinderOverlay } from '@/components/scanner/viewfinder-overlay';
+import { ScreenHeader } from '@/components/screen-header';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -165,57 +167,57 @@ export default function ScannerScreen() {
   return (
     <SafeAreaView className="flex bg-background" edges={['top']}>
       {/* Header */}
-      <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-        <View>
-          <Text className="text-xl font-bold text-foreground">Barcode Scanner</Text>
-          <Text className="text-xs text-muted-foreground">Scan product barcode</Text>
-        </View>
-
-        {isAuthenticated && user ? (
-          <Pressable
-            onPress={() => router.push('/(tabs)/settings')}
-            accessibilityLabel="Account settings"
-            className="active:opacity-80"
-          >
-            <Avatar
-              alt={(user.user_metadata?.full_name as string | undefined) || 'Account'}
-              className={`size-9 border ${
-                canEdit
-                  ? 'border-emerald-500/40'
-                  : isBanned
-                    ? 'border-destructive/50'
-                    : 'border-amber-500/50'
-              }`}
+      <ScreenHeader
+        icon={ScanBarcode}
+        eyebrow="Live Camera • Barcode"
+        title="Scanner"
+        right={
+          isAuthenticated && user ? (
+            <Pressable
+              onPress={() => router.push('/(tabs)/settings')}
+              accessibilityLabel="Account settings"
+              className="active:opacity-80"
             >
-              {(user.user_metadata?.avatar_url || user.user_metadata?.picture) ? (
-                <AvatarImage
-                  source={{
-                    uri: (user.user_metadata?.avatar_url ||
-                      user.user_metadata?.picture) as string,
-                  }}
-                />
-              ) : null}
-              <AvatarFallback>
-                <Text className="text-xs font-bold text-foreground">
-                  {((user.user_metadata?.full_name as string | undefined) || user.email || 'U')
-                    .slice(0, 2)
-                    .toUpperCase()}
-                </Text>
-              </AvatarFallback>
-            </Avatar>
-          </Pressable>
-        ) : (
-          <Button
-            size="sm"
-            variant="outline"
-            onPress={() => openAuthPrompt()}
-            className="rounded-full px-3"
-          >
-            <GoogleIcon size={14} />
-            <Text className="text-xs font-semibold">Sign in</Text>
-          </Button>
-        )}
-      </View>
+              <Avatar
+                alt={(user.user_metadata?.full_name as string | undefined) || 'Account'}
+                className={`size-9 border ${
+                  canEdit
+                    ? 'border-emerald-500/40'
+                    : isBanned
+                      ? 'border-destructive/50'
+                      : 'border-amber-500/50'
+                }`}
+              >
+                {(user.user_metadata?.avatar_url || user.user_metadata?.picture) ? (
+                  <AvatarImage
+                    source={{
+                      uri: (user.user_metadata?.avatar_url ||
+                        user.user_metadata?.picture) as string,
+                    }}
+                  />
+                ) : null}
+                <AvatarFallback>
+                  <Text className="text-xs font-bold text-foreground">
+                    {((user.user_metadata?.full_name as string | undefined) || user.email || 'U')
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </Text>
+                </AvatarFallback>
+              </Avatar>
+            </Pressable>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onPress={() => openAuthPrompt()}
+              className="rounded-full px-3"
+            >
+              <GoogleIcon size={14} />
+              <Text className="text-xs font-semibold">Sign in</Text>
+            </Button>
+          )
+        }
+      />
 
       {/* 1:1 Square Camera & Overlay Wrapper */}
       <Pressable onPress={handleTapToFocus} style={styles.cameraWrapper}>

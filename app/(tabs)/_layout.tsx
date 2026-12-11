@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Package, ScanBarcode, Settings, ShoppingCart, Store } from 'lucide-react-native';
+import { Groceries, ScanBarcode, Settings, ShoppingCart, Store } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { useCart } from '@/context/cart-context';
@@ -64,7 +64,7 @@ export default function TabLayout() {
         options={{
           title: 'Products',
           tabBarIcon: ({ color, size, focused }) => (
-            <Package
+            <Groceries
               color={color}
               size={size}
               strokeWidth={focused ? 2.4 : 1.75}
