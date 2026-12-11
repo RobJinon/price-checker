@@ -1,4 +1,22 @@
 import { DarkTheme, DefaultTheme, type Theme } from 'expo-router/react-navigation';
+
+import type { ResolvedThemeColors } from '@/lib/theme-helpers';
+
+export function buildNavTheme(isDark: boolean, colors: ResolvedThemeColors): Theme {
+  const base = isDark ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      background: colors.background,
+      border: colors.border,
+      card: colors.card,
+      notification: colors.destructive,
+      primary: colors.primary,
+      text: colors.foreground,
+    },
+  };
+}
  
 export const THEME = {
   light: {
@@ -8,8 +26,9 @@ export const THEME = {
     cardForeground: 'hsl(0 0% 3.9%)',
     popover: 'hsl(0 0% 100%)',
     popoverForeground: 'hsl(0 0% 3.9%)',
-    primary: 'hsl(0 0% 9%)',
-    primaryForeground: 'hsl(0 0% 98%)',
+    primary: 'hsl(160 84% 39%)',
+    primaryForeground: 'hsl(240 10% 4%)',
+    brandText: 'hsl(160 84% 29%)',
     secondary: 'hsl(0 0% 96.1%)',
     secondaryForeground: 'hsl(0 0% 9%)',
     muted: 'hsl(0 0% 96.1%)',
@@ -34,8 +53,9 @@ export const THEME = {
     cardForeground: 'hsl(0 0% 98%)',
     popover: 'hsl(0 0% 3.9%)',
     popoverForeground: 'hsl(0 0% 98%)',
-    primary: 'hsl(0 0% 98%)',
-    primaryForeground: 'hsl(0 0% 9%)',
+    primary: 'hsl(160 84% 39%)',
+    primaryForeground: 'hsl(240 10% 4%)',
+    brandText: 'hsl(160 84% 39%)',
     secondary: 'hsl(0 0% 14.9%)',
     secondaryForeground: 'hsl(0 0% 98%)',
     muted: 'hsl(0 0% 14.9%)',
