@@ -2,19 +2,19 @@
 
 ## Overview
 - **Purpose:** Cross-platform mobile barcode-scanning and price-checking application that tracks and compares product prices across multiple stores and vendors.
-- **Tech Stack:** Expo (SDK 57), React Native (0.86, New Architecture), TypeScript, Expo Router, NativeWind (Tailwind CSS), React Native Reusables, React Native Reanimated (v4), Expo Camera (`expo-camera`), Expo Notifications (`expo-notifications`, `expo-device`) + Firebase FCM v1, Lucide React Native, Supabase (Postgres, Google OAuth, RLS, RPCs, Realtime, Database Webhooks, Deno Edge Functions + Gmail SMTP via `npm:nodemailer@6`), `pnpm`, EAS Build.
+- **Tech Stack:** Expo (SDK 57), React Native (0.86, New Architecture), TypeScript, Expo Router, NativeWind (Tailwind CSS), React Native Reusables, React Native Reanimated (v4), Expo Camera (`expo-camera`), Expo Image / Picker / Manipulator (`expo-image`, `expo-image-picker`, `expo-image-manipulator`), Expo Notifications (`expo-notifications`, `expo-device`) + Firebase FCM v1, Lucide React Native, Supabase (Postgres, Storage, Google OAuth, RLS, RPCs, Realtime, Database Webhooks, Deno Edge Functions + Gmail SMTP via `npm:nodemailer@6`), `pnpm`, EAS Build.
 - **Architecture Reference:** Always consult `PROJECT_STRUCTURE.md` before adding or refactoring features so new files follow existing layer boundaries, provider nesting order, and naming conventions.
 
 ## Directory Structure
 - `app/` — Expo Router file-based layouts and screens (`_layout.tsx`, `auth/callback.tsx`, `(tabs)/_layout.tsx`, `(tabs)/cart.tsx`, `(tabs)/products.tsx`, `(tabs)/index.tsx` Scanner, `(tabs)/stores.tsx`, `(tabs)/settings/index.tsx`, `(tabs)/settings/theme.tsx`, `(tabs)/settings/users.tsx`).
 - `components/` — React Native Reusables primitives (`components/ui/`), shared cross-domain form widgets (`components/` root), and feature-scoped UI (`components/auth/`, `components/scanner/`, `components/products/`, `components/stores/`, `components/cart/`, `components/settings/`).
 - `context/` — Global React Context providers (`theme-context.tsx`, `alert-dialog-context.tsx`, `auth-context.tsx`, `notifications-context.tsx`, `products-context.tsx`, `cart-context.tsx`).
-- `hooks/` — Reusable stateful hooks (`use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`).
+- `hooks/` — Reusable stateful hooks (`use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`, `use-vendor-logo-picker.ts`).
 - `lib/` — Pure stateless helpers (`product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts`).
-- `services/` — External third-party API wrappers (`openFoodFacts.ts`).
+- `services/` — External third-party API & storage wrappers (`openFoodFacts.ts`, `vendor-logo-storage.ts`).
 - `utils/` — Core infrastructure singletons (`supabase.ts`).
 - `constants/` & `data/` — Static lookup tables/parsers (`product-units.ts`, `themes.ts`) and core domain types/legacy seed arrays (`mock-products.ts`, `mock-vendors.ts`).
-- `supabase/` — SQL migrations, RLS policies, RPCs, triggers (`user_roles_and_approval.sql`, `notifications.sql`), and Deno Edge Functions (`supabase/functions/dispatch-notification/index.ts`).
+- `supabase/` — SQL migrations, RLS policies, RPCs, triggers (`user_roles_and_approval.sql`, `notifications.sql`, `vendor_logos.sql`), and Deno Edge Functions (`supabase/functions/dispatch-notification/index.ts`).
 - `docs/` — Planning docs and exported implementation references.
 
 ## Common Commands
