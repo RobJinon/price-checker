@@ -74,8 +74,8 @@ const VALID_PRESETS = new Set<ThemePresetId>([
   'custom',
 ]);
 
-const WHITE_RGB: RgbColor = { r: 250, g: 250, b: 250 };
-const NEAR_BLACK_RGB: RgbColor = { r: 9, g: 9, b: 11 };
+/** Relative luminance threshold at or below which white foreground text is preferred over dark text. */
+const WHITE_FOREGROUND_LUMINANCE_THRESHOLD = 0.52;
 
 const LIGHT_DESTRUCTIVE_HSL: HslColor = { h: 0, s: 84, l: 60 };
 const DARK_DESTRUCTIVE_HSL: HslColor = { h: 0, s: 71, l: 59 };
@@ -228,10 +228,8 @@ export function getContrastRatio(a: RgbColor, b: RgbColor): number {
 }
 
 export function getContrastForegroundHsl(bgRgb: RgbColor): HslColor {
-  const contrastWithWhite = getContrastRatio(bgRgb, WHITE_RGB);
-  const contrastWithDark = getContrastRatio(bgRgb, NEAR_BLACK_RGB);
-  return contrastWithWhite >= contrastWithDark
-    ? { h: 0, s: 0, l: 98 }
+  return getRelativeLuminance(bgRgb) <= WHITE_FOREGROUND_LUMINANCE_THRESHOLD
+    ? { h: 0, s: 0, l: 100 }
     : { h: 240, s: 10, l: 4 };
 }
 
