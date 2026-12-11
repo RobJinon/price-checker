@@ -8,6 +8,7 @@ import ReanimatedSwipeable, {
 
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
+import { VendorAvatar } from '@/components/vendor-avatar';
 import { useAuth } from '@/context/auth-context';
 import { useAppTheme } from '@/context/theme-context';
 import { Vendor, VENDOR_CATEGORIES } from '@/data/mock-vendors';
@@ -88,15 +89,22 @@ export function VendorCard({
     >
       <View className="gap-2.5 rounded-xl border border-border bg-card p-4">
         <View className="flex-row items-start justify-between gap-3">
-          <View className="flex-1 gap-1">
-            <Text className="text-base font-bold text-card-foreground" numberOfLines={2}>
-              {vendor.name}
-            </Text>
-            {Boolean(vendor.description) && (
-              <Text className="text-xs leading-relaxed text-muted-foreground" numberOfLines={2}>
-                {vendor.description}
+          <View className="flex-1 flex-row items-start gap-3">
+            <VendorAvatar
+              name={vendor.name}
+              logoUrl={vendor.logoUrl}
+              size="md"
+            />
+            <View className="flex-1 gap-1">
+              <Text className="text-base font-bold text-card-foreground" numberOfLines={2}>
+                {vendor.name}
               </Text>
-            )}
+              {Boolean(vendor.description) && (
+                <Text className="text-xs leading-relaxed text-muted-foreground" numberOfLines={2}>
+                  {vendor.description}
+                </Text>
+              )}
+            </View>
           </View>
 
           <Badge variant="secondary">

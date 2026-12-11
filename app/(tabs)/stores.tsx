@@ -16,7 +16,7 @@ import { countProductsByVendor, filterAndSortVendors } from '@/lib/vendor-helper
 
 export default function StoresScreen() {
   const { isAuthenticated, canEdit, canDeleteVendor, requireAuth } = useAuth();
-  const { vendors, products, deleteVendor } = useProducts();
+  const { vendors, products, refreshData, deleteVendor } = useProducts();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<VendorCategory | 'all'>('all');
@@ -28,12 +28,11 @@ export default function StoresScreen() {
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      // If useProducts() exposes an async reload method, await it here (e.g., await refreshProducts())
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await refreshData();
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
+  }, [refreshData]);
 
   const productCountByVendor = useMemo(
     () => countProductsByVendor(products),
