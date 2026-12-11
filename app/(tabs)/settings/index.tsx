@@ -132,8 +132,8 @@ export default function SettingsScreen() {
               onPress={() => router.push('/(tabs)/settings/users')}
               className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:opacity-80"
             >
-              <View className="h-10 w-10 items-center justify-center rounded-full bg-emerald-500/15">
-                <Users size={18} color="#10b981" />
+              <View className="h-10 w-10 items-center justify-center rounded-full bg-primary/15">
+                <Users size={18} color={colors.brandText} />
               </View>
 
               <View className="flex-1 gap-0.5">

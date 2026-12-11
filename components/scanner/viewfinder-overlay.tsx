@@ -11,6 +11,7 @@ import Animated, {
 
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
+import { useAppTheme } from '@/context/theme-context';
 
 const SCAN_BOX_WIDTH = 316;
 const SCAN_BOX_HEIGHT = 188;
@@ -23,6 +24,7 @@ type ViewfinderOverlayProps = {
 };
 
 export function ViewfinderOverlay({ onScanBoxLayout }: ViewfinderOverlayProps) {
+  const { colors } = useAppTheme();
   const scanProgress = useSharedValue(0);
 
   useEffect(() => {
@@ -71,19 +73,19 @@ export function ViewfinderOverlay({ onScanBoxLayout }: ViewfinderOverlayProps) {
       >
         {/* Corner Brackets */}
         <View
-          className="absolute top-0 left-0 h-7 w-7 border-t-[3.5px] border-l-[3.5px] border-emerald-400"
+          className="absolute top-0 left-0 h-7 w-7 border-t-[3.5px] border-l-[3.5px] border-primary"
           style={{ borderTopLeftRadius: CORNER_RADIUS }}
         />
         <View
-          className="absolute top-0 right-0 h-7 w-7 border-t-[3.5px] border-r-[3.5px] border-emerald-400"
+          className="absolute top-0 right-0 h-7 w-7 border-t-[3.5px] border-r-[3.5px] border-primary"
           style={{ borderTopRightRadius: CORNER_RADIUS }}
         />
         <View
-          className="absolute bottom-0 left-0 h-7 w-7 border-b-[3.5px] border-l-[3.5px] border-emerald-400"
+          className="absolute bottom-0 left-0 h-7 w-7 border-b-[3.5px] border-l-[3.5px] border-primary"
           style={{ borderBottomLeftRadius: CORNER_RADIUS }}
         />
         <View
-          className="absolute right-0 bottom-0 h-7 w-7 border-r-[3.5px] border-b-[3.5px] border-emerald-400"
+          className="absolute right-0 bottom-0 h-7 w-7 border-r-[3.5px] border-b-[3.5px] border-primary"
           style={{ borderBottomRightRadius: CORNER_RADIUS }}
         />
 
@@ -92,8 +94,8 @@ export function ViewfinderOverlay({ onScanBoxLayout }: ViewfinderOverlayProps) {
           style={laserAnimatedStyle}
           className="absolute left-4 right-4 items-center justify-center"
         >
-          <View className="h-3.5 w-full rounded-full bg-emerald-400/20" />
-          <View className="absolute h-[2px] w-full rounded-full bg-emerald-400" />
+          <View className="h-3.5 w-full rounded-full bg-primary/20" />
+          <View className="absolute h-[2px] w-full rounded-full bg-primary" />
         </Animated.View>
       </View>
 
@@ -102,7 +104,7 @@ export function ViewfinderOverlay({ onScanBoxLayout }: ViewfinderOverlayProps) {
         variant="secondary"
         className="absolute bottom-5 flex-row items-center gap-1.5 rounded-full border-white/15 bg-zinc-950/80 px-3.5 py-1.5"
       >
-        <ScanBarcode size={14} color="#34d399" />
+        <ScanBarcode size={14} color={colors.primary} />
         <Text className="text-xs font-medium tracking-wide text-zinc-100">
           Align barcode inside frame
         </Text>

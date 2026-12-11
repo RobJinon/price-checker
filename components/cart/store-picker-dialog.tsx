@@ -51,7 +51,7 @@ export function StorePickerDialog({
                   }}
                   className={`flex-row items-center justify-between rounded-xl border px-4 py-3 ${
                     isSelected
-                      ? 'border-emerald-500 bg-emerald-500/10'
+                      ? 'border-primary bg-primary/10'
                       : 'border-border bg-card'
                   }`}
                 >
@@ -66,8 +66,8 @@ export function StorePickerDialog({
                     )}
                   </View>
                   {isSelected && (
-                    <Badge className="bg-emerald-500">
-                      <Text className="text-xs font-bold text-black">
+                    <Badge className="bg-primary">
+                      <Text className="text-xs font-bold text-primary-foreground">
                         Active
                       </Text>
                     </Badge>

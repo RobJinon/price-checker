@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Text } from '@/components/ui/text';
 import { PRODUCT_UNIT_SECTIONS, PRODUCT_UNITS } from '@/constants/product-units';
+import { useAppTheme } from '@/context/theme-context';
 
 type UnitSelectProps = {
     value: string;
@@ -22,6 +23,7 @@ export function UnitSelect({
     onChange,
     placeholder = 'Select unit',
 }: UnitSelectProps) {
+    const { colors } = useAppTheme();
     const [open, setOpen] = useState(false);
 
     const selectedOption = PRODUCT_UNITS.find((u) => u.value === value);
@@ -84,7 +86,7 @@ export function UnitSelect({
                                 </View>
                                 <Text className="text-sm text-muted-foreground">None</Text>
                             </View>
-                            {value === '' && <Check size={16} color="#22c55e" />}
+                            {value === '' && <Check size={16} color={colors.brandText} />}
                         </Pressable>
 
                         {PRODUCT_UNIT_SECTIONS.map((section) => (
@@ -128,7 +130,7 @@ export function UnitSelect({
                                                     {unit.label}
                                                 </Text>
                                             </View>
-                                            {isSelected && <Check size={16} color="#22c55e" />}
+                                            {isSelected && <Check size={16} color={colors.brandText} />}
                                         </Pressable>
                                     );
                                 })}

@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Text } from '@/components/ui/text';
+import { useAppTheme } from '@/context/theme-context';
 import { VENDOR_CATEGORIES, VendorCategory } from '@/data/mock-vendors';
 
 type VendorCategorySelectProps = {
@@ -65,6 +66,7 @@ export function VendorCategorySelect({
   onChange,
   placeholder = 'Select category',
 }: VendorCategorySelectProps) {
+  const { colors } = useAppTheme();
   const [open, setOpen] = useState(false);
 
   const selectedOption = VENDOR_CATEGORIES.find((c) => c.value === value);
@@ -118,7 +120,7 @@ export function VendorCategorySelect({
                     >
                       <CategoryIcon
                         category={cat.value}
-                        color={isSelected ? '#22c55e' : '#9ca3af'}
+                        color={isSelected ? colors.brandText : colors.mutedForeground}
                       />
                     </View>
                     <Text
@@ -131,7 +133,7 @@ export function VendorCategorySelect({
                       {cat.label}
                     </Text>
                   </View>
-                  {isSelected && <Check size={16} color="#22c55e" />}
+                  {isSelected && <Check size={16} color={colors.brandText} />}
                 </Pressable>
               );
             })}

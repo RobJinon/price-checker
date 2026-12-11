@@ -23,7 +23,7 @@ export function CartTotalFooter({
             Estimated Total ({totalItemsCount}{' '}
             {totalItemsCount === 1 ? 'unit' : 'units'})
           </Text>
-          <Text className="font-mono text-2xl font-bold text-emerald-500">
+          <Text className="font-mono text-2xl font-bold text-brand-text">
             ₱{totalAmount.toFixed(2)}
           </Text>
         </View>

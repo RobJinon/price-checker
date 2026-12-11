@@ -29,6 +29,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { formatRoleLabel, UserRole } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import { getUserInitials } from '@/lib/user-helpers';
 
 export type AccountCardProps = {
@@ -60,6 +61,7 @@ export function AccountCard({
   onSignInOrSwitch,
   onRefreshApproval,
 }: AccountCardProps) {
+  const { colors } = useAppTheme();
   const [isAccountExpanded, setIsAccountExpanded] = useState(false);
 
   const displayName =
@@ -117,7 +119,7 @@ export function AccountCard({
         <CardContent className="gap-3.5 px-5">
           {isLoading ? (
             <View className="items-center py-4">
-              <ActivityIndicator size="small" color="#10b981" />
+              <ActivityIndicator size="small" color={colors.brandText} />
             </View>
           ) : (
             <Collapsible open={isAccountExpanded} onOpenChange={setIsAccountExpanded}>
@@ -173,8 +175,8 @@ export function AccountCard({
                     )}
                     {isAuthenticated && (
                       <View className="mt-0.5 flex-row items-center gap-1">
-                        <ArrowLeftRight size={11} color="#10b981" />
-                        <Text className="text-[11px] font-medium text-emerald-500">
+                        <ArrowLeftRight size={11} color={colors.brandText} />
+                        <Text className="text-[11px] font-medium text-brand-text">
                           {isSigningIn ? 'Switching user...' : 'Tap to switch user'}
                         </Text>
                       </View>
@@ -182,7 +184,7 @@ export function AccountCard({
                   </View>
 
                   <View className="shrink-0 flex-row items-center gap-1.5">
-                    {isSigningIn && <ActivityIndicator size="small" color="#10b981" />}
+                    {isSigningIn && <ActivityIndicator size="small" color={colors.brandText} />}
                     <Badge
                       variant={isAuthenticated ? 'default' : 'secondary'}
                       className={
@@ -290,7 +292,7 @@ export function AccountCard({
                     {/* Feature Access */}
                     <View className="gap-2">
                       <View className="flex-row items-center gap-1.5">
-                        <ShieldCheck size={14} color="#10b981" />
+                        <ShieldCheck size={14} color={colors.brandText} />
                         <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Feature Access
                         </Text>
@@ -332,9 +334,11 @@ export function AccountCard({
                       className="w-full flex-row items-center justify-center gap-2.5"
                     >
                       {isSigningIn ? (
-                        <ActivityIndicator size="small" color="#10b981" />
+                        <ActivityIndicator size="small" color={colors.primaryForeground} />
                       ) : (
-                        <GoogleIcon size={18} />
+                        <View className="h-6 w-6 items-center justify-center rounded-full bg-white">
+                          <GoogleIcon size={15} />
+                        </View>
                       )}
                       <Text className="font-semibold">
                         {isSigningIn ? 'Signing in...' : 'Continue with Google'}

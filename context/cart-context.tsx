@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Text } from '@/components/ui/text';
 import { useProducts } from '@/context/products-context';
+import { useAppTheme } from '@/context/theme-context';
 import { Product } from '@/data/mock-products';
 
 export type MeasureMode = 'qty' | 'weight';
@@ -132,6 +133,7 @@ type PendingPackSelect = {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { colors } = useAppTheme();
   const { products, vendors } = useProducts();
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
   const [items, setItems] = useState<CartItem[]>([]);
@@ -471,8 +473,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               <>
                 <DialogHeader>
                   <View className="flex-row items-center gap-2 pr-6">
-                    <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
-                      <Store size={16} color="#10b981" />
+                    <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
+                      <Store size={16} color={colors.brandText} />
                     </View>
                     <DialogTitle>Choose Pack Option</DialogTitle>
                   </View>
@@ -491,7 +493,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                       <Pressable
                         key={choice.packCount}
                         onPress={() => handleConfirmPackChoice(choice.packCount)}
-                        className="flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
+                        className="flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-primary active:bg-primary/10"
                       >
                         <View className="flex-1 pr-3">
                           <Text className="text-sm font-semibold text-foreground">
@@ -506,8 +508,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                           </Text>
                         </View>
 
-                        <Badge className="bg-emerald-500/15">
-                          <Text className="text-xs font-bold text-emerald-500">
+                        <Badge className="bg-primary/15">
+                          <Text className="text-xs font-bold text-brand-text">
                             ₱{choice.price.toFixed(2)}
                           </Text>
                         </Badge>
@@ -520,8 +522,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               <>
                 <DialogHeader>
                   <View className="flex-row items-center gap-2 pr-6">
-                    <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
-                      <Store size={16} color="#10b981" />
+                    <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
+                      <Store size={16} color={colors.brandText} />
                     </View>
                     <DialogTitle>Where are you buying from?</DialogTitle>
                   </View>
@@ -550,7 +552,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                         <Pressable
                           key={vendor.id}
                           onPress={() => handleConfirmVendorForPending(vendor.id)}
-                          className="flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-emerald-500 active:bg-emerald-500/10"
+                          className="flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-primary active:bg-primary/10"
                         >
                           <View className="flex-1 pr-3">
                             <Text className="text-sm font-semibold text-foreground">
@@ -564,8 +566,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                           </View>
 
                           {bestPrice ? (
-                            <Badge className="bg-emerald-500/15">
-                              <Text className="text-xs font-bold text-emerald-500">
+                            <Badge className="bg-primary/15">
+                              <Text className="text-xs font-bold text-brand-text">
                                 {matchingPrices.length > 1
                                   ? `${matchingPrices.length} pack options`
                                   : `₱${bestPrice.price.toFixed(2)}${bestPrice.packCount > 1 ? ` (${bestPrice.packCount}x)` : ''}`}

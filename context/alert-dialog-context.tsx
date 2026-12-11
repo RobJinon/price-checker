@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Text } from '@/components/ui/text';
+import { useAppTheme } from '@/context/theme-context';
 
 type ShowAlertOptions = {
   title: string;
@@ -55,6 +56,7 @@ type AlertDialogContextValue = {
 const AlertDialogContext = createContext<AlertDialogContextValue | null>(null);
 
 export function AlertDialogProvider({ children }: { children: React.ReactNode }) {
+  const { colors } = useAppTheme();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
 
@@ -145,7 +147,7 @@ export function AlertDialogProvider({ children }: { children: React.ReactNode })
                 {isConfirming ? (
                   <ActivityIndicator
                     size="small"
-                    color={dialog.destructive ? '#ffffff' : '#10b981'}
+                    color={dialog.destructive ? '#ffffff' : colors.primaryForeground}
                   />
                 ) : (
                   <Text className={dialog.destructive ? 'font-semibold text-white text-center' : undefined}>
