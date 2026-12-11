@@ -16,7 +16,7 @@ price-checker/
 │   ├── products/         # Product cards, comparison dialogs, and manual entry forms
 │   ├── stores/           # Store list UI, filters, and vendor CRUD dialogs
 │   ├── cart/             # Shopping cart UI, measure controls, and price override dialogs
-│   └── settings/         # Account card and Owner/Developer/Admin user management UI
+│   └── settings/         # Account card, theme customization, and user management UI
 ├── context/              # Global React Context providers (state + side effects)
 ├── hooks/                # Reusable stateful React hooks (camera, keyboard, API lookups)
 ├── lib/                  # Pure stateless helpers (filtering, pricing, roles, theme, cn)
@@ -60,6 +60,7 @@ app/
     └── settings/
         ├── _layout.tsx         # Nested Stack for Settings sub-pages
         ├── index.tsx           # Account overview, Administration entry, preferences, sign-out
+        ├── theme.tsx           # Appearance mode, surface style, curated presets & custom HSL/Hex picker
         └── users.tsx           # Owner/Developer/Admin user management screen
 ```
 
@@ -69,16 +70,16 @@ Providers are nested in strict dependency order—any new provider must be place
 
 ```text
 GestureHandlerRootView
- └─ ThemeProvider (NAV_THEME[colorScheme])
+ └─ AppThemeProvider                 # Root NativeWind vars() + AsyncStorage persistence + React Navigation ThemeProvider
      └─ AlertDialogProvider          # Global showAlert / showConfirm modals
          └─ AuthProvider             # Consumes useAlertDialog
              └─ NotificationsProvider # Consumes useAuth & useAlertDialog (push + Realtime)
                  └─ ProductsProvider # Consumes useAuth (guards writes & deletes)
                      └─ CartProvider # Consumes useProducts + renders store/pack picker Dialog
-                         ├─ StatusBar
+                         ├─ ThemedStatusBar
                          ├─ Stack ((tabs), auth/callback)
                          ├─ AuthPromptDialog   # Global guest / pending / banned prompt
-                         └─ PortalHost         # Required by @rn-primitives portals
+                         └─ PortalHost         # Required by @rn-primitives portals (inherits theme vars())
 ```
 
 ### Tab Bar Conventions (`app/(tabs)/_layout.tsx`)
@@ -123,7 +124,7 @@ Every feature tab/domain has its own folder and follows a consistent **Screen De
 | `components/products/` | `product-card.tsx`, `product-detail-dialog.tsx`, `manual-add-product-dialog.tsx`, `product-dialog-header.tsx`, `product-store-prices-section.tsx` | Product catalog list & price comparison UI. `product-dialog-header` and `product-store-prices-section` are shared between `product-detail-dialog` and `scanned-product-dialog`. |
 | `components/stores/` | `stores-header.tsx`, `stores-filter-bar.tsx`, `vendor-card.tsx`, `vendor-form-dialog.tsx`, `delete-vendor-dialog.tsx` | Complete screen decomposition for `app/(tabs)/stores.tsx`. |
 | `components/cart/` | `cart-header.tsx`, `active-store-banner.tsx`, `cart-item-card.tsx`, `cart-total-footer.tsx`, `store-picker-dialog.tsx`, `price-override-dialog.tsx` | Complete screen decomposition for `app/(tabs)/cart.tsx`. |
-| `components/settings/` | `account-card.tsx`, `notification-settings-card.tsx`, `user-management-types.ts`, `users-filter-bar.tsx`, `managed-user-card.tsx`, `manage-user-dialog.tsx`, `role-selector.tsx`, `user-moderation-actions.tsx`, `add-approved-email-dialog.tsx` | Account profile card & per-device push toggle (`settings/index.tsx`) + full user approval, role hierarchy, ban, delete, and pre-approve suite (`settings/users.tsx`). |
+| `components/settings/` | `account-card.tsx`, `notification-settings-card.tsx`, `theme-preview-card.tsx`, `theme-custom-color-picker.tsx`, `user-management-types.ts`, `users-filter-bar.tsx`, `managed-user-card.tsx`, `manage-user-dialog.tsx`, `role-selector.tsx`, `user-moderation-actions.tsx`, `add-approved-email-dialog.tsx` | Account profile card & per-device push toggle (`settings/index.tsx`), live theme preview & zero-dependency SVG gradient HSL/Hex color picker (`settings/theme.tsx`), plus full user approval, role hierarchy, ban, delete, and pre-approve suite (`settings/users.tsx`). |
 
 ---
 
@@ -133,6 +134,7 @@ Each context exports `<Domain>Provider` and a strict `use<Domain>()` hook that t
 
 | File | Hook | Owns |
 | :--- | :--- | :--- |
+| `context/theme-context.tsx` | `useAppTheme()` | Persisted `ThemePreferences` (`mode`, `presetId`, `customHex`, `surfaceStyle`) via `AsyncStorage`, NativeWind `setColorScheme()` sync, root `vars()` injection above `PortalHost`, `expo-system-ui` root background sync, dynamic `navTheme`, and resolved hex `colors` (`primary`, `primaryForeground`, `brandText`, surfaces) for JS props. |
 | `context/alert-dialog-context.tsx` | `useAlertDialog()` | Imperative global `showAlert()` and `showConfirm()` dialogs (supports async `onConfirm` with loading spinner). |
 | `context/auth-context.tsx` | `useAuth()` | Supabase Google OAuth (`expo-web-browser` + PKCE + variant redirect URI), session restoration, `get_my_access` RPC check + deleted-user validation, role hierarchy constants (`UserRole`, `ROLE_RANK`, `ROLE_OPTIONS`, `formatRoleLabel`), derived permissions (`isAuthenticated`, `isApproved`, `isBanned`, `canEdit`, `canDeleteProduct`, `canDeleteVendor`, `canManageUsers`), `requireAuth()`, `signInWithGoogle()`, `signOut()`, `handleAccountRevoked()`, `registerBeforeSignOut()`. |
 | `context/notifications-context.tsx` | `useNotifications()` | Push token registration/cleanup for all signed-in non-banned users (`upsert_my_push_token` / `delete_my_push_token`), per-device new-user push alert toggle, live `pendingUsersCount` + Supabase Realtime updates for managers and personal account lifecycle events (`approved`, `role_changed`, `unapproved`, `banned`, `unbanned`, `deleted`), plus notification tap deep-linking. |
@@ -150,10 +152,10 @@ Strict separation of concerns across supporting folders:
 | Folder | What Belongs Here | Current Files |
 | :--- | :--- | :--- |
 | `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts` |
-| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `theme.ts`, `utils.ts` (`cn`) |
+| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts` (`cn`) |
 | `services/` | External HTTP/third-party API wrappers with response normalization and caching | `openFoodFacts.ts` (Open Food Facts v3 lookup + in-memory `Map` cache) |
 | `utils/` | Core app infrastructure singletons | `supabase.ts` (`supabase` client with `AsyncStorage`, PKCE, and `AppState` token auto-refresh) |
-| `constants/` | Static option lists, enums, lookup maps, and parsers | `product-units.ts` (`PRODUCT_UNITS`, `PRODUCT_UNIT_SECTIONS`, `parseOpenFoodFactsQuantity`) |
+| `constants/` | Static option lists, enums, lookup maps, and parsers | `product-units.ts` (`PRODUCT_UNITS`, `PRODUCT_UNIT_SECTIONS`, `parseOpenFoodFactsQuantity`), `themes.ts` (`THEME_PRESETS`, `THEME_MODE_OPTIONS`, `SURFACE_STYLE_OPTIONS`, `DEFAULT_THEME_PREFERENCES`) |
 | `data/` | Shared core domain types and legacy mock/seed arrays | `mock-products.ts` (`Product`, `VendorPrice`), `mock-vendors.ts` (`Vendor`, `VendorCategory`, `VENDOR_CATEGORIES`) |
 
 ---
@@ -213,6 +215,10 @@ Backend SQL scripts and Edge Functions live in `supabase/`:
    - Bans apply to user accounts only—never ban a physical device. Keep admin `note` fields and acting admin emails internal (not exposed in user-facing emails/alerts).
 7. **Supabase Edge Functions & TypeScript:**
    Deno functions in `supabase/functions/` are excluded from root `tsconfig.json` so Deno imports (`npm:...`) do not conflict with React Native type checks.
+8. **Dynamic Theming & Contrast:**
+   - Use semantic theme tokens (`bg-primary`, `text-primary-foreground`, `text-brand-text`, `border-primary`) and `useAppTheme().colors` for brand accents instead of hardcoded `emerald` / `#10b981`. Keep semantic status/role indicators (`Approved`, `Pending`, `Banned`, role badges) fixed so statuses remain unambiguous across custom themes.
+   - Wrap Lucide icons inside `<Button>` with `<Icon as={...} />` from `@/components/ui/icon` so they inherit `TextClassContext` (`text-primary-foreground`) in both light and dark modes.
+   - `AppThemeProvider` must stay above `PortalHost` and always pass NativeWind `vars(...)` from the initial render so dialogs/portals inherit live variables without remounting. Keep `tailwind.config.js` `content` scanning `app`, `components`, `context`, and `lib`.
 
 ---
 
