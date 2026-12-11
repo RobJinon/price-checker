@@ -305,18 +305,18 @@ export function buildSurfaceTokens(
     return {
       background: '0 0% 0%',
       foreground: '0 0% 98%',
-      card: '0 0% 5%',
+      card: '0 0% 4%',
       cardForeground: '0 0% 98%',
-      popover: '0 0% 6%',
+      popover: '0 0% 5%',
       popoverForeground: '0 0% 98%',
-      secondary: '0 0% 11%',
+      secondary: '0 0% 10%',
       secondaryForeground: '0 0% 98%',
-      muted: '0 0% 11%',
-      mutedForeground: '0 0% 64%',
-      accent: '0 0% 12%',
+      muted: '0 0% 10%',
+      mutedForeground: '0 0% 62%',
+      accent: '0 0% 11%',
       accentForeground: '0 0% 98%',
-      border: '0 0% 14%',
-      input: '0 0% 14%',
+      border: '0 0% 13%',
+      input: '0 0% 13%',
     };
   }
 
@@ -324,20 +324,20 @@ export function buildSurfaceTokens(
     const h = Math.round(((accentHsl.h % 360) + 360) % 360);
     if (isDark) {
       return {
-        background: `${h} 28% 5%`,
+        background: `${h} 26% 8%`,
         foreground: `${h} 15% 97%`,
-        card: `${h} 24% 8%`,
+        card: `${h} 22% 13%`,
         cardForeground: `${h} 15% 97%`,
-        popover: `${h} 24% 8%`,
+        popover: `${h} 22% 13%`,
         popoverForeground: `${h} 15% 97%`,
-        secondary: `${h} 20% 14%`,
+        secondary: `${h} 18% 19%`,
         secondaryForeground: `${h} 15% 97%`,
-        muted: `${h} 20% 14%`,
-        mutedForeground: `${h} 14% 64%`,
-        accent: `${h} 20% 15%`,
+        muted: `${h} 18% 19%`,
+        mutedForeground: `${h} 14% 65%`,
+        accent: `${h} 18% 20%`,
         accentForeground: `${h} 15% 97%`,
-        border: `${h} 18% 18%`,
-        input: `${h} 18% 18%`,
+        border: `${h} 18% 23%`,
+        input: `${h} 18% 23%`,
       };
     }
 
@@ -361,20 +361,20 @@ export function buildSurfaceTokens(
 
   if (isDark) {
     return {
-      background: '0 0% 4%',
+      background: '0 0% 13%',
       foreground: '0 0% 98%',
-      card: '0 0% 4%',
+      card: '0 0% 18%',
       cardForeground: '0 0% 98%',
-      popover: '0 0% 4%',
+      popover: '0 0% 19%',
       popoverForeground: '0 0% 98%',
-      secondary: '0 0% 15%',
+      secondary: '0 0% 24%',
       secondaryForeground: '0 0% 98%',
-      muted: '0 0% 15%',
-      mutedForeground: '0 0% 64%',
-      accent: '0 0% 15%',
+      muted: '0 0% 24%',
+      mutedForeground: '0 0% 71%',
+      accent: '0 0% 24%',
       accentForeground: '0 0% 98%',
-      border: '0 0% 15%',
-      input: '0 0% 15%',
+      border: '0 0% 27%',
+      input: '0 0% 27%',
     };
   }
 
