@@ -5,11 +5,17 @@ import { View } from 'react-native';
 import { useCart } from '@/context/cart-context';
 import { useNotifications } from '@/context/notifications-context';
 import { useAppTheme } from '@/context/theme-context';
+import { getContrastRatio, hexToRgb } from '@/lib/theme-helpers';
 
 export default function TabLayout() {
-  const { colors } = useAppTheme();
-  const activeColor = colors.brandText;
-  const inactiveColor = colors.mutedForeground;
+  const { isDark, colors } = useAppTheme();
+  const primaryCardContrast = getContrastRatio(
+    hexToRgb(colors.primary),
+    hexToRgb(colors.card)
+  );
+  // Prefer the vibrant primary color for tab icons/labels when clearly legible; fall back to brandText for very bright/dark extremes.
+  const activeColor = primaryCardContrast >= 2.3 ? colors.primary : colors.brandText;
+  const inactiveColor = isDark ? colors.mutedForeground : '#9ca3af';
 
   const { totalItemsCount } = useCart();
   const { pendingUsersCount } = useNotifications();
@@ -20,6 +26,8 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: activeColor,
         tabBarInactiveTintColor: inactiveColor,
+        tabBarActiveBackgroundColor: 'transparent',
+        tabBarInactiveBackgroundColor: 'transparent',
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
@@ -42,8 +50,12 @@ export default function TabLayout() {
         options={{
           title: 'Cart',
           tabBarBadge: totalItemsCount > 0 ? totalItemsCount : undefined,
-          tabBarIcon: ({ color, size }) => (
-            <ShoppingCart size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <ShoppingCart
+              size={size}
+              color={color}
+              strokeWidth={focused ? 2.4 : 1.75}
+            />
           ),
         }}
       />
@@ -51,13 +63,20 @@ export default function TabLayout() {
         name="products"
         options={{
           title: 'Products',
-          tabBarIcon: ({ color, size }) => <Package color={color} size={size} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Package
+              color={color}
+              size={size}
+              strokeWidth={focused ? 2.4 : 1.75}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="index"
         options={{
           title: 'Scanner',
+          tabBarActiveBackgroundColor: 'transparent',
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '600',
@@ -85,7 +104,13 @@ export default function TabLayout() {
         options={{
           title: 'Stores',
           headerShown: false,
-          tabBarIcon: ({ color, size }) => <Store size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Store
+              size={size}
+              color={color}
+              strokeWidth={focused ? 2.4 : 1.75}
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -93,7 +118,13 @@ export default function TabLayout() {
         options={{
           title: 'Settings',
           tabBarBadge: pendingUsersCount > 0 ? pendingUsersCount : undefined,
-          tabBarIcon: ({ color, size }) => <Settings size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Settings
+              size={size}
+              color={color}
+              strokeWidth={focused ? 2.4 : 1.75}
+            />
+          ),
         }}
       />
     </Tabs>
