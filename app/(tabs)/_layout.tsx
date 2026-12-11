@@ -1,19 +1,15 @@
 import { Tabs } from 'expo-router';
 import { Package, ScanBarcode, Settings, ShoppingCart, Store } from 'lucide-react-native';
-import { useColorScheme } from 'nativewind';
 import { View } from 'react-native';
 
 import { useCart } from '@/context/cart-context';
 import { useNotifications } from '@/context/notifications-context';
-
-import { NAV_THEME } from '@/lib/theme';
+import { useAppTheme } from '@/context/theme-context';
 
 export default function TabLayout() {
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const theme = NAV_THEME[colorScheme ?? 'light'];
-  const activeColor = '#10b981';
-  const inactiveColor = isDark ? '#a1a1aa' : '#71717a';
+  const { colors } = useAppTheme();
+  const activeColor = colors.brandText;
+  const inactiveColor = colors.mutedForeground;
 
   const { totalItemsCount } = useCart();
   const { pendingUsersCount } = useNotifications();
@@ -34,8 +30,8 @@ export default function TabLayout() {
           marginVertical: 4,
         },
         tabBarStyle: {
-          backgroundColor: theme.colors.card,
-          borderTopColor: theme.colors.border,
+          backgroundColor: colors.card,
+          borderTopColor: colors.border,
           height: 68,
           overflow: 'visible',
         },
@@ -69,17 +65,15 @@ export default function TabLayout() {
           },
           tabBarIcon: ({ focused }) => (
             <View
-              style={{ borderColor: theme.colors.card }}
+              style={{ borderColor: colors.card }}
               className={`-mt-5 h-16 w-16 items-center justify-center rounded-full border-4 ${
                 focused
-                  ? 'bg-emerald-500 shadow-lg shadow-emerald-500/40'
-                  : isDark
-                    ? 'bg-zinc-800 shadow-sm'
-                    : 'bg-zinc-200 shadow-sm'
+                  ? 'bg-primary shadow-lg shadow-primary/40'
+                  : 'bg-secondary shadow-sm'
               }`}
             >
               <ScanBarcode
-                color={focused ? '#ffffff' : inactiveColor}
+                color={focused ? colors.primaryForeground : inactiveColor}
                 size={32}
               />
             </View>
