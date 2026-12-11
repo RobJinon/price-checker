@@ -6,14 +6,14 @@
 - **Architecture Reference:** Always consult `PROJECT_STRUCTURE.md` before adding or refactoring features so new files follow existing layer boundaries, provider nesting order, and naming conventions.
 
 ## Directory Structure
-- `app/` — Expo Router file-based layouts and screens (`_layout.tsx`, `auth/callback.tsx`, `(tabs)/_layout.tsx`, `(tabs)/cart.tsx`, `(tabs)/products.tsx`, `(tabs)/index.tsx` Scanner, `(tabs)/stores.tsx`, `(tabs)/settings/index.tsx`, `(tabs)/settings/users.tsx`).
+- `app/` — Expo Router file-based layouts and screens (`_layout.tsx`, `auth/callback.tsx`, `(tabs)/_layout.tsx`, `(tabs)/cart.tsx`, `(tabs)/products.tsx`, `(tabs)/index.tsx` Scanner, `(tabs)/stores.tsx`, `(tabs)/settings/index.tsx`, `(tabs)/settings/theme.tsx`, `(tabs)/settings/users.tsx`).
 - `components/` — React Native Reusables primitives (`components/ui/`), shared cross-domain form widgets (`components/` root), and feature-scoped UI (`components/auth/`, `components/scanner/`, `components/products/`, `components/stores/`, `components/cart/`, `components/settings/`).
-- `context/` — Global React Context providers (`alert-dialog-context.tsx`, `auth-context.tsx`, `notifications-context.tsx`, `products-context.tsx`, `cart-context.tsx`).
+- `context/` — Global React Context providers (`theme-context.tsx`, `alert-dialog-context.tsx`, `auth-context.tsx`, `notifications-context.tsx`, `products-context.tsx`, `cart-context.tsx`).
 - `hooks/` — Reusable stateful hooks (`use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`).
-- `lib/` — Pure stateless helpers (`product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `theme.ts`, `utils.ts`).
+- `lib/` — Pure stateless helpers (`product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts`).
 - `services/` — External third-party API wrappers (`openFoodFacts.ts`).
 - `utils/` — Core infrastructure singletons (`supabase.ts`).
-- `constants/` & `data/` — Static lookup tables/parsers (`product-units.ts`) and core domain types/legacy seed arrays (`mock-products.ts`, `mock-vendors.ts`).
+- `constants/` & `data/` — Static lookup tables/parsers (`product-units.ts`, `themes.ts`) and core domain types/legacy seed arrays (`mock-products.ts`, `mock-vendors.ts`).
 - `supabase/` — SQL migrations, RLS policies, RPCs, triggers (`user_roles_and_approval.sql`, `notifications.sql`), and Deno Edge Functions (`supabase/functions/dispatch-notification/index.ts`).
 - `docs/` — Planning docs and exported implementation references.
 
@@ -26,7 +26,8 @@
 
 ## Architecture & Constraints
 - **Package Manager (`pnpm`):** Always use `pnpm` (with `node-linker=hoisted` in `.npmrc`). Never run `npm install` or commit a `package-lock.json` alongside `pnpm-lock.yaml`.
-- **UI & Styling (React Native Reusables + NativeWind):** Use React Native Reusables primitives from `@/components/ui/*` (`Button`, `Dialog`, `Input`, `Label`, `Text`, `Textarea`, `Badge`, `Separator`, `Switch`, `Avatar`) instead of raw React Native components where available so theme tokens and dark/light mode stay consistent. Use `useAlertDialog()` instead of `Alert.alert`.
+- **UI & Styling (React Native Reusables + NativeWind):** Use React Native Reusables primitives from `@/components/ui/*` (`Button`, `Dialog`, `Icon`, `Input`, `Label`, `Text`, `Textarea`, `Badge`, `Separator`, `Switch`, `Avatar`) instead of raw React Native components where available so theme tokens and dark/light mode stay consistent. Use `useAlertDialog()` instead of `Alert.alert`.
+- **Dynamic Theming:** Use semantic tokens (`bg-primary`, `text-primary-foreground`, `text-brand-text`, `border-primary`) and `useAppTheme().colors` for brand accents rather than hardcoded `emerald` / `#10b981`; keep semantic status/role colors (`Approved`, `Pending`, `Banned`, role badges) fixed. Wrap Lucide icons inside `<Button>` with `<Icon as={...} />` so they inherit `TextClassContext`. Keep `tailwind.config.js` `content` scanning `app`, `components`, `context`, and `lib`, and always pass NativeWind `vars(...)` from frame 0 in `AppThemeProvider` above `PortalHost`.
 - **Expo Camera Rules:**
   - Use `CameraView` with `onBarcodeScanned` for real-time video stream barcode scanning without still captures or shutter audio.
   - Set `enableTorch` gated to back camera (`facing === 'back' && torchEnabled`).
