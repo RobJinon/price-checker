@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { VendorCategorySelect } from '@/components/vendor-category-select';
+import { useAppTheme } from '@/context/theme-context';
 import { Vendor, VENDOR_CATEGORIES, VendorCategory } from '@/data/mock-vendors';
 
 type VendorInputProps = {
@@ -28,6 +29,7 @@ export function VendorInput({
   onChangeVendorLocation,
   labelId = 'vendor-input',
 }: VendorInputProps) {
+  const { colors } = useAppTheme();
   const [isFocused, setIsFocused] = useState(false);
 
   const trimmed = vendorName.trim();
@@ -142,7 +144,7 @@ export function VendorInput({
       {matchedVendor && (
         <View className="flex-row items-center justify-between rounded-md border border-border/70 bg-secondary/40 px-2.5 py-1.5">
           <View className="flex-1 flex-row items-center gap-1.5 pr-2">
-            <CheckCircle2 size={14} color="#22c55e" />
+            <CheckCircle2 size={14} color={colors.brandText} />
             <Text numberOfLines={1} className="text-xs text-muted-foreground">
               {getCategoryLabel(matchedVendor.category)}
               {matchedVendor.location ? ` • ${matchedVendor.location}` : ''}
@@ -155,7 +157,7 @@ export function VendorInput({
       {isNewVendor && (
         <View className="gap-2 rounded-lg border border-border bg-secondary/40 p-2.5">
           <View className="flex-row items-center gap-1.5 mb-2">
-            <Plus size={13} color="#22c55e" />
+            <Plus size={13} color={colors.brandText} />
             <Text className="text-xs font-semibold text-foreground">
               New shop "{trimmed}"
             </Text>

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
+import { useAppTheme } from '@/context/theme-context';
 import { Vendor } from '@/data/mock-vendors';
 
 export type ActiveStoreBannerProps = {
@@ -14,6 +15,7 @@ export function ActiveStoreBanner({
   activeVendor,
   onPressChange,
 }: ActiveStoreBannerProps) {
+  const { colors } = useAppTheme();
   return (
     <View className="border-b border-border bg-secondary/30 px-4 py-3">
       <Text className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -24,8 +26,8 @@ export function ActiveStoreBanner({
         className="flex-row items-center justify-between rounded-xl border border-border bg-background px-3.5 py-2.5 active:opacity-80"
       >
         <View className="flex-1 flex-row items-center gap-2.5 pr-2">
-          <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15">
-            <Store size={16} color="#10b981" />
+          <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
+            <Store size={16} color={colors.brandText} />
           </View>
           <View className="flex-1">
             <Text

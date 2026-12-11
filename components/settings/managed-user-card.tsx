@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
 import { formatRoleLabel } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import {
   getRoleBadgeStyle,
   getUserInitials,
@@ -27,6 +28,7 @@ export function ManagedUserCard({
   onPress,
   onQuickApprove,
 }: ManagedUserCardProps) {
+  const { colors } = useAppTheme();
   const roleBadge = getRoleBadgeStyle(item.role);
   const statusBadge = getUserStatusBadgeStyle(item.status);
 
@@ -100,14 +102,14 @@ export function ManagedUserCard({
             onQuickApprove(item);
           }}
           disabled={isApproving}
-          className="flex-row items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 active:bg-emerald-600"
+          className="flex-row items-center gap-1.5 rounded-lg bg-primary px-3 py-2 active:bg-primary/90"
         >
           {isApproving ? (
-            <ActivityIndicator size="small" color="#000000" />
+            <ActivityIndicator size="small" color={colors.primaryForeground} />
           ) : (
-            <UserCheck size={14} color="#000000" />
+            <UserCheck size={14} color={colors.primaryForeground} />
           )}
-          <Text className="text-xs font-bold text-black">Approve</Text>
+          <Text className="text-xs font-bold text-primary-foreground">Approve</Text>
         </Pressable>
       ) : (
         <ChevronRight size={18} color="#71717a" />

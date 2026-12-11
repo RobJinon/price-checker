@@ -12,6 +12,7 @@ import { useAlertDialog } from '@/context/alert-dialog-context';
 import { useAuth } from '@/context/auth-context';
 import { useCart } from '@/context/cart-context';
 import { useProducts } from '@/context/products-context';
+import { useAppTheme } from '@/context/theme-context';
 import { Product } from '@/data/mock-products';
 import {
   analyzeProductPrices,
@@ -25,6 +26,7 @@ type ProductCardProps = {
 };
 
 export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
+  const { colors } = useAppTheme();
   const { showAlert, showConfirm } = useAlertDialog();
   const { canEdit, canDeleteProduct } = useAuth();
   const { getVendorById, deleteProduct } = useProducts();
@@ -127,7 +129,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
 
           {displayEntry ? (
             <View className="items-end">
-              <Text className="text-lg font-extrabold text-emerald-500">
+              <Text className="text-lg font-extrabold text-brand-text">
                 ₱{displayEntry.price.toFixed(2)}
               </Text>
               <Text className="text-[11px] text-muted-foreground" numberOfLines={1}>
@@ -147,7 +149,7 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
         <View className="flex-row items-center justify-between gap-2 border-t border-border pt-2.5">
           <View className="flex-1 flex-col gap-1">
             <View className="flex-row items-center gap-1.5">
-              <Store size={13} color="#10b981" />
+              <Store size={13} color={colors.brandText} />
               <Text className="text-xs font-medium text-muted-foreground">
                 {comparisonLabel}
               </Text>
@@ -166,10 +168,10 @@ export function ProductCard({ product, onPress, onEdit }: ProductCardProps) {
           {displayEntry && (
             <Pressable
               onPress={handleAddToCart}
-              className="shrink-0 flex-row items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-2 active:bg-emerald-600"
+              className="shrink-0 flex-row items-center gap-1.5 rounded-md bg-primary px-3 py-2 active:bg-primary/90"
             >
-              <ShoppingCart size={13} color="#ffffff" />
-              <Text className="text-xs font-bold text-white" numberOfLines={1}>
+              <ShoppingCart size={13} color={colors.primaryForeground} />
+              <Text className="text-xs font-bold text-primary-foreground" numberOfLines={1}>
                 Add to cart
               </Text>
             </Pressable>

@@ -15,8 +15,10 @@ import {
 } from '@/components/ui/dialog';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 
 export function AuthPromptDialog() {
+  const { colors } = useAppTheme();
   const {
     user,
     isAuthenticated,
@@ -81,7 +83,7 @@ export function AuthPromptDialog() {
                 ? 'bg-destructive/15'
                 : isPendingApproval
                   ? 'bg-amber-500/15'
-                  : 'bg-emerald-500/15'
+                  : 'bg-primary/15'
             }`}
           >
             {isAccountBanned ? (
@@ -89,7 +91,7 @@ export function AuthPromptDialog() {
             ) : isPendingApproval ? (
               <Clock size={22} color="#f59e0b" />
             ) : (
-              <Lock size={22} color="#10b981" />
+              <Lock size={22} color={colors.brandText} />
             )}
           </View>
           <DialogTitle className="text-center">
@@ -122,9 +124,11 @@ export function AuthPromptDialog() {
                 className="w-full flex-row items-center justify-center gap-2.5"
               >
                 {isSigningIn ? (
-                  <ActivityIndicator size="small" color="#10b981" />
+                  <ActivityIndicator size="small" color={colors.primaryForeground} />
                 ) : (
-                  <GoogleIcon size={18} />
+                  <View className="h-6 w-6 items-center justify-center rounded-full bg-white">
+                    <GoogleIcon size={15} />
+                  </View>
                 )}
                 <Text className="font-semibold">
                   {isSigningIn ? 'Signing in...' : 'Login with Another Account'}
@@ -164,9 +168,9 @@ export function AuthPromptDialog() {
                 className="w-full flex-row items-center justify-center gap-2"
               >
                 {isSigningIn ? (
-                  <ActivityIndicator size="small" color="#10b981" />
+                  <ActivityIndicator size="small" color={colors.brandText} />
                 ) : (
-                  <ArrowLeftRight size={15} color="#a1a1aa" />
+                  <ArrowLeftRight size={15} color={colors.mutedForeground} />
                 )}
                 <Text className="font-semibold">
                   {isSigningIn ? 'Switching...' : 'Switch User'}
@@ -190,9 +194,11 @@ export function AuthPromptDialog() {
                 className="w-full flex-row items-center justify-center gap-2.5"
               >
                 {isSigningIn ? (
-                  <ActivityIndicator size="small" color="#10b981" />
+                  <ActivityIndicator size="small" color={colors.primaryForeground} />
                 ) : (
-                  <GoogleIcon size={18} />
+                  <View className="h-6 w-6 items-center justify-center rounded-full bg-white">
+                    <GoogleIcon size={15} />
+                  </View>
                 )}
                 <Text className="font-semibold">
                   {isSigningIn ? 'Signing in...' : 'Continue with Google'}

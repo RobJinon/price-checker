@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { useAlertDialog } from '@/context/alert-dialog-context';
 import { ROLE_OPTIONS, useAuth, UserRole } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import { useKeyboardDialogOffset } from '@/hooks/use-keyboard-dialog-offset';
 import { canAssignRole } from '@/lib/user-helpers';
 import { supabase } from '@/utils/supabase';
@@ -34,6 +35,7 @@ export function AddApprovedEmailDialog({
   onClose,
   onAdded,
 }: AddApprovedEmailDialogProps) {
+  const { colors } = useAppTheme();
   const { showAlert } = useAlertDialog();
   const { role: callerRole } = useAuth();
   const [email, setEmail] = useState('');
@@ -170,14 +172,14 @@ export function AddApprovedEmailDialog({
             <Button
               disabled={isSubmitting}
               onPress={handleSubmit}
-              className="flex-1 flex-row items-center justify-center gap-1.5 bg-emerald-500 active:bg-emerald-600"
+              className="flex-1 flex-row items-center justify-center gap-1.5"
             >
               {isSubmitting ? (
-                <ActivityIndicator size="small" color="#000000" />
+                <ActivityIndicator size="small" color={colors.primaryForeground} />
               ) : (
-                <UserPlus size={15} color="#000000" />
+                <UserPlus size={15} color={colors.primaryForeground} />
               )}
-              <Text className="font-bold text-black">Approve</Text>
+              <Text className="font-bold">Approve</Text>
             </Button>
           </DialogFooter>
         </Animated.View>

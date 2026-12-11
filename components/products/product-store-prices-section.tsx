@@ -2,6 +2,7 @@ import { Lock, Plus } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import { useAppTheme } from '@/context/theme-context';
 import { EnrichedPriceEntry, formatUpdatedDate } from '@/lib/product-pricing';
 
 export type ProductStorePricesSectionProps = {
@@ -23,6 +24,7 @@ export function ProductStorePricesSection({
   isAuthenticated,
   onPressAddPrice,
 }: ProductStorePricesSectionProps) {
+  const { colors } = useAppTheme();
   return (
     <View className="gap-1.5">
       <View className="flex-row items-center justify-between">
@@ -35,14 +37,14 @@ export function ProductStorePricesSection({
           className="flex-row items-center gap-1 rounded-full bg-secondary px-2.5 py-1 active:opacity-75"
         >
           {canEdit ? (
-            <Plus size={13} color="#10b981" />
+            <Plus size={13} color={colors.brandText} />
           ) : (
-            <Lock size={12} color="#71717a" />
+            <Lock size={12} color={colors.mutedForeground} />
           )}
           <Text
             className={
               canEdit
-                ? 'text-xs font-semibold text-emerald-500'
+                ? 'text-xs font-semibold text-brand-text'
                 : 'text-xs font-semibold text-muted-foreground'
             }
           >
@@ -73,7 +75,7 @@ export function ProductStorePricesSection({
                 key={`${entry.vendorId}-${entry.packCount}-${index}`}
                 className={`flex-row items-center justify-between rounded-xl border px-3.5 py-2.5 ${
                   isBest
-                    ? 'border-emerald-500/30 bg-emerald-500/10'
+                    ? 'border-primary/30 bg-primary/10'
                     : 'border-border/60 bg-secondary/50'
                 }`}
               >
@@ -90,8 +92,8 @@ export function ProductStorePricesSection({
                       </View>
                     )}
                     {isBest && (
-                      <View className="rounded-full bg-emerald-500/20 px-2 py-0">
-                        <Text className="text-[10px] font-bold text-emerald-500">
+                      <View className="rounded-full bg-primary/20 px-2 py-0">
+                        <Text className="text-[10px] font-bold text-brand-text">
                           Best
                         </Text>
                       </View>
@@ -121,7 +123,7 @@ export function ProductStorePricesSection({
                 <View className="shrink-0 items-end">
                   <Text
                     className={`font-mono text-base font-extrabold ${
-                      isBest ? 'text-emerald-500' : 'text-foreground'
+                      isBest ? 'text-brand-text' : 'text-foreground'
                     }`}
                   >
                     ₱{entry.price.toFixed(2)}

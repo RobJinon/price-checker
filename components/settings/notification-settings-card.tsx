@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
+import { useAppTheme } from '@/context/theme-context';
 import { PushPermissionStatus } from '@/hooks/use-push-notifications';
 
 export type NotificationSettingsCardProps = {
@@ -25,6 +26,7 @@ export function NotificationSettingsCard({
   onTogglePushEnabled,
   onRetryRegistration,
 }: NotificationSettingsCardProps) {
+  const { colors } = useAppTheme();
   const isUnsupported = permissionStatus === 'unsupported';
   const isDenied = permissionStatus === 'denied';
   const isActive = permissionStatus === 'granted' && isPushEnabled;
@@ -42,13 +44,13 @@ export function NotificationSettingsCard({
       <View className="flex-row items-center gap-3">
         <View
           className={`h-10 w-10 items-center justify-center rounded-full ${
-            isActive ? 'bg-emerald-500/15' : 'bg-secondary'
+            isActive ? 'bg-primary/15' : 'bg-secondary'
           }`}
         >
           {isActive ? (
-            <Bell size={18} color="#10b981" />
+            <Bell size={18} color={colors.brandText} />
           ) : (
-            <BellOff size={18} color="#71717a" />
+            <BellOff size={18} color={colors.mutedForeground} />
           )}
         </View>
 
@@ -62,7 +64,7 @@ export function NotificationSettingsCard({
         </View>
 
         {isUpdating || isRegistering ? (
-          <ActivityIndicator size="small" color="#10b981" />
+          <ActivityIndicator size="small" color={colors.brandText} />
         ) : (
           <Switch
             checked={isActive}

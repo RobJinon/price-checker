@@ -27,6 +27,7 @@ import {
   normalizeDbWeightUnit,
   WeightUnit,
 } from '@/context/cart-context';
+import { useAppTheme } from '@/context/theme-context';
 import { Product } from '@/data/mock-products';
 
 const WEIGHT_UNITS: WeightUnit[] = ['kg', 'g', 'L', 'mL'];
@@ -65,6 +66,7 @@ export function CartItemCard({
   onUpdateQuantity,
   onRemove,
 }: CartItemCardProps) {
+  const { colors } = useAppTheme();
   const { unitPrice, packCount, isStoreMatch, isOverridden } = priceInfo;
   const subtotal = unitPrice * item.quantity;
   const step =
@@ -124,7 +126,7 @@ export function CartItemCard({
           }
           className={`gap-3 rounded-2xl border bg-card p-3.5 ${
             isSelectionMode && isChecked
-              ? 'border-emerald-500 bg-emerald-500/5'
+              ? 'border-primary bg-primary/5'
               : 'border-border'
           }`}
         >
@@ -141,9 +143,9 @@ export function CartItemCard({
                   hitSlop={8}
                 >
                   {isChecked ? (
-                    <CheckSquare size={20} color="#10b981" />
+                    <CheckSquare size={20} color={colors.brandText} />
                   ) : (
-                    <Square size={20} color="#71717a" />
+                    <Square size={20} color={colors.mutedForeground} />
                   )}
                 </Pressable>
               </Animated.View>
@@ -171,7 +173,7 @@ export function CartItemCard({
                   </>
                 ) : (
                   <>
-                    <Text className="text-xs font-medium text-emerald-500">
+                    <Text className="text-xs font-medium text-brand-text">
                       ₱{unitPrice.toFixed(2)}
                       {item.mode === 'weight' ? ` / ${item.unit}` : ' each'}
                     </Text>
@@ -216,7 +218,7 @@ export function CartItemCard({
               >
                 <ShoppingBag
                   size={12}
-                  color={item.mode === 'qty' ? '#10b981' : '#71717a'}
+                  color={item.mode === 'qty' ? colors.brandText : colors.mutedForeground}
                 />
                 <Text
                   className={`text-xs font-medium ${
@@ -237,7 +239,7 @@ export function CartItemCard({
               >
                 <Scale
                   size={12}
-                  color={item.mode === 'weight' ? '#10b981' : '#71717a'}
+                  color={item.mode === 'weight' ? colors.brandText : colors.mutedForeground}
                 />
                 <Text
                   className={`text-xs font-medium ${
@@ -262,14 +264,14 @@ export function CartItemCard({
                     }
                     className={`rounded-md border px-2 py-0.5 ${
                       item.unit === unitOption
-                        ? 'border-emerald-500 bg-emerald-500/15'
+                        ? 'border-primary bg-primary/15'
                         : 'border-border bg-background'
                     }`}
                   >
                     <Text
                       className={`text-xs font-semibold ${
                         item.unit === unitOption
-                          ? 'text-emerald-400'
+                          ? 'text-brand-text'
                           : 'text-muted-foreground'
                       }`}
                     >

@@ -50,8 +50,8 @@ export function ProductDialogHeader({
           )}
 
           {headerEntry && (
-            <View className="flex-row flex-wrap items-center justify-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1">
-              <Text className="text-xl font-extrabold text-emerald-500">
+            <View className="flex-row flex-wrap items-center justify-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1">
+              <Text className="text-xl font-extrabold text-brand-text">
                 ₱{headerEntry.price.toFixed(2)}
               </Text>
               <Text className="text-xs text-muted-foreground">

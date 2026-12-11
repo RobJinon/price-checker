@@ -10,6 +10,7 @@ import { AddProductForm } from '@/components/scanner/add-product-form';
 import { AddVendorPriceForm } from '@/components/scanner/add-vendor-price-form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import {
   Dialog,
   DialogContent,
@@ -197,15 +198,15 @@ export function ScannedProductDialog({
                   <Text>Scan Again</Text>
                 </Button>
                 <Button
-                  className="flex-1 flex-row items-center justify-center gap-2 bg-emerald-500 active:bg-emerald-600"
+                  className="flex-1 flex-row items-center justify-center gap-2"
                   onPress={() => {
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     addToCart(liveProduct);
                     onClose();
                   }}
                 >
-                  <ShoppingCart size={16} color="#000" />
-                  <Text className="font-bold text-black">Add to Cart</Text>
+                  <Icon as={ShoppingCart} size={16} />
+                  <Text className="font-bold">Add to Cart</Text>
                 </Button>
               </DialogFooter>
             </>

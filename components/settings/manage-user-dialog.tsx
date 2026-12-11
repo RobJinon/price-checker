@@ -29,6 +29,7 @@ import {
   UserAccessStatus,
   UserRole,
 } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import { useKeyboardDialogOffset } from '@/hooks/use-keyboard-dialog-offset';
 import {
   canAssignRole,
@@ -49,6 +50,7 @@ export function ManageUserDialog({
   onClose,
   onUpdated,
 }: ManageUserDialogProps) {
+  const { colors } = useAppTheme();
   const { showAlert, showConfirm } = useAlertDialog();
   const { user: currentUser, role: callerRole } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>('editor');
@@ -243,7 +245,7 @@ export function ManageUserDialog({
                   {/* Role Selector */}
                   <View className="gap-2">
                     <View className="flex-row items-center gap-1.5">
-                      <Shield size={14} color="#10b981" />
+                      <Shield size={14} color={colors.brandText} />
                       <Label>Assign Role</Label>
                     </View>
 
@@ -296,14 +298,14 @@ export function ManageUserDialog({
               <Button
                 disabled={isSubmitting}
                 onPress={() => void runAccessUpdate('approved', selectedRole)}
-                className="flex-1 flex-row items-center justify-center gap-1.5 bg-emerald-500 active:bg-emerald-600"
+                className="flex-1 flex-row items-center justify-center gap-1.5"
               >
                 {isSubmitting ? (
-                  <ActivityIndicator size="small" color="#000000" />
+                  <ActivityIndicator size="small" color={colors.primaryForeground} />
                 ) : (
-                  <UserCheck size={15} color="#000000" />
+                  <UserCheck size={15} color={colors.primaryForeground} />
                 )}
-                <Text className="font-bold text-black">
+                <Text className="font-bold">
                   {targetUser.status === 'approved'
                     ? 'Save Role'
                     : targetUser.status === 'banned'

@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { ROLE_OPTIONS, UserRole } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 
 export type RoleOption = {
   value: UserRole;
@@ -26,6 +27,7 @@ export function RoleSelector({
   isRoleAllowed,
   disabled = false,
 }: RoleSelectorProps) {
+  const { colors } = useAppTheme();
   return (
     <View className="gap-2">
       {options.map((option) => {
@@ -41,19 +43,19 @@ export function RoleSelector({
             }}
             className={`rounded-xl border px-3.5 py-2.5 ${
               selected
-                ? 'border-emerald-500 bg-emerald-500/10'
+                ? 'border-primary bg-primary/10'
                 : 'border-border bg-card'
             } ${!allowed ? 'opacity-40' : 'active:opacity-80'}`}
           >
             <View className="flex-row items-center justify-between">
               <Text
                 className={`text-sm font-semibold ${
-                  selected ? 'text-emerald-500' : 'text-foreground'
+                  selected ? 'text-brand-text' : 'text-foreground'
                 }`}
               >
                 {option.label}
               </Text>
-              {selected && <CheckCircle2 size={16} color="#10b981" />}
+              {selected && <CheckCircle2 size={16} color={colors.brandText} />}
             </View>
             <Text className="mt-0.5 text-xs text-muted-foreground">
               {option.description}

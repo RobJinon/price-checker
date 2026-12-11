@@ -22,6 +22,7 @@ import { Text } from '@/components/ui/text';
 import { useAlertDialog } from '@/context/alert-dialog-context';
 import { useAuth } from '@/context/auth-context';
 import { useNotifications } from '@/context/notifications-context';
+import { useAppTheme } from '@/context/theme-context';
 import {
   countUsersByStatus,
   filterManagedUsers,
@@ -40,6 +41,7 @@ function resolveInitialFilter(raw?: string | string[]): UserStatusFilter {
 
 export default function UserManagementScreen() {
   const router = useRouter();
+  const { colors } = useAppTheme();
   const { filter: routeFilter } = useLocalSearchParams<{ filter?: string | string[] }>();
   const { showAlert } = useAlertDialog();
   const { user: currentUser, canManageUsers } = useAuth();
@@ -210,7 +212,7 @@ export default function UserManagementScreen() {
       {/* Users List */}
       {isLoading ? (
         <View className="flex-1 items-center justify-center gap-2">
-          <ActivityIndicator size="large" color="#10b981" />
+          <ActivityIndicator size="large" color={colors.brandText} />
           <Text className="text-xs text-muted-foreground">Loading users...</Text>
         </View>
       ) : loadError ? (

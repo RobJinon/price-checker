@@ -9,6 +9,7 @@ import ReanimatedSwipeable, {
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import { Vendor, VENDOR_CATEGORIES } from '@/data/mock-vendors';
 
 type VendorCardProps = {
@@ -28,6 +29,7 @@ export function VendorCard({
   onEdit,
   onDelete,
 }: VendorCardProps) {
+  const { colors } = useAppTheme();
   const { canEdit, canDeleteVendor } = useAuth();
   const swipeableRef = useRef<SwipeableMethods>(null);
   const swipeEnabled = canEdit && !readOnly;
@@ -106,7 +108,7 @@ export function VendorCard({
           <View className="flex-1 flex-col gap-1">
             {Boolean(vendor.location) && (
               <View className="flex-row items-center gap-1.5">
-                <MapPin size={13} color="#10b981" />
+                <MapPin size={13} color={colors.brandText} />
                 <Text className="flex-1 text-xs font-medium text-muted-foreground" numberOfLines={1}>
                   {vendor.location}
                 </Text>
