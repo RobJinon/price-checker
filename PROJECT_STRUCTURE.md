@@ -104,6 +104,7 @@ Reusable business widgets shared across multiple feature domains:
 | :--- | :--- | :--- |
 | `components/screen-header.tsx` | Unified Mix B screen header (themed icon tile / back button + uppercase stat eyebrow + bold title + right action slot) | All 5 tab screens (`cart-header`, `products`, `index`, `stores-header`, `settings/index`) & Settings sub-pages (`settings/users`, `settings/theme`) |
 | `components/unit-select.tsx` | Grouped unit picker (Weight / Volume / Count & Packaging) | `manual-add-product-dialog`, `add-product-form` |
+| `components/vendor-avatar.tsx` | Rounded-square store logo/picture avatar (`expo-image`, `contain` + padding on white backing) with themed store-initials fallback (`xs`/`sm`/`md`/`lg`) | `vendor-card`, `vendor-form-dialog`, `active-store-banner`, `store-picker-dialog`, `cart-total-footer`, `cart-context`, `product-store-prices-section`, `vendor-input` |
 | `components/vendor-category-select.tsx` | Store category selector (`VENDOR_CATEGORIES`) | `vendor-input`, store forms |
 | `components/vendor-input.tsx` | Store autocomplete + inline quick-create category/location fields | `manual-add-product-dialog`, `add-product-form` |
 
@@ -139,7 +140,7 @@ Each context exports `<Domain>Provider` and a strict `use<Domain>()` hook that t
 | `context/alert-dialog-context.tsx` | `useAlertDialog()` | Imperative global `showAlert()` and `showConfirm()` dialogs (supports async `onConfirm` with loading spinner). |
 | `context/auth-context.tsx` | `useAuth()` | Supabase Google OAuth (`expo-web-browser` + PKCE + variant redirect URI), session restoration, `get_my_access` RPC check + deleted-user validation, role hierarchy constants (`UserRole`, `ROLE_RANK`, `ROLE_OPTIONS`, `formatRoleLabel`), derived permissions (`isAuthenticated`, `isApproved`, `isBanned`, `canEdit`, `canDeleteProduct`, `canDeleteVendor`, `canManageUsers`), `requireAuth()`, `signInWithGoogle()`, `signOut()`, `handleAccountRevoked()`, `registerBeforeSignOut()`. |
 | `context/notifications-context.tsx` | `useNotifications()` | Push token registration/cleanup for all signed-in non-banned users (`upsert_my_push_token` / `delete_my_push_token`), per-device new-user push alert toggle, live `pendingUsersCount` + Supabase Realtime updates for managers and personal account lifecycle events (`approved`, `role_changed`, `unapproved`, `banned`, `unbanned`, `deleted`), plus notification tap deep-linking. |
-| `context/products-context.tsx` | `useProducts()` | Supabase fetch & CRUD for `vendors`, `products`, and `product_prices`; local state sync; auth & role assertions (`assertAuthenticated`, `canDeleteProduct`, `canDeleteVendor`). |
+| `context/products-context.tsx` | `useProducts()` | Supabase fetch & CRUD for `vendors` (including logo upload/cleanup via Storage), `products`, and `product_prices`; local state sync; auth & role assertions (`assertAuthenticated`, `canDeleteProduct`, `canDeleteVendor`). |
 | `context/cart-context.tsx` | `useCart()` | In-memory shopping cart (`items`, `selectedVendorId`, qty/weight conversion helpers, pack-size resolution, `totalAmount`, `totalItemsCount`) + global store-picker / pack-option prompt dialog. |
 
 **Rule of thumb:** Put state in `context/` only when multiple tabs/screens or the tab bar need it (like `totalItemsCount` for the Cart badge, or auth/role status). Keep screen-local UI state (search text, selected modal item) inside the screen or dialog component.
@@ -152,9 +153,9 @@ Strict separation of concerns across supporting folders:
 
 | Folder | What Belongs Here | Current Files |
 | :--- | :--- | :--- |
-| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts` |
+| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`, `use-vendor-logo-picker.ts` |
 | `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts` (`cn`) |
-| `services/` | External HTTP/third-party API wrappers with response normalization and caching | `openFoodFacts.ts` (Open Food Facts v3 lookup + in-memory `Map` cache) |
+| `services/` | External HTTP/third-party API & storage wrappers with response normalization and caching | `openFoodFacts.ts` (Open Food Facts v3 lookup + in-memory `Map` cache), `vendor-logo-storage.ts` (Supabase `vendor-logos` Storage upload & best-effort cleanup) |
 | `utils/` | Core app infrastructure singletons | `supabase.ts` (`supabase` client with `AsyncStorage`, PKCE, and `AppState` token auto-refresh) |
 | `constants/` | Static option lists, enums, lookup maps, and parsers | `product-units.ts` (`PRODUCT_UNITS`, `PRODUCT_UNIT_SECTIONS`, `parseOpenFoodFactsQuantity`), `themes.ts` (`THEME_PRESETS`, `THEME_MODE_OPTIONS`, `SURFACE_STYLE_OPTIONS`, `DEFAULT_THEME_PREFERENCES`) |
 | `data/` | Shared core domain types and legacy mock/seed arrays | `mock-products.ts` (`Product`, `VendorPrice`), `mock-vendors.ts` (`Vendor`, `VendorCategory`, `VENDOR_CATEGORIES`) |
@@ -166,12 +167,14 @@ Strict separation of concerns across supporting folders:
 Backend SQL scripts and Edge Functions live in `supabase/`:
 - `supabase/user_roles_and_approval.sql` — role hierarchy, approval status, and admin user management RPCs
 - `supabase/notifications.sql` — push token storage, unified notification events, Realtime policies, and signup / account-lifecycle / deletion triggers
+- `supabase/vendor_logos.sql` — `public.vendors.logo_url` column + URL format check, public `vendor-logos` Storage bucket (2 MB, JPEG/PNG/WebP), and `storage.objects` RLS policies (`public.is_approved_user()`)
 - `supabase/functions/dispatch-notification/index.ts` — Database Webhook handler sending Gmail SMTP emails (with manager BCC on role/moderation changes) & Expo Push notifications
 
-### Database Tables
+### Database Tables & Storage
 - **Catalog:** `public.vendors`, `public.products`, `public.product_prices`
 - **Access Control:** `public.approved_users` (`email`, `role`, `status`, `note`, `updated_at`, `updated_by`) joined against `auth.users` on `lower(email)`.
 - **Notifications:** `public.user_push_tokens` (per-device Expo Push Tokens) and `public.notification_events` (`'new_user_signup'`, `'user_approved'`, `'user_role_changed'`, `'user_unapproved'`, `'user_banned'`, `'user_unbanned'`, `'user_deleted'` events with `previous_role` and `metadata`).
+- **Storage:** Public `vendor-logos` bucket (`<vendorId>/<timestamp>.<ext>`) for cache-busted store logos and storefront photos.
 
 ### Role & Permission Model
 | Role | Rank | Capabilities |
@@ -220,6 +223,9 @@ Backend SQL scripts and Edge Functions live in `supabase/`:
    - Use semantic theme tokens (`bg-primary`, `text-primary-foreground`, `text-brand-text`, `border-primary`) and `useAppTheme().colors` for brand accents instead of hardcoded `emerald` / `#10b981`. Keep semantic status/role indicators (`Approved`, `Pending`, `Banned`, role badges) fixed so statuses remain unambiguous across custom themes.
    - Wrap Lucide icons inside `<Button>` with `<Icon as={...} />` from `@/components/ui/icon` so they inherit `TextClassContext` (`text-primary-foreground`) in both light and dark modes.
    - `AppThemeProvider` must stay above `PortalHost` and always pass NativeWind `vars(...)` from the initial render so dialogs/portals inherit live variables without remounting. Keep `tailwind.config.js` `content` scanning `app`, `components`, `context`, and `lib`.
+9. **Vendor Logos & `expo-image`:**
+   - Always use `<VendorAvatar />` (`components/vendor-avatar.tsx`), which sizes `expo-image` via `style={{ width: '100%', height: '100%' }}` inside a NativeWind wrapper (avoiding NativeWind v4 `className` interop quirks), uses `contentFit="contain"` + padding on `bg-white` so dark/transparent brand wordmarks remain unclipped and legible in dark mode, and falls back to store initials (`getVendorInitials`).
+   - Process uploads through `hooks/use-vendor-logo-picker.ts` (`ImageManipulator.manipulate()`, max 512px, preserving PNG transparency for gallery logos) and `services/vendor-logo-storage.ts` (cache-busted paths + safe external-URL exclusion on cleanup).
 
 ---
 
