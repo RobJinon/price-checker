@@ -11,6 +11,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -56,23 +57,28 @@ const ThemeContext = createContext<AppThemeContextValue | null>(null);
 export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const { colorScheme: nwColorScheme, setColorScheme } = useNativeWindColorScheme();
   const rnColorScheme = useRNColorScheme();
+  // NativeWind's useColorScheme() returns a new setColorScheme function every render;
+  // keep it in a ref so mount/sync effects never re-run on unrelated renders.
+  const setColorSchemeRef = useRef(setColorScheme);
+  setColorSchemeRef.current = setColorScheme;
 
   const [preferences, setPreferences] = useState<ThemePreferences>(
     DEFAULT_THEME_PREFERENCES
   );
   const [isHydrated, setIsHydrated] = useState(false);
+  const hasUserEditedRef = useRef(false);
 
-  // Hydrate persisted theme preferences from AsyncStorage on mount.
+  // Hydrate persisted theme preferences from AsyncStorage once on mount.
   useEffect(() => {
     let isMounted = true;
     void (async () => {
       try {
         const raw = await AsyncStorage.getItem(THEME_STORAGE_KEY);
-        if (!isMounted) return;
+        if (!isMounted || hasUserEditedRef.current) return;
         if (raw) {
           const parsed = parseThemePreferences(JSON.parse(raw));
           setPreferences(parsed);
-          setColorScheme(parsed.mode);
+          setColorSchemeRef.current(parsed.mode);
         }
       } catch (error) {
         console.warn('Failed to load theme preferences:', error);
@@ -84,17 +90,17 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     return () => {
       isMounted = false;
     };
-  }, [setColorScheme]);
+  }, []);
 
   // Keep NativeWind colorScheme in sync with the selected appearance mode.
   useEffect(() => {
     if (!isHydrated) return;
-    setColorScheme(preferences.mode);
-  }, [isHydrated, preferences.mode, setColorScheme]);
+    setColorSchemeRef.current(preferences.mode);
+  }, [isHydrated, preferences.mode]);
 
   // Persist theme preferences with a short debounce so color slider drags don't thrash storage.
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || !hasUserEditedRef.current) return;
     const timer = setTimeout(() => {
       void AsyncStorage.setItem(
         THEME_STORAGE_KEY,
@@ -136,10 +142,12 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   }, [palette.colors.background]);
 
   const setMode = useCallback((mode: ThemeMode) => {
+    hasUserEditedRef.current = true;
     setPreferences((prev) => (prev.mode === mode ? prev : { ...prev, mode }));
   }, []);
 
   const setPreset = useCallback((presetId: PresetAccentId) => {
+    hasUserEditedRef.current = true;
     setPreferences((prev) =>
       prev.presetId === presetId ? prev : { ...prev, presetId }
     );
@@ -148,6 +156,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const setCustomHex = useCallback((hex: string) => {
     const normalized = normalizeHex(hex);
     if (!normalized) return;
+    hasUserEditedRef.current = true;
     setPreferences((prev) =>
       prev.presetId === 'custom' && prev.customHex === normalized
         ? prev
@@ -156,12 +165,14 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setSurfaceStyle = useCallback((surfaceStyle: SurfaceStyle) => {
+    hasUserEditedRef.current = true;
     setPreferences((prev) =>
       prev.surfaceStyle === surfaceStyle ? prev : { ...prev, surfaceStyle }
     );
   }, []);
 
   const resetTheme = useCallback(() => {
+    hasUserEditedRef.current = true;
     setPreferences({ ...DEFAULT_THEME_PREFERENCES });
   }, []);
 
