@@ -36,9 +36,15 @@ export function getUserStatusBadgeStyle(status: UserAccessStatus): {
 export function getRoleBadgeStyle(role: UserRole): { bg: string; text: string } {
   switch (role) {
     case 'owner':
-      return { bg: 'bg-purple-500/15', text: 'text-purple-500' };
+      return {
+        bg: 'bg-purple-500/15 dark:bg-purple-500/20',
+        text: 'text-purple-600 dark:text-purple-400',
+      };
     case 'developer':
-      return { bg: 'bg-sky-500/15', text: 'text-sky-500' };
+      return {
+        bg: 'bg-sky-500/15 dark:bg-sky-500/20',
+        text: 'text-sky-600 dark:text-sky-400',
+      };
     case 'admin':
       return { bg: 'bg-emerald-500/15', text: 'text-emerald-500' };
     default:
