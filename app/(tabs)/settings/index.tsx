@@ -46,7 +46,7 @@ export default function SettingsScreen() {
     togglePushEnabled,
     retryPushRegistration,
   } = useNotifications();
-  const { preferences, accentHex, colors } = useAppTheme();
+  const { preferences, isMonochrome, accentHex, colors } = useAppTheme();
 
   const activeColorLabel =
     preferences.presetId === 'custom'
@@ -62,7 +62,9 @@ export default function SettingsScreen() {
     preferences.surfaceStyle === 'amoled'
       ? 'AMOLED'
       : preferences.surfaceStyle === 'tinted'
-        ? 'Tinted'
+        ? isMonochrome
+          ? 'Tinted'
+          : `Tinted (${preferences.tintIntensity}%)`
         : 'Neutral';
 
   useFocusEffect(

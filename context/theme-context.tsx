@@ -22,6 +22,8 @@ import {
 
 import {
   DEFAULT_THEME_PREFERENCES,
+  MAX_TINT_INTENSITY,
+  MIN_TINT_INTENSITY,
   PresetAccentId,
   SurfaceStyle,
   THEME_STORAGE_KEY,
@@ -49,6 +51,7 @@ type AppThemeContextValue = {
   setPreset: (presetId: PresetAccentId) => void;
   setCustomHex: (hex: string) => void;
   setSurfaceStyle: (surfaceStyle: SurfaceStyle) => void;
+  setTintIntensity: (tintIntensity: number) => void;
   resetTheme: () => void;
 };
 
@@ -171,6 +174,16 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const setTintIntensity = useCallback((tintIntensity: number) => {
+    const clamped = Math.round(
+      Math.min(MAX_TINT_INTENSITY, Math.max(MIN_TINT_INTENSITY, tintIntensity))
+    );
+    hasUserEditedRef.current = true;
+    setPreferences((prev) =>
+      prev.tintIntensity === clamped ? prev : { ...prev, tintIntensity: clamped }
+    );
+  }, []);
+
   const resetTheme = useCallback(() => {
     hasUserEditedRef.current = true;
     setPreferences({ ...DEFAULT_THEME_PREFERENCES });
@@ -190,6 +203,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
       setPreset,
       setCustomHex,
       setSurfaceStyle,
+      setTintIntensity,
       resetTheme,
     }),
     [
@@ -205,6 +219,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
       setPreset,
       setCustomHex,
       setSurfaceStyle,
+      setTintIntensity,
       resetTheme,
     ]
   );

@@ -14,17 +14,28 @@ import { resolveThemePalette } from '@/lib/theme-helpers';
 export type ThemePreviewCardProps = {
   /** Optional unsaved draft hex from the custom color picker to preview locally without re-rendering the whole app. */
   previewHex?: string | null;
+  /** Optional live tint intensity while dragging the Tinted intensity slider. */
+  previewTintIntensity?: number | null;
 };
 
-export function ThemePreviewCard({ previewHex }: ThemePreviewCardProps) {
+export function ThemePreviewCard({
+  previewHex,
+  previewTintIntensity,
+}: ThemePreviewCardProps) {
   const { preferences, colorScheme } = useAppTheme();
 
   const palette = useMemo(() => {
-    const effectivePrefs = previewHex
-      ? { ...preferences, presetId: 'custom' as const, customHex: previewHex }
-      : preferences;
+    const effectivePrefs = {
+      ...preferences,
+      ...(previewHex
+        ? { presetId: 'custom' as const, customHex: previewHex }
+        : {}),
+      ...(previewTintIntensity !== null && previewTintIntensity !== undefined
+        ? { tintIntensity: previewTintIntensity }
+        : {}),
+    };
     return resolveThemePalette(effectivePrefs, colorScheme);
-  }, [preferences, previewHex, colorScheme]);
+  }, [preferences, previewHex, previewTintIntensity, colorScheme]);
 
   // Always pass vars() from initial render so NativeWind never remounts this subtree.
   const previewVarsStyle = useMemo(() => vars(palette.cssVars), [palette.cssVars]);
