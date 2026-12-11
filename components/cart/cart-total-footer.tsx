@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
+import { VendorAvatar } from '@/components/vendor-avatar';
 import { Vendor } from '@/data/mock-vendors';
 
 export type CartTotalFooterProps = {
@@ -17,7 +18,7 @@ export function CartTotalFooter({
 }: CartTotalFooterProps) {
   return (
     <View className="border-t border-border bg-card px-4 py-3.5">
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between gap-3">
         <View>
           <Text className="text-xs text-muted-foreground">
             Estimated Total ({totalItemsCount}{' '}
@@ -28,11 +29,30 @@ export function CartTotalFooter({
           </Text>
         </View>
 
-        <Badge variant="secondary" className="rounded-full px-3 py-1.5">
-          <Text className="text-xs font-semibold text-foreground">
-            {activeVendor ? activeVendor.name : 'No Store Selected'}
-          </Text>
-        </Badge>
+        {activeVendor ? (
+          <Badge
+            variant="secondary"
+            className="max-w-[55%] flex-row items-center gap-1.5 rounded-full py-1 pl-1.5 pr-3"
+          >
+            <VendorAvatar
+              name={activeVendor.name}
+              logoUrl={activeVendor.logoUrl}
+              size="xs"
+            />
+            <Text
+              numberOfLines={1}
+              className="shrink text-xs font-semibold text-foreground"
+            >
+              {activeVendor.name}
+            </Text>
+          </Badge>
+        ) : (
+          <Badge variant="secondary" className="rounded-full px-3 py-1.5">
+            <Text className="text-xs font-semibold text-foreground">
+              No Store Selected
+            </Text>
+          </Badge>
+        )}
       </View>
     </View>
   );

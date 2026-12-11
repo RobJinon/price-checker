@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Text } from '@/components/ui/text';
+import { VendorAvatar } from '@/components/vendor-avatar';
 import { useProducts } from '@/context/products-context';
 import { useAppTheme } from '@/context/theme-context';
 import { Product } from '@/data/mock-products';
@@ -141,6 +142,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [pendingPackSelect, setPendingPackSelect] = useState<PendingPackSelect | null>(null);
 
   const activePrompt = pendingAdd || pendingPackSelect;
+  const pendingPackVendor = pendingPackSelect
+    ? vendors.find((v) => v.id === pendingPackSelect.vendorId)
+    : undefined;
 
   const closePrompt = (onFinished?: () => void) => {
     setPendingAdd(null);
@@ -472,14 +476,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             {pendingPackSelect ? (
               <>
                 <DialogHeader>
-                  <View className="flex-row items-center gap-2 pr-6">
-                    <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
-                      <Store size={16} color={colors.brandText} />
-                    </View>
+                  <View className="flex-row items-center gap-2.5 pr-6">
+                    {pendingPackVendor ? (
+                      <VendorAvatar
+                        name={pendingPackVendor.name}
+                        logoUrl={pendingPackVendor.logoUrl}
+                        size="sm"
+                      />
+                    ) : (
+                      <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
+                        <Store size={16} color={colors.brandText} />
+                      </View>
+                    )}
                     <DialogTitle>Choose Pack Option</DialogTitle>
                   </View>
                   <DialogDescription numberOfLines={2}>
-                    This store sells{' '}
+                    {pendingPackVendor ? pendingPackVendor.name : 'This store'} sells{' '}
                     <Text className="text-xs font-semibold text-foreground">
                       {pendingPackSelect.product.name}
                     </Text>{' '}
@@ -552,21 +564,34 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                         <Pressable
                           key={vendor.id}
                           onPress={() => handleConfirmVendorForPending(vendor.id)}
-                          className="flex-row items-center justify-between rounded-xl border border-border bg-card px-4 py-3 active:border-primary active:bg-primary/10"
+                          className="flex-row items-center justify-between rounded-xl border border-border bg-card px-3 py-2.5 active:border-primary active:bg-primary/10"
                         >
-                          <View className="flex-1 pr-3">
-                            <Text className="text-sm font-semibold text-foreground">
-                              {vendor.name}
-                            </Text>
-                            {Boolean(vendor.location) && (
-                              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                                {vendor.location}
+                          <View className="flex-1 flex-row items-center gap-3 pr-3">
+                            <VendorAvatar
+                              name={vendor.name}
+                              logoUrl={vendor.logoUrl}
+                              size="md"
+                            />
+                            <View className="flex-1">
+                              <Text
+                                numberOfLines={1}
+                                className="text-sm font-semibold text-foreground"
+                              >
+                                {vendor.name}
                               </Text>
-                            )}
+                              {Boolean(vendor.location) && (
+                                <Text
+                                  className="text-xs text-muted-foreground"
+                                  numberOfLines={1}
+                                >
+                                  {vendor.location}
+                                </Text>
+                              )}
+                            </View>
                           </View>
 
                           {bestPrice ? (
-                            <Badge className="bg-primary/15">
+                            <Badge className="shrink-0 bg-primary/15">
                               <Text className="text-xs font-bold text-brand-text">
                                 {matchingPrices.length > 1
                                   ? `${matchingPrices.length} pack options`
@@ -574,7 +599,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                               </Text>
                             </Badge>
                           ) : (
-                            <Text className="text-xs text-muted-foreground">No price</Text>
+                            <Text className="shrink-0 text-xs text-muted-foreground">
+                              No price
+                            </Text>
                           )}
                         </Pressable>
                       );

@@ -1,9 +1,10 @@
-import { CheckCircle2, MapPin, Plus, Store, X } from 'lucide-react-native';
+import { CheckCircle2, MapPin, Plus, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { VendorAvatar } from '@/components/vendor-avatar';
 import { VendorCategorySelect } from '@/components/vendor-category-select';
 import { useAppTheme } from '@/context/theme-context';
 import { Vendor, VENDOR_CATEGORIES, VendorCategory } from '@/data/mock-vendors';
@@ -95,7 +96,11 @@ export function VendorInput({
               className="flex-row items-center justify-between rounded-md px-2.5 py-2 active:bg-secondary"
             >
               <View className="flex-1 flex-row items-center gap-2 pr-2">
-                <Store size={14} color="#9ca3af" />
+                <VendorAvatar
+                  name={item.name}
+                  logoUrl={item.logoUrl}
+                  size="xs"
+                />
                 <View className="flex-1">
                   <Text numberOfLines={1} className="text-sm font-medium text-foreground">
                     {item.name}
@@ -129,8 +134,13 @@ export function VendorInput({
               <Pressable
                 key={existingVendor.id}
                 onPress={() => onChangeVendorName(existingVendor.name)}
-                className="rounded-full border border-border bg-secondary px-2.5 py-1 active:bg-primary"
+                className="flex-row items-center gap-1.5 rounded-full border border-border bg-secondary py-1 pl-1 pr-2.5 active:bg-primary"
               >
+                <VendorAvatar
+                  name={existingVendor.name}
+                  logoUrl={existingVendor.logoUrl}
+                  size="xs"
+                />
                 <Text className="text-xs text-secondary-foreground">
                   {existingVendor.name}
                 </Text>
