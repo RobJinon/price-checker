@@ -199,22 +199,6 @@ export default function SettingsScreen() {
             />
             <ChevronRight size={18} color={colors.mutedForeground} />
           </Pressable>
-
-          <Card className="gap-2 py-5">
-            <CardContent className="flex-row items-center gap-3 px-5">
-              <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary">
-                <Settings size={18} color={colors.mutedForeground} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-sm font-semibold text-foreground">
-                  More Preferences Coming Soon
-                </Text>
-                <Text className="text-xs leading-5 text-muted-foreground">
-                  Default currency and scanner behavior controls will live here.
-                </Text>
-              </View>
-            </CardContent>
-          </Card>
         </View>
 
         {/* Sign Out at bottom of page */}
