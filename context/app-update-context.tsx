@@ -14,7 +14,9 @@ import {
   getUpdateTargetKey,
   isRollbackUpdate,
   normalizeDownloadProgress,
+  type UpdateSizeEstimate,
 } from '@/lib/app-update-helpers';
+import { estimateUpdateSize } from '@/services/app-update-size';
 
 export type { AppUpdateCheckStatus, AppUpdatePhase };
 
@@ -41,6 +43,8 @@ export type AppUpdateContextValue = {
   errorMessage: string | null;
   isRollback: boolean;
   isPreviewMode: boolean;
+  sizeEstimate: UpdateSizeEstimate | null;
+  isEstimatingSize: boolean;
 
   isUpdatesSupported: boolean;
   isChecking: boolean;
@@ -61,7 +65,7 @@ export type AppUpdateContextValue = {
   retryFailedAction: () => Promise<void>;
   openUpdateDialog: () => void;
   dismissPrompt: () => void;
-  startDevPreview: () => void;
+  startDevPreview: (options?: { large?: boolean }) => void;
   startDevErrorPreview: () => void;
 };
 
@@ -76,7 +80,10 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const [dialog, setDialog] = useState<DialogState>(INITIAL_DIALOG);
   const [dismissedTargetKey, setDismissedTargetKey] = useState<string | null>(null);
   const [manualTargetKey, setManualTargetKey] = useState<string | null>(null);
+  const [manualManifest, setManualManifest] = useState<unknown>(null);
   const [manualRollbackFlag, setManualRollbackFlag] = useState(false);
+  const [sizeEstimate, setSizeEstimate] = useState<UpdateSizeEstimate | null>(null);
+  const [isEstimatingSize, setIsEstimatingSize] = useState(false);
   const [isManualChecking, setIsManualChecking] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(
     () => updates.lastCheckForUpdateTimeSinceRestart ?? null
@@ -197,6 +204,7 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
 
         if (result.isAvailable || result.isRollBackToEmbedded) {
           setManualRollbackFlag(Boolean(result.isRollBackToEmbedded));
+          setManualManifest(result.isAvailable ? (result.manifest ?? null) : null);
           setLastCheckStatus('available');
           const manifestId =
             result.isAvailable &&
@@ -213,6 +221,7 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
         } else {
           setManualRollbackFlag(false);
           setManualTargetKey(null);
+          setManualManifest(null);
           setLastCheckStatus('up-to-date');
         }
       } catch (error) {
@@ -374,6 +383,57 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     closeDialog();
   }, [activeTargetKey, closeDialog, dialog.phase, preview]);
 
+  const isRollback = isRollbackUpdate(activeUpdateInfo) || manualRollbackFlag;
+  const incomingManifest =
+    updates.downloadedUpdate?.manifest ??
+    updates.availableUpdate?.manifest ??
+    manualManifest ??
+    null;
+
+  // Estimate update download bytes via lightweight HEAD checks on changed assets.
+  useEffect(() => {
+    if (!isUpdatesSupported || preview.isActive || !incomingManifest || isRollback) {
+      setSizeEstimate(null);
+      setIsEstimatingSize(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsEstimatingSize(true);
+
+    void estimateUpdateSize({
+      updateId: activeTargetKey,
+      incomingManifest,
+      currentManifest: updates.currentlyRunning.manifest ?? Updates.manifest,
+      localAssets: Updates.localAssets,
+      signal: controller.signal,
+    })
+      .then((estimate) => {
+        if (controller.signal.aborted) return;
+        setSizeEstimate(estimate);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.warn('Failed to estimate update size:', error);
+        setSizeEstimate(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsEstimatingSize(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    activeTargetKey,
+    incomingManifest,
+    isRollback,
+    preview.isActive,
+    updates.currentlyRunning.manifest,
+  ]);
+
   const phase = preview.isActive ? preview.phase : dialog.phase;
   const downloadPercent = preview.isActive
     ? preview.downloadPercent
@@ -388,8 +448,10 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
       isDialogOpen: preview.isActive || dialog.open,
       downloadPercent,
       errorMessage: preview.isActive ? preview.errorMessage : dialog.errorMessage,
-      isRollback: isRollbackUpdate(activeUpdateInfo) || manualRollbackFlag,
+      isRollback,
       isPreviewMode: preview.isActive,
+      sizeEstimate: preview.isActive ? preview.sizeEstimate : sizeEstimate,
+      isEstimatingSize: preview.isActive ? false : isEstimatingSize,
       isUpdatesSupported,
       isChecking: isManualChecking || updates.isChecking,
       hasAvailableUpdate: updates.isUpdateAvailable,
@@ -412,7 +474,6 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
       startDevErrorPreview: preview.startError,
     }),
     [
-      activeUpdateInfo,
       checkErrorMessage,
       checkForUpdate,
       dialog.errorMessage,
@@ -420,19 +481,22 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
       dismissPrompt,
       downloadPercent,
       downloadUpdate,
+      isEstimatingSize,
       isManualChecking,
+      isRollback,
       lastCheckStatus,
       lastCheckedAt,
-      manualRollbackFlag,
       openUpdateDialog,
       phase,
       preview.errorMessage,
       preview.isActive,
+      preview.sizeEstimate,
       preview.startError,
       preview.startFlow,
       rawVariant,
       restartToApply,
       retryFailedAction,
+      sizeEstimate,
       updates.currentlyRunning.channel,
       updates.currentlyRunning.isEmbeddedLaunch,
       updates.currentlyRunning.updateId,

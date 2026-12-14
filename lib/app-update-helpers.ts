@@ -23,6 +23,47 @@ export type AppUpdateCheckStatus =
 export const FOREGROUND_CHECK_COOLDOWN_MS = 10 * 60 * 1000;
 
 /**
+ * Threshold above which a Wi-Fi recommendation is shown to mobile-data users (20 MB).
+ */
+export const LARGE_UPDATE_SIZE_BYTES = 20 * 1024 * 1024;
+
+export type UpdateSizeEstimate = {
+  totalBytes: number;
+  changedFilesCount: number;
+  isPartial: boolean;
+};
+
+/**
+ * Formats byte counts into compact B / KB / MB labels for mobile-data clarity.
+ */
+export function formatUpdateBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 KB';
+  }
+  if (bytes < 1024) {
+    return `${Math.max(1, Math.round(bytes))} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * Returns true when an update meets or exceeds the 20 MB Wi-Fi advisory threshold.
+ */
+export function isLargeUpdateSize(totalBytes?: number | null): boolean {
+  return typeof totalBytes === 'number' && totalBytes >= LARGE_UPDATE_SIZE_BYTES;
+}
+
+/**
+ * Formats changed asset count for display inside the update details card.
+ */
+export function formatChangedFilesLabel(count: number): string {
+  return count === 1 ? '1 file changed' : `${count} files changed`;
+}
+
+/**
  * Returns a stable session key identifying an update or rollback directive
  * so dismissing an update prompt can be remembered per update target.
  */
