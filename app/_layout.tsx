@@ -2,7 +2,9 @@ import '@/global.css';
 
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthPromptDialog } from '@/components/auth/auth-prompt-dialog';
+import { AppUpdateDialog } from '@/components/updates/app-update-dialog';
 import { AlertDialogProvider } from '@/context/alert-dialog-context';
+import { AppUpdateProvider } from '@/context/app-update-context';
 import { AuthProvider } from '@/context/auth-context';
 import { CartProvider } from '@/context/cart-context';
 import { NotificationsProvider } from '@/context/notifications-context';
@@ -31,13 +33,16 @@ export default function RootLayout() {
             <NotificationsProvider>
               <ProductsProvider>
                 <CartProvider>
-                  <ThemedStatusBar />
-                  <Stack>
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
-                  </Stack>
-                  <AuthPromptDialog />
-                  <PortalHost />
+                  <AppUpdateProvider>
+                    <ThemedStatusBar />
+                    <Stack>
+                      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                      <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+                    </Stack>
+                    <AuthPromptDialog />
+                    <AppUpdateDialog />
+                    <PortalHost />
+                  </AppUpdateProvider>
                 </CartProvider>
               </ProductsProvider>
             </NotificationsProvider>
