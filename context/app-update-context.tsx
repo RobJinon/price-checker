@@ -1,19 +1,14 @@
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import * as Updates from 'expo-updates';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, type AppStateStatus, Platform } from 'react-native';
 
 import { useAppTheme } from '@/context/theme-context';
+import { useAppUpdatePreview } from '@/hooks/use-app-update-preview';
 import {
+  type AppUpdateCheckStatus,
+  type AppUpdatePhase,
   FOREGROUND_CHECK_COOLDOWN_MS,
   formatUpdateErrorMessage,
   getUpdateTargetKey,
@@ -21,38 +16,34 @@ import {
   normalizeDownloadProgress,
 } from '@/lib/app-update-helpers';
 
-export type AppUpdatePhase =
-  | 'idle'
-  | 'available'
-  | 'downloading'
-  | 'ready'
-  | 'restarting'
-  | 'error';
+export type { AppUpdateCheckStatus, AppUpdatePhase };
 
-export type AppUpdateCheckStatus =
-  | 'idle'
-  | 'up-to-date'
-  | 'available'
-  | 'ready'
-  | 'unavailable'
-  | 'error';
+type FailedAction = 'download' | 'restart' | 'check' | null;
 
-export type AppUpdateFailedAction = 'download' | 'restart' | 'check' | null;
+type DialogState = {
+  open: boolean;
+  phase: AppUpdatePhase;
+  errorMessage: string | null;
+  failedAction: FailedAction;
+};
+
+const INITIAL_DIALOG: DialogState = {
+  open: false,
+  phase: 'idle',
+  errorMessage: null,
+  failedAction: null,
+};
 
 export type AppUpdateContextValue = {
   phase: AppUpdatePhase;
   isDialogOpen: boolean;
-  canDismissDialog: boolean;
   downloadPercent: number | null;
   errorMessage: string | null;
-  lastFailedAction: AppUpdateFailedAction;
   isRollback: boolean;
   isPreviewMode: boolean;
 
   isUpdatesSupported: boolean;
   isChecking: boolean;
-  isManualChecking: boolean;
-  isStartupProcedureRunning: boolean;
   hasAvailableUpdate: boolean;
   hasPendingUpdate: boolean;
   lastCheckedAt: Date | null;
@@ -61,7 +52,6 @@ export type AppUpdateContextValue = {
   appVersion: string;
   appVariant: string | null;
   channel: string | null;
-  runtimeVersion: string | null;
   currentUpdateId: string | null;
   isEmbeddedLaunch: boolean;
 
@@ -76,37 +66,25 @@ export type AppUpdateContextValue = {
 };
 
 const AppUpdateContext = createContext<AppUpdateContextValue | null>(null);
-
-const isUpdatesSupported =
-  !__DEV__ && Platform.OS !== 'web' && Updates.isEnabled;
+const isUpdatesSupported = !__DEV__ && Platform.OS !== 'web' && Updates.isEnabled;
 
 export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const { colors } = useAppTheme();
   const updates = Updates.useUpdates();
+  const preview = useAppUpdatePreview();
 
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [phase, setPhase] = useState<AppUpdatePhase>('idle');
-  const [dismissedTargetKey, setDismissedTargetKey] = useState<string | null>(
-    null
-  );
+  const [dialog, setDialog] = useState<DialogState>(INITIAL_DIALOG);
+  const [dismissedTargetKey, setDismissedTargetKey] = useState<string | null>(null);
   const [manualTargetKey, setManualTargetKey] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [lastFailedAction, setLastFailedAction] =
-    useState<AppUpdateFailedAction>(null);
+  const [manualRollbackFlag, setManualRollbackFlag] = useState(false);
   const [isManualChecking, setIsManualChecking] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(
     () => updates.lastCheckForUpdateTimeSinceRestart ?? null
   );
-  const [lastCheckStatus, setLastCheckStatus] =
-    useState<AppUpdateCheckStatus>(() =>
-      isUpdatesSupported ? 'idle' : 'unavailable'
-    );
-  const [checkErrorMessage, setCheckErrorMessage] = useState<string | null>(
-    null
+  const [lastCheckStatus, setLastCheckStatus] = useState<AppUpdateCheckStatus>(() =>
+    isUpdatesSupported ? 'idle' : 'unavailable'
   );
-  const [isPreviewMode, setIsPreviewMode] = useState(false);
-  const [previewProgress, setPreviewProgress] = useState(0);
-  const [manualRollbackFlag, setManualRollbackFlag] = useState(false);
+  const [checkErrorMessage, setCheckErrorMessage] = useState<string | null>(null);
 
   const isCheckingRef = useRef(false);
   const isDownloadingRef = useRef(false);
@@ -116,32 +94,25 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     updates.lastCheckForUpdateTimeSinceRestart?.getTime() ?? 0
   );
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
-  const previewTimersRef = useRef<{
-    interval: ReturnType<typeof setInterval> | null;
-    timeout: ReturnType<typeof setTimeout> | null;
-  }>({ interval: null, timeout: null });
 
-  const clearPreviewTimers = useCallback(() => {
-    if (previewTimersRef.current.interval) {
-      clearInterval(previewTimersRef.current.interval);
-      previewTimersRef.current.interval = null;
-    }
-    if (previewTimersRef.current.timeout) {
-      clearTimeout(previewTimersRef.current.timeout);
-      previewTimersRef.current.timeout = null;
-    }
+  const openPhase = useCallback((phase: AppUpdatePhase) => {
+    setDialog({ open: true, phase, errorMessage: null, failedAction: null });
   }, []);
 
-  useEffect(() => {
-    return () => {
-      clearPreviewTimers();
-    };
-  }, [clearPreviewTimers]);
+  const openError = useCallback((errorMessage: string, failedAction: FailedAction) => {
+    setDialog({ open: true, phase: 'error', errorMessage, failedAction });
+  }, []);
 
-  const activeUpdateInfo =
-    updates.downloadedUpdate ?? updates.availableUpdate ?? null;
+  const closeDialog = useCallback(() => setDialog(INITIAL_DIALOG), []);
+
+  const activeUpdateInfo = updates.downloadedUpdate ?? updates.availableUpdate ?? null;
   const nativeTargetKey = getUpdateTargetKey(activeUpdateInfo);
   const activeTargetKey = nativeTargetKey ?? manualTargetKey;
+  const shouldPromptTarget = useCallback(
+    (targetKey: string | null) =>
+      targetKey === null ? dismissedTargetKey === null : dismissedTargetKey !== targetKey,
+    [dismissedTargetKey]
+  );
 
   useEffect(() => {
     if (!updates.lastCheckForUpdateTimeSinceRestart) return;
@@ -152,61 +123,40 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     );
   }, [updates.lastCheckForUpdateTimeSinceRestart]);
 
-  // React to native expo-updates state transitions (handles both ON_LOAD startup
-  // downloads on existing builds and JS-initiated check/download flows).
+  // Sync native expo-updates state (handles ON_LOAD startup downloads & JS checks).
   useEffect(() => {
-    if (!isUpdatesSupported || isPreviewMode) return;
+    if (!isUpdatesSupported || preview.isActive) return;
 
     if (updates.isUpdatePending) {
       setLastCheckStatus('ready');
-
-      if (phase === 'downloading' || isDownloadingRef.current) {
+      if (dialog.phase === 'downloading' || isDownloadingRef.current) {
         isDownloadingRef.current = false;
-        setErrorMessage(null);
-        setLastFailedAction(null);
-        setPhase('ready');
-        setIsDialogOpen(true);
-        return;
-      }
-
-      if (phase !== 'restarting' && phase !== 'ready') {
-        const shouldOpen =
-          activeTargetKey === null
-            ? dismissedTargetKey === null
-            : dismissedTargetKey !== activeTargetKey;
-
-        if (shouldOpen) {
-          setErrorMessage(null);
-          setLastFailedAction(null);
-          setPhase('ready');
-          setIsDialogOpen(true);
-        }
+        openPhase('ready');
+      } else if (
+        dialog.phase !== 'restarting' &&
+        dialog.phase !== 'ready' &&
+        shouldPromptTarget(activeTargetKey)
+      ) {
+        openPhase('ready');
       }
       return;
     }
 
-    if (updates.isUpdateAvailable && !updates.isDownloading) {
+    if (
+      updates.isUpdateAvailable &&
+      !updates.isDownloading &&
+      dialog.phase === 'idle' &&
+      shouldPromptTarget(activeTargetKey)
+    ) {
       setLastCheckStatus('available');
-
-      if (phase === 'idle') {
-        const shouldOpen =
-          activeTargetKey === null
-            ? dismissedTargetKey === null
-            : dismissedTargetKey !== activeTargetKey;
-
-        if (shouldOpen) {
-          setErrorMessage(null);
-          setLastFailedAction(null);
-          setPhase('available');
-          setIsDialogOpen(true);
-        }
-      }
+      openPhase('available');
     }
   }, [
     activeTargetKey,
-    dismissedTargetKey,
-    isPreviewMode,
-    phase,
+    dialog.phase,
+    openPhase,
+    preview.isActive,
+    shouldPromptTarget,
     updates.isDownloading,
     updates.isUpdateAvailable,
     updates.isUpdatePending,
@@ -215,39 +165,21 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const checkForUpdate = useCallback(
     async (options?: { userInitiated?: boolean }) => {
       const userInitiated = Boolean(options?.userInitiated);
-
       if (!isUpdatesSupported) {
         setLastCheckStatus('unavailable');
         return;
       }
-
-      if (
-        isCheckingRef.current ||
-        isDownloadingRef.current ||
-        isRestartingRef.current
-      ) {
-        return;
-      }
+      if (isCheckingRef.current || isDownloadingRef.current || isRestartingRef.current) return;
 
       if (updates.isUpdatePending) {
-        const now = new Date();
-        setLastCheckedAt(now);
+        setLastCheckedAt(new Date());
         setLastCheckStatus('ready');
-        if (userInitiated) {
-          setErrorMessage(null);
-          setLastFailedAction(null);
-          setPhase('ready');
-          setIsDialogOpen(true);
-        }
+        if (userInitiated) openPhase('ready');
         return;
       }
-
       if (updates.isUpdateAvailable && userInitiated) {
         setLastCheckStatus('available');
-        setErrorMessage(null);
-        setLastFailedAction(null);
-        setPhase('available');
-        setIsDialogOpen(true);
+        openPhase('available');
         return;
       }
 
@@ -266,7 +198,6 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
         if (result.isAvailable || result.isRollBackToEmbedded) {
           setManualRollbackFlag(Boolean(result.isRollBackToEmbedded));
           setLastCheckStatus('available');
-
           const manifestId =
             result.isAvailable &&
             result.manifest &&
@@ -277,22 +208,8 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
           const targetKey = result.isRollBackToEmbedded
             ? 'rollback:pending'
             : (manifestId ?? activeTargetKey);
-
-          if (targetKey && !nativeTargetKey) {
-            setManualTargetKey(targetKey);
-          }
-
-          const shouldOpen =
-            userInitiated ||
-            !dismissedTargetKey ||
-            (Boolean(targetKey) && dismissedTargetKey !== targetKey);
-
-          if (shouldOpen) {
-            setErrorMessage(null);
-            setLastFailedAction(null);
-            setPhase('available');
-            setIsDialogOpen(true);
-          }
+          if (targetKey && !nativeTargetKey) setManualTargetKey(targetKey);
+          if (userInitiated || shouldPromptTarget(targetKey)) openPhase('available');
         } else {
           setManualRollbackFlag(false);
           setManualTargetKey(null);
@@ -300,36 +217,36 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (error) {
         if (userInitiated) {
-          const message = formatUpdateErrorMessage(
-            error,
-            'Could not check for updates. Please check your internet connection and try again.'
+          setCheckErrorMessage(
+            formatUpdateErrorMessage(
+              error,
+              'Could not check for updates. Please check your internet connection and try again.'
+            )
           );
-          setCheckErrorMessage(message);
           setLastCheckStatus('error');
         } else {
           console.warn('Background update check failed:', error);
         }
       } finally {
         isCheckingRef.current = false;
-        if (userInitiated) {
-          setIsManualChecking(false);
-        }
+        if (userInitiated) setIsManualChecking(false);
       }
     },
     [
       activeTargetKey,
-      dismissedTargetKey,
       nativeTargetKey,
+      openPhase,
+      shouldPromptTarget,
       updates.isUpdateAvailable,
       updates.isUpdatePending,
     ]
   );
 
-  // Run one initial check after native startup finishes if no check has run yet.
+  // Initial post-startup check if native startup did not already run one.
   useEffect(() => {
-    if (!isUpdatesSupported || updates.isStartupProcedureRunning) return;
-    if (hasRunInitialCheckRef.current) return;
-
+    if (!isUpdatesSupported || updates.isStartupProcedureRunning || hasRunInitialCheckRef.current) {
+      return;
+    }
     hasRunInitialCheckRef.current = true;
     if (
       !updates.isUpdatePending &&
@@ -349,341 +266,187 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   // Throttled foreground check when returning from background/inactive.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      const previousState = appStateRef.current;
+      const prev = appStateRef.current;
       appStateRef.current = nextState;
-
-      const resumed =
-        (previousState === 'background' || previousState === 'inactive') &&
-        nextState === 'active';
-
-      if (!resumed) return;
+      const resumed = (prev === 'background' || prev === 'inactive') && nextState === 'active';
       if (
+        !resumed ||
         !isUpdatesSupported ||
-        isPreviewMode ||
+        preview.isActive ||
         updates.isStartupProcedureRunning ||
         updates.isUpdatePending ||
         isCheckingRef.current ||
         isDownloadingRef.current ||
-        isRestartingRef.current
+        isRestartingRef.current ||
+        Date.now() - lastAutoCheckAtRef.current < FOREGROUND_CHECK_COOLDOWN_MS
       ) {
         return;
       }
-
-      if (Date.now() - lastAutoCheckAtRef.current < FOREGROUND_CHECK_COOLDOWN_MS) {
-        return;
-      }
-
       void checkForUpdate({ userInitiated: false });
     });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [
-    checkForUpdate,
-    isPreviewMode,
-    updates.isStartupProcedureRunning,
-    updates.isUpdatePending,
-  ]);
+    return () => subscription.remove();
+  }, [checkForUpdate, preview.isActive, updates.isStartupProcedureRunning, updates.isUpdatePending]);
 
   const downloadUpdate = useCallback(async () => {
-    if (__DEV__ && isPreviewMode) {
-      clearPreviewTimers();
-      setErrorMessage(null);
-      setLastFailedAction(null);
-      setPreviewProgress(0);
-      setPhase('downloading');
-      setIsDialogOpen(true);
-
-      previewTimersRef.current.interval = setInterval(() => {
-        setPreviewProgress((current) => {
-          const next = Math.min(100, current + 14);
-          if (next >= 100) {
-            clearPreviewTimers();
-            void Haptics.notificationAsync(
-              Haptics.NotificationFeedbackType.Success
-            );
-            setPhase('ready');
-          }
-          return next;
-        });
-      }, 180);
+    if (preview.isActive) {
+      preview.simulateDownload();
       return;
     }
-
-    if (
-      !isUpdatesSupported ||
-      isDownloadingRef.current ||
-      isRestartingRef.current
-    ) {
-      return;
-    }
-
+    if (!isUpdatesSupported || isDownloadingRef.current || isRestartingRef.current) return;
     if (updates.isUpdatePending) {
-      setErrorMessage(null);
-      setLastFailedAction(null);
       setLastCheckStatus('ready');
-      setPhase('ready');
-      setIsDialogOpen(true);
+      openPhase('ready');
       return;
     }
 
     isDownloadingRef.current = true;
-    setErrorMessage(null);
-    setLastFailedAction(null);
-    setPhase('downloading');
-    setIsDialogOpen(true);
-
+    openPhase('downloading');
     try {
       const result = await Updates.fetchUpdateAsync();
       if (result.isNew || result.isRollBackToEmbedded) {
         setLastCheckStatus('ready');
-        setPhase('ready');
-        void Haptics.notificationAsync(
-          Haptics.NotificationFeedbackType.Success
-        );
+        openPhase('ready');
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
-        setErrorMessage(
-          'No new update package was downloaded. Please try checking again.'
-        );
-        setLastFailedAction('download');
-        setPhase('error');
-        void Haptics.notificationAsync(
-          Haptics.NotificationFeedbackType.Warning
-        );
+        openError('No new update package was downloaded. Please try checking again.', 'download');
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
     } catch (error) {
-      setErrorMessage(formatUpdateErrorMessage(error));
-      setLastFailedAction('download');
-      setPhase('error');
+      openError(formatUpdateErrorMessage(error), 'download');
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     } finally {
       isDownloadingRef.current = false;
     }
-  }, [clearPreviewTimers, isPreviewMode, updates.isUpdatePending]);
+  }, [openError, openPhase, preview, updates.isUpdatePending]);
 
   const restartToApply = useCallback(async () => {
-    if (__DEV__ && isPreviewMode) {
-      clearPreviewTimers();
-      setErrorMessage(null);
-      setLastFailedAction(null);
-      setPhase('restarting');
-      setIsDialogOpen(true);
-
-      previewTimersRef.current.timeout = setTimeout(() => {
-        clearPreviewTimers();
-        setIsDialogOpen(false);
-        setPhase('idle');
-        setIsPreviewMode(false);
-        setPreviewProgress(0);
-      }, 1200);
+    if (preview.isActive) {
+      preview.simulateRestart();
       return;
     }
-
-    if (!isUpdatesSupported || isRestartingRef.current) {
-      return;
-    }
+    if (!isUpdatesSupported || isRestartingRef.current) return;
 
     isRestartingRef.current = true;
-    setErrorMessage(null);
-    setLastFailedAction(null);
-    setPhase('restarting');
-    setIsDialogOpen(true);
-
+    openPhase('restarting');
     try {
       await Updates.reloadAsync({
         reloadScreenOptions: {
           backgroundColor: colors.background,
           fade: true,
-          spinner: {
-            enabled: true,
-            color: colors.primary,
-            size: 'medium',
-          },
+          spinner: { enabled: true, color: colors.primary, size: 'medium' },
         },
       });
     } catch (error) {
       isRestartingRef.current = false;
-      setErrorMessage(
+      openError(
         formatUpdateErrorMessage(
           error,
           'Could not restart the app automatically. Please close and reopen the app to apply the update.'
-        )
+        ),
+        'restart'
       );
-      setLastFailedAction('restart');
-      setPhase('error');
     }
-  }, [clearPreviewTimers, colors.background, colors.primary, isPreviewMode]);
+  }, [colors.background, colors.primary, openError, openPhase, preview]);
 
   const retryFailedAction = useCallback(async () => {
-    if (lastFailedAction === 'restart') {
-      await restartToApply();
+    if (preview.isActive) {
+      preview.simulateDownload();
       return;
     }
-    if (lastFailedAction === 'check') {
-      await checkForUpdate({ userInitiated: true });
-      return;
-    }
-    await downloadUpdate();
-  }, [checkForUpdate, downloadUpdate, lastFailedAction, restartToApply]);
+    if (dialog.failedAction === 'restart') await restartToApply();
+    else if (dialog.failedAction === 'check') await checkForUpdate({ userInitiated: true });
+    else await downloadUpdate();
+  }, [checkForUpdate, dialog.failedAction, downloadUpdate, preview, restartToApply]);
 
   const openUpdateDialog = useCallback(() => {
-    if (updates.isUpdatePending) {
-      setErrorMessage(null);
-      setLastFailedAction(null);
-      setPhase('ready');
-      setIsDialogOpen(true);
-      return;
-    }
-    if (updates.isUpdateAvailable) {
-      setErrorMessage(null);
-      setLastFailedAction(null);
-      setPhase('available');
-      setIsDialogOpen(true);
-    }
-  }, [updates.isUpdateAvailable, updates.isUpdatePending]);
+    if (updates.isUpdatePending) openPhase('ready');
+    else if (updates.isUpdateAvailable) openPhase('available');
+  }, [openPhase, updates.isUpdateAvailable, updates.isUpdatePending]);
 
   const dismissPrompt = useCallback(() => {
-    if (phase === 'downloading' || phase === 'restarting') {
+    const activePhase = preview.isActive ? preview.phase : dialog.phase;
+    if (activePhase === 'downloading' || activePhase === 'restarting') return;
+    if (preview.isActive) {
+      preview.close();
       return;
     }
+    if (activeTargetKey) setDismissedTargetKey(activeTargetKey);
+    closeDialog();
+  }, [activeTargetKey, closeDialog, dialog.phase, preview]);
 
-    clearPreviewTimers();
-    if (isPreviewMode) {
-      setIsPreviewMode(false);
-      setPreviewProgress(0);
-    } else if (activeTargetKey) {
-      setDismissedTargetKey(activeTargetKey);
-    }
-
-    setIsDialogOpen(false);
-    setErrorMessage(null);
-    setLastFailedAction(null);
-    setPhase('idle');
-  }, [activeTargetKey, clearPreviewTimers, isPreviewMode, phase]);
-
-  const startDevPreview = useCallback(() => {
-    if (!__DEV__) return;
-    clearPreviewTimers();
-    setIsPreviewMode(true);
-    setPreviewProgress(0);
-    setErrorMessage(null);
-    setLastFailedAction(null);
-    setPhase('available');
-    setIsDialogOpen(true);
-  }, [clearPreviewTimers]);
-
-  const startDevErrorPreview = useCallback(() => {
-    if (!__DEV__) return;
-    clearPreviewTimers();
-    setIsPreviewMode(true);
-    setPreviewProgress(0);
-    setErrorMessage(
-      'Unable to download the update. Please check your internet connection and try again.'
-    );
-    setLastFailedAction('download');
-    setPhase('error');
-    setIsDialogOpen(true);
-  }, [clearPreviewTimers]);
-
-  const downloadPercent = useMemo(() => {
-    if (isPreviewMode) {
-      return previewProgress;
-    }
-    if (phase === 'downloading' || updates.isDownloading) {
-      return normalizeDownloadProgress(updates.downloadProgress);
-    }
-    return null;
-  }, [isPreviewMode, phase, previewProgress, updates.downloadProgress, updates.isDownloading]);
-
-  const rawAppVariant = Constants.expoConfig?.extra?.appVariant;
-  const appVariant = typeof rawAppVariant === 'string' ? rawAppVariant : null;
-  const appVersion =
-    Constants.expoConfig?.version ?? Updates.runtimeVersion ?? '0.0.0';
+  const phase = preview.isActive ? preview.phase : dialog.phase;
+  const downloadPercent = preview.isActive
+    ? preview.downloadPercent
+    : dialog.phase === 'downloading' || updates.isDownloading
+      ? normalizeDownloadProgress(updates.downloadProgress)
+      : null;
+  const rawVariant = Constants.expoConfig?.extra?.appVariant;
 
   const value = useMemo<AppUpdateContextValue>(
     () => ({
       phase,
-      isDialogOpen,
-      canDismissDialog: phase !== 'downloading' && phase !== 'restarting',
+      isDialogOpen: preview.isActive || dialog.open,
       downloadPercent,
-      errorMessage,
-      lastFailedAction,
+      errorMessage: preview.isActive ? preview.errorMessage : dialog.errorMessage,
       isRollback: isRollbackUpdate(activeUpdateInfo) || manualRollbackFlag,
-      isPreviewMode,
-
+      isPreviewMode: preview.isActive,
       isUpdatesSupported,
       isChecking: isManualChecking || updates.isChecking,
-      isManualChecking,
-      isStartupProcedureRunning: updates.isStartupProcedureRunning,
       hasAvailableUpdate: updates.isUpdateAvailable,
       hasPendingUpdate: updates.isUpdatePending,
       lastCheckedAt,
       lastCheckStatus,
       checkErrorMessage,
-      appVersion,
-      appVariant,
+      appVersion: Constants.expoConfig?.version ?? Updates.runtimeVersion ?? '0.0.0',
+      appVariant: typeof rawVariant === 'string' ? rawVariant : null,
       channel: updates.currentlyRunning.channel ?? Updates.channel ?? null,
-      runtimeVersion:
-        updates.currentlyRunning.runtimeVersion ?? Updates.runtimeVersion ?? null,
-      currentUpdateId:
-        updates.currentlyRunning.updateId ?? Updates.updateId ?? null,
+      currentUpdateId: updates.currentlyRunning.updateId ?? Updates.updateId ?? null,
       isEmbeddedLaunch: updates.currentlyRunning.isEmbeddedLaunch,
-
       checkForUpdate,
       downloadUpdate,
       restartToApply,
       retryFailedAction,
       openUpdateDialog,
       dismissPrompt,
-      startDevPreview,
-      startDevErrorPreview,
+      startDevPreview: preview.startFlow,
+      startDevErrorPreview: preview.startError,
     }),
     [
       activeUpdateInfo,
-      appVariant,
-      appVersion,
       checkErrorMessage,
       checkForUpdate,
+      dialog.errorMessage,
+      dialog.open,
       dismissPrompt,
       downloadPercent,
       downloadUpdate,
-      errorMessage,
-      isDialogOpen,
       isManualChecking,
-      isPreviewMode,
       lastCheckStatus,
       lastCheckedAt,
-      lastFailedAction,
       manualRollbackFlag,
       openUpdateDialog,
       phase,
+      preview.errorMessage,
+      preview.isActive,
+      preview.startError,
+      preview.startFlow,
+      rawVariant,
       restartToApply,
       retryFailedAction,
-      startDevErrorPreview,
-      startDevPreview,
       updates.currentlyRunning.channel,
       updates.currentlyRunning.isEmbeddedLaunch,
-      updates.currentlyRunning.runtimeVersion,
       updates.currentlyRunning.updateId,
       updates.isChecking,
-      updates.isStartupProcedureRunning,
       updates.isUpdateAvailable,
       updates.isUpdatePending,
     ]
   );
 
-  return (
-    <AppUpdateContext.Provider value={value}>
-      {children}
-    </AppUpdateContext.Provider>
-  );
+  return <AppUpdateContext.Provider value={value}>{children}</AppUpdateContext.Provider>;
 }
 
 export function useAppUpdate() {
   const ctx = useContext(AppUpdateContext);
-  if (!ctx) {
-    throw new Error('useAppUpdate must be used within an AppUpdateProvider');
-  }
+  if (!ctx) throw new Error('useAppUpdate must be used within an AppUpdateProvider');
   return ctx;
 }
