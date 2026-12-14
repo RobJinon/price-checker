@@ -11,7 +11,7 @@
 - `context/` — Global React Context providers (`theme-context.tsx`, `alert-dialog-context.tsx`, `auth-context.tsx`, `notifications-context.tsx`, `products-context.tsx`, `cart-context.tsx`, `app-update-context.tsx`).
 - `hooks/` — Reusable stateful hooks (`use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`, `use-vendor-logo-picker.ts`, `use-app-update-preview.ts`).
 - `lib/` — Pure stateless helpers (`product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `app-update-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts`).
-- `services/` — External third-party API & storage wrappers (`openFoodFacts.ts`, `vendor-logo-storage.ts`).
+- `services/` — External third-party API & storage wrappers (`openFoodFacts.ts`, `vendor-logo-storage.ts`, `app-update-size.ts`).
 - `utils/` — Core infrastructure singletons (`supabase.ts`).
 - `constants/` & `data/` — Static lookup tables/parsers (`product-units.ts`, `themes.ts`) and core domain types/legacy seed arrays (`mock-products.ts`, `mock-vendors.ts`).
 - `supabase/` — SQL migrations, RLS policies, RPCs, triggers (`user_roles_and_approval.sql`, `notifications.sql`, `vendor_logos.sql`), and Deno Edge Functions (`supabase/functions/dispatch-notification/index.ts`).

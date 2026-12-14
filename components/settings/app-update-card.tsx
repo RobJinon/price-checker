@@ -16,6 +16,8 @@ import { useAppTheme } from '@/context/theme-context';
 import {
   formatAppVariantLabel,
   formatShortUpdateId,
+  formatUpdateBytes,
+  isLargeUpdateSize,
 } from '@/lib/app-update-helpers';
 
 export function AppUpdateCard() {
@@ -25,6 +27,7 @@ export function AppUpdateCard() {
     isChecking,
     hasAvailableUpdate,
     hasPendingUpdate,
+    sizeEstimate,
     lastCheckedAt,
     lastCheckStatus,
     checkErrorMessage,
@@ -40,11 +43,15 @@ export function AppUpdateCard() {
   } = useAppUpdate();
 
   const metadataLabel = `v${appVersion} • ${formatAppVariantLabel(appVariant, channel)} • ${formatShortUpdateId(currentUpdateId, isEmbeddedLaunch)}`;
+  const formattedSize = sizeEstimate ? formatUpdateBytes(sizeEstimate.totalBytes) : null;
+  const isLargeUpdate = isLargeUpdateSize(sizeEstimate?.totalBytes);
 
   const statusHelper = hasPendingUpdate
     ? 'An update is downloaded and ready to install.'
     : hasAvailableUpdate
-      ? 'A new update is available to download.'
+      ? isLargeUpdate
+        ? 'Larger update available — Wi-Fi recommended.'
+        : 'A new update is available to download.'
       : !isUpdatesSupported
         ? 'OTA updates are disabled in development builds.'
         : lastCheckStatus === 'up-to-date' && lastCheckedAt
@@ -85,7 +92,9 @@ export function AppUpdateCard() {
               </Badge>
             ) : hasAvailableUpdate ? (
               <Badge className="border-transparent bg-primary/15">
-                <Text className="text-brand-text">Available</Text>
+                <Text className="text-brand-text">
+                  {formattedSize ? `Available • ~${formattedSize}` : 'Available'}
+                </Text>
               </Badge>
             ) : !isUpdatesSupported ? (
               <Badge variant="secondary">
@@ -103,7 +112,13 @@ export function AppUpdateCard() {
           </Text>
 
           {Boolean(statusHelper) && (
-            <Text className="text-xs leading-4 text-muted-foreground">
+            <Text
+              className={`text-xs leading-4 ${
+                hasAvailableUpdate && isLargeUpdate
+                  ? 'text-amber-500'
+                  : 'text-muted-foreground'
+              }`}
+            >
               {statusHelper}
             </Text>
           )}
@@ -156,21 +171,32 @@ export function AppUpdateCard() {
       ) : null}
 
       {__DEV__ && (
-        <View className="flex-row gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onPress={startDevPreview}
-            className="flex-1 flex-row items-center justify-center gap-1.5"
-          >
-            <Icon as={Sparkles} size={13} />
-            <Text className="text-xs">Preview Flow</Text>
-          </Button>
+        <View className="gap-2">
+          <View className="flex-row gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onPress={() => startDevPreview()}
+              className="flex-1 flex-row items-center justify-center gap-1.5"
+            >
+              <Icon as={Sparkles} size={13} />
+              <Text className="text-xs">Preview Flow</Text>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onPress={() => startDevPreview({ large: true })}
+              className="flex-1 flex-row items-center justify-center gap-1.5"
+            >
+              <Icon as={Download} size={13} />
+              <Text className="text-xs">Preview 20MB+</Text>
+            </Button>
+          </View>
           <Button
             size="sm"
             variant="outline"
             onPress={startDevErrorPreview}
-            className="flex-1 flex-row items-center justify-center gap-1.5"
+            className="w-full flex-row items-center justify-center gap-1.5"
           >
             <Icon as={FlaskConical} size={13} />
             <Text className="text-xs">Preview Error</Text>

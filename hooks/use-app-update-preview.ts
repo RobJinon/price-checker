@@ -1,7 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { AppUpdatePhase } from '@/lib/app-update-helpers';
+import type { AppUpdatePhase, UpdateSizeEstimate } from '@/lib/app-update-helpers';
+
+const PREVIEW_SMALL_SIZE: UpdateSizeEstimate = {
+  totalBytes: 2516582, // ~2.4 MB
+  changedFilesCount: 3,
+  isPartial: false,
+};
+
+const PREVIEW_LARGE_SIZE: UpdateSizeEstimate = {
+  totalBytes: 25794969, // ~24.6 MB (triggers >= 20 MB Wi-Fi recommendation)
+  changedFilesCount: 14,
+  isPartial: false,
+};
 
 /**
  * Dev-only simulator for the OTA update dialog states (available -> downloading
@@ -12,6 +24,9 @@ export function useAppUpdatePreview() {
   const [phase, setPhase] = useState<AppUpdatePhase>('idle');
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [sizeEstimate, setSizeEstimate] = useState<UpdateSizeEstimate | null>(
+    null
+  );
 
   const timersRef = useRef<{
     interval: ReturnType<typeof setInterval> | null;
@@ -31,14 +46,20 @@ export function useAppUpdatePreview() {
 
   useEffect(() => clearTimers, [clearTimers]);
 
-  const startFlow = useCallback(() => {
-    if (!__DEV__) return;
-    clearTimers();
-    setIsActive(true);
-    setPhase('available');
-    setProgress(0);
-    setErrorMessage(null);
-  }, [clearTimers]);
+  const startFlow = useCallback(
+    (options?: { large?: boolean }) => {
+      if (!__DEV__) return;
+      clearTimers();
+      setIsActive(true);
+      setPhase('available');
+      setProgress(0);
+      setErrorMessage(null);
+      setSizeEstimate(
+        options?.large ? PREVIEW_LARGE_SIZE : PREVIEW_SMALL_SIZE
+      );
+    },
+    [clearTimers]
+  );
 
   const startError = useCallback(() => {
     if (!__DEV__) return;
@@ -46,6 +67,7 @@ export function useAppUpdatePreview() {
     setIsActive(true);
     setPhase('error');
     setProgress(0);
+    setSizeEstimate(null);
     setErrorMessage(
       'Unable to download the update. Please check your internet connection and try again.'
     );
@@ -84,6 +106,7 @@ export function useAppUpdatePreview() {
       setIsActive(false);
       setPhase('idle');
       setProgress(0);
+      setSizeEstimate(null);
     }, 1200);
   }, [clearTimers]);
 
@@ -93,6 +116,7 @@ export function useAppUpdatePreview() {
     setPhase('idle');
     setProgress(0);
     setErrorMessage(null);
+    setSizeEstimate(null);
   }, [clearTimers]);
 
   return {
@@ -100,6 +124,7 @@ export function useAppUpdatePreview() {
     phase,
     downloadPercent: isActive && phase === 'downloading' ? progress : null,
     errorMessage,
+    sizeEstimate,
     startFlow,
     startError,
     simulateDownload,
