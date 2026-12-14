@@ -16,7 +16,8 @@ price-checker/
 │   ├── products/         # Product cards, comparison dialogs, and manual entry forms
 │   ├── stores/           # Store list UI, filters, and vendor CRUD dialogs
 │   ├── cart/             # Shopping cart UI, measure controls, and price override dialogs
-│   └── settings/         # Account card, theme customization, and user management UI
+│   ├── settings/         # Account card, theme customization, app updates, and user management UI
+│   └── updates/          # Global EAS OTA update modal (prompt, progress, restart, error)
 ├── context/              # Global React Context providers (state + side effects)
 ├── hooks/                # Reusable stateful React hooks (camera, keyboard, API lookups)
 ├── lib/                  # Pure stateless helpers (filtering, pricing, roles, theme, cn)
@@ -76,10 +77,12 @@ GestureHandlerRootView
              └─ NotificationsProvider # Consumes useAuth & useAlertDialog (push + Realtime)
                  └─ ProductsProvider # Consumes useAuth (guards writes & deletes)
                      └─ CartProvider # Consumes useProducts + renders store/pack picker Dialog
-                         ├─ ThemedStatusBar
-                         ├─ Stack ((tabs), auth/callback)
-                         ├─ AuthPromptDialog   # Global guest / pending / banned prompt
-                         └─ PortalHost         # Required by @rn-primitives portals (inherits theme vars())
+                         └─ AppUpdateProvider # Consumes useAppTheme + wraps expo-updates lifecycle
+                             ├─ ThemedStatusBar
+                             ├─ Stack ((tabs), auth/callback)
+                             ├─ AuthPromptDialog   # Global guest / pending / banned prompt
+                             ├─ AppUpdateDialog    # Global OTA update prompt, progress & restart modal
+                             └─ PortalHost         # Required by @rn-primitives portals (inherits theme vars())
 ```
 
 ### Tab Bar Conventions (`app/(tabs)/_layout.tsx`)
@@ -126,7 +129,8 @@ Every feature tab/domain has its own folder and follows a consistent **Screen De
 | `components/products/` | `product-card.tsx`, `product-detail-dialog.tsx`, `manual-add-product-dialog.tsx`, `product-dialog-header.tsx`, `product-store-prices-section.tsx` | Product catalog list & price comparison UI. `product-dialog-header` and `product-store-prices-section` are shared between `product-detail-dialog` and `scanned-product-dialog`. |
 | `components/stores/` | `stores-header.tsx`, `stores-filter-bar.tsx`, `vendor-card.tsx`, `vendor-form-dialog.tsx`, `delete-vendor-dialog.tsx` | Complete screen decomposition for `app/(tabs)/stores.tsx`. |
 | `components/cart/` | `cart-header.tsx`, `active-store-banner.tsx`, `cart-item-card.tsx`, `cart-total-footer.tsx`, `store-picker-dialog.tsx`, `price-override-dialog.tsx` | Complete screen decomposition for `app/(tabs)/cart.tsx`. |
-| `components/settings/` | `account-card.tsx`, `notification-settings-card.tsx`, `theme-preview-card.tsx`, `theme-gradient-slider.tsx`, `theme-custom-color-picker.tsx`, `user-management-types.ts`, `users-filter-bar.tsx`, `managed-user-card.tsx`, `manage-user-dialog.tsx`, `role-selector.tsx`, `user-moderation-actions.tsx`, `add-approved-email-dialog.tsx` | Account profile card & per-device push toggle (`settings/index.tsx`), live theme preview & zero-dependency SVG gradient HSL/Hex + tint intensity sliders (`settings/theme.tsx`), plus full user approval, role hierarchy, ban, delete, and pre-approve suite (`settings/users.tsx`). |
+| `components/settings/` | `account-card.tsx`, `notification-settings-card.tsx`, `app-update-card.tsx`, `theme-preview-card.tsx`, `theme-gradient-slider.tsx`, `theme-custom-color-picker.tsx`, `user-management-types.ts`, `users-filter-bar.tsx`, `managed-user-card.tsx`, `manage-user-dialog.tsx`, `role-selector.tsx`, `user-moderation-actions.tsx`, `add-approved-email-dialog.tsx` | Account profile card, per-device push toggle, & OTA app update card (`settings/index.tsx`), live theme preview & zero-dependency SVG gradient HSL/Hex + tint intensity sliders (`settings/theme.tsx`), plus full user approval, role hierarchy, ban, delete, and pre-approve suite (`settings/users.tsx`). |
+| `components/updates/` | `app-update-dialog.tsx` | Global modal guiding users through OTA update confirmation, live download progress, cart-clear warning, programmatic restart, and retryable errors (mounted once in `app/_layout.tsx`). |
 
 ---
 
@@ -142,6 +146,7 @@ Each context exports `<Domain>Provider` and a strict `use<Domain>()` hook that t
 | `context/notifications-context.tsx` | `useNotifications()` | Push token registration/cleanup for all signed-in non-banned users (`upsert_my_push_token` / `delete_my_push_token`), per-device new-user push alert toggle, live `pendingUsersCount` + Supabase Realtime updates for managers and personal account lifecycle events (`approved`, `role_changed`, `unapproved`, `banned`, `unbanned`, `deleted`), plus notification tap deep-linking. |
 | `context/products-context.tsx` | `useProducts()` | Supabase fetch & CRUD for `vendors` (including logo upload/cleanup via Storage), `products`, and `product_prices`; local state sync; auth & role assertions (`assertAuthenticated`, `canDeleteProduct`, `canDeleteVendor`). |
 | `context/cart-context.tsx` | `useCart()` | In-memory shopping cart (`items`, `selectedVendorId`, qty/weight conversion helpers, pack-size resolution, `totalAmount`, `totalItemsCount`) + global store-picker / pack-option prompt dialog. |
+| `context/app-update-context.tsx` | `useAppUpdate()` | `expo-updates` OTA lifecycle (`useUpdates()`, throttled foreground checks, session dismissal memory, manual check, download progress, themed `reloadAsync()`), plus build/update metadata for Settings and `__DEV__` preview delegation. |
 
 **Rule of thumb:** Put state in `context/` only when multiple tabs/screens or the tab bar need it (like `totalItemsCount` for the Cart badge, or auth/role status). Keep screen-local UI state (search text, selected modal item) inside the screen or dialog component.
 
@@ -153,8 +158,8 @@ Strict separation of concerns across supporting folders:
 
 | Folder | What Belongs Here | Current Files |
 | :--- | :--- | :--- |
-| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`, `use-vendor-logo-picker.ts` |
-| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts` (`cn`) |
+| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`, `use-vendor-logo-picker.ts`, `use-app-update-preview.ts` |
+| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `app-update-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts` (`cn`) |
 | `services/` | External HTTP/third-party API & storage wrappers with response normalization and caching | `openFoodFacts.ts` (Open Food Facts v3 lookup + in-memory `Map` cache), `vendor-logo-storage.ts` (Supabase `vendor-logos` Storage upload & best-effort cleanup) |
 | `utils/` | Core app infrastructure singletons | `supabase.ts` (`supabase` client with `AsyncStorage`, PKCE, and `AppState` token auto-refresh) |
 | `constants/` | Static option lists, enums, lookup maps, and parsers | `product-units.ts` (`PRODUCT_UNITS`, `PRODUCT_UNIT_SECTIONS`, `parseOpenFoodFactsQuantity`), `themes.ts` (`THEME_PRESETS`, `THEME_MODE_OPTIONS`, `SURFACE_STYLE_OPTIONS`, `DEFAULT_THEME_PREFERENCES`) |

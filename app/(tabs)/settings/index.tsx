@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountCard } from '@/components/settings/account-card';
+import { AppUpdateCard } from '@/components/settings/app-update-card';
 import { NotificationSettingsCard } from '@/components/settings/notification-settings-card';
 import { ScreenHeader } from '@/components/screen-header';
 import { Badge } from '@/components/ui/badge';
@@ -199,6 +200,14 @@ export default function SettingsScreen() {
             />
             <ChevronRight size={18} color={colors.mutedForeground} />
           </Pressable>
+        </View>
+
+        {/* App */}
+        <View className="gap-2">
+          <Text className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            App
+          </Text>
+          <AppUpdateCard />
         </View>
 
         {/* Sign Out at bottom of page */}
