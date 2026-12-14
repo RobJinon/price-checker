@@ -1,5 +1,21 @@
 import { type UpdateInfo, UpdateInfoType } from 'expo-updates';
 
+export type AppUpdatePhase =
+  | 'idle'
+  | 'available'
+  | 'downloading'
+  | 'ready'
+  | 'restarting'
+  | 'error';
+
+export type AppUpdateCheckStatus =
+  | 'idle'
+  | 'up-to-date'
+  | 'available'
+  | 'ready'
+  | 'unavailable'
+  | 'error';
+
 /**
  * Minimum interval between automatic foreground update checks (10 minutes).
  * Prevents redundant EAS requests on quick app switches or OAuth redirects.
