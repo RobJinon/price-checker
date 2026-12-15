@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2.5 min-w-0">
+    <!-- Single compact control row: Grocery Icon picker + Scheme + Accent -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Products grocery icon">
+        <span class="text-[var(--muted-foreground)] mr-0.5">Products Icon:</span>
+        <button data-picon="groceries" class="picon-btn px-2 py-1 rounded-md border border-[var(--border)] inline-flex items-center gap-1">Groceries</button>
+        <button data-picon="basket" class="picon-btn px-2 py-1 rounded-md border border-[var(--border)] inline-flex items-center gap-1">Basket</button>
+        <button data-picon="paperbag" class="picon-btn px-2 py-1 rounded-md border border-[var(--border)] inline-flex items-center gap-1">PaperBag</button>
+        <button data-picon="apple" class="picon-btn px-2 py-1 rounded-md border border-[var(--border)] inline-flex items-center gap-1">Apple</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1">
+          <button data-scheme="dark" class="scheme-btn px-2 py-1 rounded-md border border-[var(--border)]">Dark</button>
+          <button data-scheme="light" class="scheme-btn px-2 py-1 rounded-md border border-[var(--border)]">Light</button>
+        </div>
+        <div class="flex items-center gap-1.5 pl-1.5 border-l border-[var(--border)]">
+          <button data-accent="emerald" class="acc-btn w-3.5 h-3.5 rounded-full border-2" style="background:#10b981" title="Emerald"></button>
+          <button data-accent="ocean"   class="acc-btn w-3.5 h-3.5 rounded-full border-2" style="background:#2563eb" title="Ocean"></button>
+          <button data-accent="violet"  class="acc-btn w-3.5 h-3.5 rounded-full border-2" style="background:#7c3aed" title="Violet"></button>
+          <button data-accent="rose"    class="acc-btn w-3.5 h-3.5 rounded-full border-2" style="background:#e11d48" title="Rose"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2x2 Header Options Grid (Products tab) -->
+    <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+    <!-- Mini Tab Bar Icon Comparison Strip -->
+    <div id="tabbar" class="rounded-xl border px-3 py-2 flex items-center justify-around"></div>
+  </div>
+
+  <script>
+    const ACCENTS = {
+      emerald: { hex: '#10b981', tint: 'rgba(16,185,129,0.16)', textDark: '#34d399', textLight: '#059669' },
+      ocean:   { hex: '#2563eb', tint: 'rgba(37,99,235,0.16)',  textDark: '#60a5fa', textLight: '#2563eb' },
+      violet:  { hex: '#7c3aed', tint: 'rgba(124,58,237,0.16)', textDark: '#a78bfa', textLight: '#7c3aed' },
+      rose:    { hex: '#e11d48', tint: 'rgba(225,29,72,0.16)',  textDark: '#fb7185', textLight: '#e11d48' },
+    };
+
+    const SCHEMES = {
+      dark:  { bg: '#212121', card: '#2d2d2d', sec: '#3d3d3d', border: '#454545', fg: '#fafafa', muted: '#b5b5b5', inactive: '#a1a1aa' },
+      light: { bg: '#ffffff', card: '#f8fafc', sec: '#f1f5f9', border: '#e2e8f0', fg: '#0f172a', muted: '#64748b', inactive: '#9ca3af' },
+    };
+
+    const PRODUCT_ICONS = {
+      groceries: (sz = 18, sw = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15h4"/><path d="M19.424 11.095a2.5 2.5 0 00.471-2.309 2 2 0 00.424-3.286 2 2 0 00-2.143-3.322 2 2 0 00-.676.502 2 2 0 00-3.287.424 2.5 2.5 0 00-3.189 2.06A3 3 0 0012 11l4-4"/><path d="M4 12.006A1 1 0 014.994 11H19a1 1 0 011 1v7a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M7 11a4 4 0 01-4-4V5a1 1 0 011-1h2a4 4 0 013.584 2.222"/></svg>`,
+      basket: (sz = 18, sw = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>`,
+      paperbag: (sz = 18, sw = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M5.364 3.848C4 6 3 9.652 3 12.652V19a2 2 0 002 2h14a2 2 0 002-2v-5c0-2.334-1.816-4.668-2.622-7.002"/><path d="M7 3h11.379a2 2 0 011.789 1.106l.723 1.447A1 1 0 0119.997 7h-8.525a2 2 0 01-1.789-1.106L8.79 4.105a2 2 0 10-3.579 1.789l2.261 4.522A5 5 0 018 12.652V21"/></svg>`,
+      apple: (sz = 18, sw = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>`,
+    };
+
+    const OTHER_ICONS = {
+      cart: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>',
+      scan: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/></svg>',
+      store: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>',
+      settings: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    };
+
+    let picon = 'groceries';
+    let scheme = 'dark';
+    let accentKey = 'emerald';
+
+    function render() {
+      const s = SCHEMES[scheme];
+      const acc = ACCENTS[accentKey];
+      const brandText = scheme === 'dark' ? acc.textDark : acc.textLight;
+      const prodSvg = PRODUCT_ICONS[picon];
+      const addBtn = `<span class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold shrink-0" style="background:${acc.hex}; color:#fff;">+ Add</span>`;
+      const bodyHint = `<div class="rounded-lg px-3 py-1.5 text-[11px] border" style="background:${s.card}; border-color:${s.border}; color:${s.muted};">Search product, barcode, or store...</div>`;
+
+      const options = [
+        {
+          name: 'Option 1 · Clean Minimal + Count Pill',
+          header: `
+            <div class="px-3.5 pt-2.5 pb-1.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xl font-extrabold tracking-tight truncate" style="color:${s.fg};">Products</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background:${acc.tint}; color:${brandText};">42</span>
+                </div>
+                <div class="text-[11px]" style="color:${s.muted};">42 items tracked</div>
+              </div>
+              ${addBtn}
+            </div>`,
+        },
+        {
+          name: 'Option 2 · Soft Icon Badge',
+          header: `
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2 border-b" style="border-color:${s.border};">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${acc.tint}; color:${brandText};">
+                  ${prodSvg(19, 2)}
+                </div>
+                <div class="min-w-0">
+                  <div class="text-base font-bold tracking-tight truncate" style="color:${s.fg};">Products</div>
+                  <div class="text-[11px] truncate" style="color:${s.muted};">42 items tracked</div>
+                </div>
+              </div>
+              ${addBtn}
+            </div>`,
+        },
+        {
+          name: 'Option 3 · Elevated Surface + Accent Bar',
+          header: `
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2 rounded-b-2xl border-b" style="background:${s.card}; border-color:${s.border};">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-1 h-7 rounded-full shrink-0" style="background:${acc.hex};"></div>
+                <div class="min-w-0">
+                  <div class="text-lg font-bold tracking-tight leading-tight truncate" style="color:${s.fg};">Products</div>
+                  <div class="text-[11px] truncate" style="color:${s.muted};">42 items tracked</div>
+                </div>
+              </div>
+              ${addBtn}
+            </div>`,
+        },
+        {
+          name: 'Option 4 · Editorial Eyebrow',
+          header: `
+            <div class="px-3.5 pt-2.5 pb-1.5 flex items-end justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold uppercase tracking-widest leading-none mb-1" style="color:${brandText};">Catalog</div>
+                <div class="flex items-baseline gap-1.5">
+                  <span class="text-xl font-extrabold tracking-tight leading-none truncate" style="color:${s.fg};">Products</span>
+                  <span class="text-xs font-semibold" style="color:${s.muted};">· 42</span>
+                </div>
+              </div>
+              ${addBtn}
+            </div>`,
+        },
+      ];
+
+      document.getElementById('grid').innerHTML = options.map((opt) => `
+        <div class="rounded-xl overflow-hidden border flex flex-col" style="background:${s.bg}; border-color:${s.border};">
+          <div class="px-3 py-1 text-[11px] font-semibold border-b" style="background:${s.sec}; border-color:${s.border}; color:${s.fg};">${opt.name}</div>
+          ${opt.header}
+          <div class="px-3.5 pb-2.5 pt-1">${bodyHint}</div>
+        </div>
+      `).join('');
+
+      const tb = document.getElementById('tabbar');
+      tb.style.background = s.card;
+      tb.style.borderColor = s.border;
+      tb.innerHTML = `
+        <div class="flex flex-col items-center gap-0.5 text-[10px] font-semibold" style="color:${s.inactive};">${OTHER_ICONS.cart}<span>Cart</span></div>
+        <div class="flex flex-col items-center gap-0.5 text-[10px] font-bold" style="color:${acc.hex};">${prodSvg(20, 2.3)}<span>Products</span></div>
+        <div class="w-9 h-9 rounded-full flex items-center justify-center" style="background:${s.sec}; color:${s.inactive};">${OTHER_ICONS.scan}</div>
+        <div class="flex flex-col items-center gap-0.5 text-[10px] font-semibold" style="color:${s.inactive};">${OTHER_ICONS.store}<span>Stores</span></div>
+        <div class="flex flex-col items-center gap-0.5 text-[10px] font-semibold" style="color:${s.inactive};">${OTHER_ICONS.settings}<span>Settings</span></div>
+      `;
+
+      document.querySelectorAll('.picon-btn').forEach((btn) => {
+        const active = btn.dataset.picon === picon;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.fontWeight = active ? '600' : '400';
+      });
+      document.querySelectorAll('.scheme-btn').forEach((btn) => {
+        const active = btn.dataset.scheme === scheme;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.fontWeight = active ? '600' : '400';
+      });
+      document.querySelectorAll('.acc-btn').forEach((btn) => {
+        const active = btn.dataset.accent === accentKey;
+        btn.style.borderColor = active ? 'var(--foreground)' : 'transparent';
+        btn.style.transform = active ? 'scale(1.18)' : 'scale(1)';
+      });
+    }
+
+    document.querySelectorAll('.picon-btn').forEach((b) => b.addEventListener('click', () => { picon = b.dataset.picon; render(); }));
+    document.querySelectorAll('.scheme-btn').forEach((b) => b.addEventListener('click', () => { scheme = b.dataset.scheme; render(); }));
+    document.querySelectorAll('.acc-btn').forEach((b) => b.addEventListener('click', () => { accentKey = b.dataset.accent; render(); }));
+    render();
+  </script>
+</body>
+</html>

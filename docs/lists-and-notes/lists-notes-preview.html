@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lists &amp; Notes — Interactive Feature Showcase</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Phone Simulator Scoped Themes (never override :root so host theme variables stay intact) */
+    .phone-shell {
+      --app-bg: #f8fafc;
+      --app-card: #ffffff;
+      --app-secondary: #f1f5f9;
+      --app-border: #e2e8f0;
+      --app-fg: #0f172a;
+      --app-muted: #64748b;
+      --app-primary: #10b981;
+      --app-primary-fg: #ffffff;
+      --app-primary-soft: rgba(16, 185, 129, 0.14);
+      --app-brand-text: #059669;
+      --app-overlay: rgba(15, 23, 42, 0.45);
+      /* Note pastel colors (Light Mode) */
+      --note-default-bg: #ffffff;
+      --note-default-bd: #e2e8f0;
+      --note-coral-bg: #fde8e4;
+      --note-coral-bd: #f5c2b8;
+      --note-peach-bg: #fef0d9;
+      --note-peach-bd: #f5d39b;
+      --note-sand-bg: #fef9d7;
+      --note-sand-bd: #ece091;
+      --note-mint-bg: #ddf6e8;
+      --note-mint-bd: #a8e2c3;
+      --note-sage-bg: #e1f3ef;
+      --note-sage-bd: #a9dbd0;
+      --note-fog-bg: #e2effd;
+      --note-fog-bd: #b3d2f8;
+      --note-dusk-bg: #eee6fd;
+      --note-dusk-bd: #cbb5f8;
+      --note-blossom-bg: #fce7f3;
+      --note-blossom-bd: #f5b8db;
+      --note-clay-bg: #efe7e1;
+      --note-clay-bd: #d5c3b6;
+    }
+
+    .phone-shell[data-app-mode="dark"] {
+      --app-bg: #0a0a0c;
+      --app-card: #141418;
+      --app-secondary: #1e1e24;
+      --app-border: #2a2a33;
+      --app-fg: #f4f4f6;
+      --app-muted: #9ca3af;
+      --app-overlay: rgba(0, 0, 0, 0.65);
+      /* Note tinted colors (Dark Mode - WCAG legible) */
+      --note-default-bg: #16161b;
+      --note-default-bd: #2a2a33;
+      --note-coral-bg: #3b201e;
+      --note-coral-bd: #5e322e;
+      --note-peach-bg: #3b2d18;
+      --note-peach-bd: #5e4724;
+      --note-sand-bg: #36341a;
+      --note-sand-bd: #575328;
+      --note-mint-bg: #173528;
+      --note-mint-bd: #255741;
+      --note-sage-bg: #173332;
+      --note-sage-bd: #265452;
+      --note-fog-bg: #1a2c42;
+      --note-fog-bd: #2a476b;
+      --note-dusk-bg: #2a2142;
+      --note-dusk-bd: #45356b;
+      --note-blossom-bg: #3d1e32;
+      --note-blossom-bd: #633051;
+      --note-clay-bg: #302823;
+      --note-clay-bd: #4f4139;
+    }
+
+    .phone-shell[data-accent="emerald"] { --app-primary: #10b981; --app-primary-soft: rgba(16,185,129,0.16); --app-brand-text: #059669; }
+    .phone-shell[data-app-mode="dark"][data-accent="emerald"] { --app-brand-text: #34d399; }
+    .phone-shell[data-accent="ocean"] { --app-primary: #2563eb; --app-primary-soft: rgba(37,99,235,0.16); --app-brand-text: #1d4ed8; }
+    .phone-shell[data-app-mode="dark"][data-accent="ocean"] { --app-brand-text: #60a5fa; }
+    .phone-shell[data-accent="violet"] { --app-primary: #7c3aed; --app-primary-soft: rgba(124,58,237,0.16); --app-brand-text: #6d28d9; }
+    .phone-shell[data-app-mode="dark"][data-accent="violet"] { --app-brand-text: #a78bfa; }
+    .phone-shell[data-accent="rose"] { --app-primary: #e11d48; --app-primary-soft: rgba(225,29,72,0.16); --app-brand-text: #be123c; }
+    .phone-shell[data-app-mode="dark"][data-accent="rose"] { --app-brand-text: #fb7185; }
+    .phone-shell[data-accent="amber"] { --app-primary: #f59e0b; --app-primary-fg: #0f172a; --app-primary-soft: rgba(245,158,11,0.18); --app-brand-text: #b45309; }
+    .phone-shell[data-app-mode="dark"][data-accent="amber"] { --app-brand-text: #fbbf24; }
+
+    .phone-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .phone-scroll::-webkit-scrollbar-track { background: transparent; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(128,128,128,0.3); border-radius: 99px; }
+
+    .rich-editor:empty::before { content: attr(data-placeholder); color: var(--app-muted); pointer-events: none; }
+    .rich-editor .rt-sm { font-size: 12px; line-height: 1.45; }
+    .rich-editor .rt-md { font-size: 14px; line-height: 1.5; }
+    .rich-editor .rt-lg { font-size: 17px; line-height: 1.4; font-weight: 600; }
+    .rich-editor .rt-xl { font-size: 20px; line-height: 1.3; font-weight: 700; }
+    .rich-preview .rt-sm { font-size: 12px; line-height: 1.4; }
+    .rich-preview .rt-md { font-size: 12.5px; line-height: 1.4; }
+    .rich-preview .rt-lg { font-size: 14px; line-height: 1.35; font-weight: 600; }
+    .rich-preview .rt-xl { font-size: 15.5px; line-height: 1.3; font-weight: 700; }
+
+    .masonry-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+    .masonry-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+    .swipe-row { position: relative; overflow: hidden; border-radius: 1rem; }
+    .swipe-card { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; touch-action: pan-y; }
+    .swipe-card.dragging { transition: none; }
+    .checklist-drag-over { border-top: 2px solid var(--app-primary); }
+
+    .drawer-panel { transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .drawer-backdrop { transition: opacity 220ms ease; }
+    .tab-tray { transition: max-height 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease; }
+    .push-banner { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease; }
+    .spin-slow { animation: spin360 0.85s linear infinite; }
+    @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+    .pulse-live { animation: pulseDot 1.3s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto px-4 py-5 lg:py-7">
+    <!-- Hero Showcase Header -->
+    <header class="pb-5 mb-6 border-b border-[var(--border)] flex flex-col gap-4">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="space-y-1 max-w-2xl">
+          <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            <span class="inline-block w-2 h-2 rounded-full bg-[var(--success)]"></span>
+            Price Checker &bull; Interactive Feature Showcase (Planning Phase)
+          </div>
+          <h1 class="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">
+            Lists &amp; Notes — Complete Interactive Prototype
+          </h1>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            A Google Keep-inspired workspace inside Price Checker for groceries, shopping lists, recipes, parts lists, and notes—complete with an expandable swipe-up bottom tab bar, offline-first storage, approved-only cloud sync, live multi-user collaboration, and QR/backup portability. Click <strong>Try Live</strong> on any feature below to drive the simulator directly.
+          </p>
+        </div>
+
+        <!-- Global Simulator Controls -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="flex items-center gap-1.5 bg-[var(--card)] border border-[var(--border)] rounded-xl px-2.5 py-1.5">
+            <span class="text-[var(--muted-foreground)] font-medium">Theme:</span>
+            <button id="simModeLight" class="px-2 py-0.5 rounded-lg font-medium transition cursor-pointer">Light</button>
+            <button id="simModeDark" class="px-2 py-0.5 rounded-lg font-medium transition cursor-pointer">Dark</button>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-[var(--card)] border border-[var(--border)] rounded-xl px-2.5 py-1.5">
+            <span class="text-[var(--muted-foreground)] font-medium">Accent:</span>
+            <button data-set-accent="emerald" title="Emerald" class="w-4 h-4 rounded-full cursor-pointer transition" style="background:#10b981"></button>
+            <button data-set-accent="ocean" title="Ocean" class="w-4 h-4 rounded-full cursor-pointer transition" style="background:#2563eb"></button>
+            <button data-set-accent="violet" title="Violet" class="w-4 h-4 rounded-full cursor-pointer transition" style="background:#7c3aed"></button>
+            <button data-set-accent="rose" title="Rose" class="w-4 h-4 rounded-full cursor-pointer transition" style="background:#e11d48"></button>
+            <button data-set-accent="amber" title="Amber" class="w-4 h-4 rounded-full cursor-pointer transition" style="background:#f59e0b"></button>
+          </div>
+
+          <button id="simAccessToggle" class="flex items-center gap-1.5 bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-xl px-3 py-1.5 font-medium transition cursor-pointer">
+            <span id="simAccessDot" class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+            <span id="simAccessText">Approved Account</span>
+          </button>
+
+          <button id="simOfflineToggle" class="flex items-center gap-1.5 bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-xl px-3 py-1.5 font-medium transition cursor-pointer">
+            <span id="simOfflineDot" class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+            <span id="simOfflineText">Online</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Architecture Decision Pills Bar -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Name: <strong class="text-[var(--foreground)]">Lists &amp; Notes</strong></span>
+        <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Cloud Sync: <strong class="text-[var(--foreground)]">Approved Accounts Only</strong></span>
+        <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Local Store: <strong class="text-[var(--foreground)]">AsyncStorage + Sync Outbox</strong></span>
+        <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Rich Text: <strong class="text-[var(--foreground)]">Offline WebView WYSIWYG</strong></span>
+        <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Collab: <strong class="text-[var(--foreground)]">Exact Email + Collab QR + Push Alerts</strong></span>
+      </div>
+    </header>
+
+    <!-- Main Split Layout: Sticky Phone on Left + Comprehensive Feature Showcase on Right -->
+    <div class="grid grid-cols-1 lg:grid-cols-[405px_1fr] gap-7 items-start">
+
+      <!-- LEFT COLUMN: STICKY INTERACTIVE PHONE SIMULATOR + LIVE TELEMETRY -->
+      <div class="lg:sticky lg:top-4 flex flex-col items-center gap-3.5">
+        <div id="phoneShell" data-app-mode="light" data-accent="emerald"
+          class="phone-shell relative w-full max-w-[390px] h-[795px] rounded-[40px] border-[8px] border-neutral-800 shadow-2xl overflow-hidden flex flex-col select-none"
+          style="background: var(--app-bg); color: var(--app-fg);">
+
+          <!-- Simulated Incoming Push Notification Banner -->
+          <button id="simPushBanner"
+            class="push-banner absolute top-9 left-3 right-3 z-50 -translate-y-32 opacity-0 pointer-events-none text-left p-3 rounded-2xl border shadow-2xl flex items-start gap-2.5 cursor-pointer"
+            style="background: var(--app-card); border-color: var(--app-primary); color: var(--app-fg);">
+            <div class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center" style="background: var(--app-primary); color: var(--app-primary-fg);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider" style="color: var(--app-brand-text);">Price Checker &bull; Now</span>
+                <span class="text-[10px]" style="color: var(--app-muted);">Tap to review</span>
+              </div>
+              <div id="simPushTitle" class="text-xs font-bold mt-0.5 truncate">List Collaboration Invite</div>
+              <div id="simPushBody" class="text-[11px] leading-snug mt-0.5" style="color: var(--app-muted);">Jamie Cruz invited you to "Road Trip Snacks"</div>
+            </div>
+          </button>
+
+          <!-- Simulated Status Bar -->
+          <div class="shrink-0 h-8 px-6 flex items-center justify-between text-xs font-semibold z-20"
+            style="background: var(--app-bg); color: var(--app-fg);">
+            <span>10:21</span>
+            <div class="w-20 h-4 rounded-full bg-neutral-900/90"></div>
+            <div class="flex items-center gap-1.5">
+              <span id="statusOfflineBadge" class="hidden text-[11px] font-bold px-1.5 rounded bg-amber-500/20 text-amber-600">OFFLINE</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+              <svg width="16" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/><rect x="4.5" y="9.5" width="10" height="5" fill="currentColor" stroke="none"/></svg>
+            </div>
+          </div>
+
+          <!-- ACTIVE SCREEN CONTAINER -->
+          <div class="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+
+            <!-- ==================== SCREEN: LISTS & NOTES ==================== -->
+            <div id="screenNotes" class="flex-1 min-h-0 flex flex-col">
+              <!-- Mix-B Screen Header -->
+              <div class="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 border-b"
+                style="border-color: var(--app-border); background: var(--app-bg);">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                  <button id="openDrawerBtn" aria-label="Open menu"
+                    class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer relative"
+                    style="background: var(--app-primary-soft); color: var(--app-brand-text);">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+                    <span id="hamburgerInviteDot" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">1</span>
+                  </button>
+                  <div class="min-w-0 flex-1">
+                    <div id="headerEyebrow" class="text-[11px] font-bold uppercase tracking-wider truncate"
+                      style="color: var(--app-brand-text);">
+                      Lists &amp; Notes &bull; 5 items
+                    </div>
+                    <div id="headerTitle" class="text-base font-extrabold tracking-tight truncate leading-tight">
+                      All Lists &amp; Notes
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right Header Controls: Sync + Layout + Sort -->
+                <div class="flex items-center gap-1 shrink-0">
+                  <button id="headerSyncBtn" title="Manual Sync Now"
+                    class="w-8 h-8 rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer relative"
+                    style="background: var(--app-secondary); color: var(--app-muted);">
+                    <svg id="headerSyncIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                    <span id="unsyncedDot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-500"></span>
+                  </button>
+                  <button id="layoutToggleBtn" title="Toggle Grid / List"
+                    class="w-8 h-8 rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer"
+                    style="background: var(--app-secondary); color: var(--app-fg);">
+                  </button>
+                  <div class="relative">
+                    <button id="sortMenuBtn" title="Sort notes"
+                      class="w-8 h-8 rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer"
+                      style="background: var(--app-secondary); color: var(--app-fg);">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M11 4h10"/><path d="M11 8h7"/><path d="M11 12h4"/></svg>
+                    </button>
+                    <div id="sortDropdown" class="hidden absolute right-0 top-10 w-44 rounded-2xl border shadow-xl p-1.5 z-40 text-xs"
+                      style="background: var(--app-card); border-color: var(--app-border); color: var(--app-fg);">
+                      <div class="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider" style="color: var(--app-muted);">Sort by</div>
+                      <button data-sort="default" class="sort-opt w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between cursor-pointer"></button>
+                      <button data-sort="modified" class="sort-opt w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between cursor-pointer"></button>
+                      <button data-sort="created" class="sort-opt w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between cursor-pointer"></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Local-Only Account Banner -->
+              <div id="localOnlyBanner" class="hidden shrink-0 px-3.5 py-2 border-b flex items-center justify-between gap-2 text-xs"
+                style="background: rgba(245, 158, 11, 0.12); border-color: var(--app-border);">
+                <div class="flex items-center gap-2 min-w-0">
+                  <svg class="shrink-0 text-amber-500" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span class="truncate">Local-only &bull; Approved account needed to sync</span>
+                </div>
+                <button id="bannerSignInBtn" class="shrink-0 font-bold hover:underline cursor-pointer" style="color: var(--app-brand-text);">Unlock</button>
+              </div>
+
+              <!-- Pending Invites Alert Banner -->
+              <button id="pendingInvitesBanner" class="hidden shrink-0 px-3.5 py-2.5 border-b flex items-center justify-between gap-2 text-xs text-left cursor-pointer transition"
+                style="background: var(--app-primary-soft); border-color: var(--app-border);">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-5 h-5 rounded-full bg-red-500 text-white text-[11px] font-bold shrink-0 flex items-center justify-center" id="bannerInviteCount">1</span>
+                  <span class="font-semibold truncate" style="color: var(--app-fg);" id="bannerInviteText">1 pending collaboration invite</span>
+                </div>
+                <span class="shrink-0 font-bold" style="color: var(--app-brand-text);">Review &rarr;</span>
+              </button>
+
+              <!-- Search Bar & Quick Label Chips -->
+              <div id="searchAndFilterBox" class="shrink-0 px-3.5 py-2.5 border-b space-y-2" style="border-color: var(--app-border);">
+                <div class="relative flex items-center">
+                  <svg class="absolute left-3 pointer-events-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--app-muted);"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input id="searchInput" type="text" placeholder="Search lists, items, labels, people..."
+                    class="w-full pl-9 pr-8 py-2 rounded-xl border text-xs outline-none transition"
+                    style="background: var(--app-card); border-color: var(--app-border); color: var(--app-fg);" />
+                  <button id="clearSearchBtn" class="hidden absolute right-2.5 p-0.5 rounded-full cursor-pointer" style="color: var(--app-muted);">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                  </button>
+                </div>
+                <div id="quickFilterRow" class="flex items-center gap-1.5 overflow-x-auto phone-scroll pb-0.5"></div>
+              </div>
+
+              <!-- Trash 30-day Warning Banner -->
+              <div id="trashBanner" class="hidden shrink-0 px-3.5 py-2.5 border-b flex items-center justify-between gap-2 text-xs"
+                style="background: rgba(239, 68, 68, 0.08); border-color: var(--app-border);">
+                <div class="flex items-center gap-2 min-w-0">
+                  <svg class="shrink-0 text-red-500" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                  <span class="truncate" style="color: var(--app-fg);">Auto-deleted after 30 days</span>
+                </div>
+                <button id="emptyTrashBtn" class="shrink-0 font-semibold text-red-500 hover:underline cursor-pointer">Empty</button>
+              </div>
+
+              <!-- List-View Swipe Hint Strip -->
+              <div id="listSwipeHint" class="hidden shrink-0 px-3.5 py-1.5 border-b flex items-center justify-between text-[11px]"
+                style="border-color: var(--app-border); background: var(--app-secondary); color: var(--app-muted);">
+                <span>Swipe left on any list card to reveal Delete / Leave</span>
+                <span class="font-semibold">&larr;</span>
+              </div>
+
+              <!-- Notes / Invites Feed Scroll Area -->
+              <div id="notesFeed" class="flex-1 min-h-0 overflow-y-auto phone-scroll px-3.5 pt-3 pb-24 space-y-4"></div>
+
+              <!-- Floating Add Button (FAB) -->
+              <div id="fabContainer" class="absolute right-4 bottom-4 z-20 flex flex-col items-end gap-2">
+                <div id="fabMenu" class="hidden flex-col items-end gap-2 mb-1">
+                  <button id="fabNewChecklist" class="flex items-center gap-2 px-3.5 py-2 rounded-full shadow-lg border text-xs font-semibold cursor-pointer transition active:scale-95"
+                    style="background: var(--app-card); border-color: var(--app-border); color: var(--app-fg);">
+                    <span>New Checklist</span>
+                    <span class="w-6 h-6 rounded-full flex items-center justify-center" style="background: var(--app-primary-soft); color: var(--app-brand-text);">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    </span>
+                  </button>
+                  <button id="fabNewText" class="flex items-center gap-2 px-3.5 py-2 rounded-full shadow-lg border text-xs font-semibold cursor-pointer transition active:scale-95"
+                    style="background: var(--app-card); border-color: var(--app-border); color: var(--app-fg);">
+                    <span>New Text Note</span>
+                    <span class="w-6 h-6 rounded-full flex items-center justify-center" style="background: var(--app-primary-soft); color: var(--app-brand-text);">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    </span>
+                  </button>
+                </div>
+
+                <button id="fabMainBtn" aria-label="Create note"
+                  class="rounded-2xl shadow-xl flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                  style="width:52px;height:52px;background: var(--app-primary); color: var(--app-primary-fg);">
+                  <svg id="fabPlusIcon" class="transition-transform duration-200" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- ==================== SCREEN: SIMULATED EXISTING TAB (CLEAN UNMODIFIED HEADER) ==================== -->
+            <div id="screenOtherTab" class="hidden flex-1 min-h-0 flex-col">
+              <div class="shrink-0 flex items-center justify-between px-4 py-3 border-b" style="border-color: var(--app-border);">
+                <div>
+                  <div id="otherTabEyebrow" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--app-brand-text);">Existing Tab</div>
+                  <div id="otherTabTitle" class="text-base font-extrabold">Scanner</div>
+                </div>
+              </div>
+              <div id="otherTabBody" class="flex-1 p-5 flex flex-col items-center justify-center text-center gap-3.5 overflow-y-auto phone-scroll"></div>
+            </div>
+
+            <!-- ==================== SIDEBAR DRAWER OVERLAY ==================== -->
+            <div id="drawerBackdrop" class="drawer-backdrop hidden absolute inset-0 z-30 opacity-0"
+              style="background: var(--app-overlay);"></div>
+            <aside id="sidebarDrawer"
+              class="drawer-panel absolute top-0 bottom-0 left-0 w-[295px] z-40 -translate-x-full flex flex-col shadow-2xl border-r"
+              style="background: var(--app-card); border-color: var(--app-border); color: var(--app-fg);">
+              <div class="px-4 py-3.5 border-b flex items-center justify-between" style="border-color: var(--app-border);">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-xl flex items-center justify-center" style="background: var(--app-primary); color: var(--app-primary-fg);">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>
+                  </div>
+                  <div>
+                    <div class="text-sm font-extrabold leading-tight">Lists &amp; Notes</div>
+                    <div id="drawerSubLabel" class="text-[11px]" style="color: var(--app-muted);">Approved &bull; Cloud &amp; Collab</div>
+                  </div>
+                </div>
+                <button id="closeDrawerBtn" class="w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer" style="color: var(--app-muted);">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+              </div>
+
+              <div class="flex-1 min-h-0 overflow-y-auto phone-scroll p-2.5 space-y-1 text-xs">
+                <button data-nav="all" class="drawer-nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer">
+                  <span class="flex items-center gap-2.5">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+                    All Lists &amp; Notes
+                  </span>
+                  <span id="countAll" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold"></span>
+                </button>
+
+                <button data-nav="shared" class="drawer-nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer">
+                  <span class="flex items-center gap-2.5">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    Shared &amp; Live Collab
+                  </span>
+                  <span id="countShared" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold"></span>
+                </button>
+
+                <button data-nav="invites" class="drawer-nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer">
+                  <span class="flex items-center gap-2.5">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    Pending Invites
+                  </span>
+                  <span id="countInvites" class="px-1.5 py-0.5 rounded-full text-[11px] font-bold"></span>
+                </button>
+
+                <div class="my-2 border-t" style="border-color: var(--app-border);"></div>
+
+                <!-- Collapsible Labels Section -->
+                <div>
+                  <div class="flex items-center justify-between px-2 py-1.5">
+                    <button id="toggleLabelsCollapse" class="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[11px] cursor-pointer" style="color: var(--app-muted);">
+                      <svg id="labelsChevron" class="transition-transform" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+                      Labels
+                    </button>
+                    <button id="openLabelManagerBtn" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold cursor-pointer hover:underline" style="color: var(--app-brand-text);">
+                      Edit
+                    </button>
+                  </div>
+                  <div id="drawerLabelsList" class="space-y-0.5 mt-0.5"></div>
+                </div>
+
+                <div class="my-2 border-t" style="border-color: var(--app-border);"></div>
+
+                <button data-nav="archive" class="drawer-nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer">
+                  <span class="flex items-center gap-2.5">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+                    Archive
+                  </span>
+                  <span id="countArchive" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold"></span>
+                </button>
+
+                <button data-nav="trash" class="drawer-nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer">
+                  <span class="flex items-center gap-2.5">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    Trash
+                  </span>
+                  <span id="countTrash" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold"></span>
+                </button>
+
+                <div class="my-2 border-t" style="border-color: var(--app-border);"></div>
+
+                <button id="drawerScanQrBtn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer hover:opacity-80" style="color: var(--app-brand-text);">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="7" y="14" width="3" height="3"/></svg>
+                  Scan Share / Invite QR
+                </button>
+
+                <button id="openBackupModalBtn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer hover:opacity-80" style="color: var(--app-fg);">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Export &amp; Import Backup
+                </button>
+              </div>
+
+              <!-- Drawer Sync Footer -->
+              <div class="p-3 border-t text-xs space-y-2" style="border-color: var(--app-border); background: var(--app-secondary);">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span id="drawerSyncDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                    <span id="drawerSyncStatus" class="truncate font-medium">Synced just now</span>
+                  </div>
+                  <button id="drawerSyncBtn" class="px-2.5 py-1 rounded-lg font-semibold shrink-0 cursor-pointer transition active:scale-95"
+                    style="background: var(--app-primary); color: var(--app-primary-fg);">
+                    Sync now
+                  </button>
+                </div>
+              </div>
+            </aside>
+
+            <!-- ==================== NOTE EDITOR OVERLAY ==================== -->
+            <div id="noteEditorOverlay" class="hidden absolute inset-0 z-40 flex-col" style="background: var(--app-card); color: var(--app-fg);">
+              <div class="shrink-0 flex items-center justify-between px-2.5 py-2 border-b" style="border-color: var(--app-border);">
+                <button id="editorBackBtn" class="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer" style="color: var(--app-fg);">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="flex items-center gap-0.5">
+                  <button id="editorPinBtn" title="Pin / Unpin (Personal)" class="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"></button>
+                  <button id="editorCollabBtn" title="Collaborators (Exact Email / QR)" class="h-9 px-2 rounded-xl flex items-center gap-1 cursor-pointer relative">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                    <span id="editorCollabCount" class="hidden text-[11px] font-bold px-1.5 rounded-full" style="background: var(--app-primary); color: var(--app-primary-fg);"></span>
+                  </button>
+                  <button id="editorShareBtn" title="Share Copy (Link / QR / Text)" class="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                  </button>
+                  <button id="editorArchiveBtn" title="Archive (Personal)" class="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+                  </button>
+                  <button id="editorTrashBtn" title="Move to Trash / Leave" class="w-9 h-9 rounded-xl flex items-center justify-center text-red-500 cursor-pointer"></button>
+                </div>
+              </div>
+
+              <!-- Live Collaboration Presence Bar -->
+              <div id="editorPresenceBar" class="hidden shrink-0 px-3.5 py-2 border-b flex items-center justify-between gap-2 text-xs"
+                style="background: var(--app-primary-soft); border-color: var(--app-border);">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-live shrink-0"></span>
+                  <span id="presenceText" class="font-semibold truncate" style="color: var(--app-brand-text);">Shared live</span>
+                </div>
+                <button id="simulateLiveEditBtn" class="shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-bold border cursor-pointer transition active:scale-95"
+                  style="border-color: var(--app-primary); background: var(--app-card); color: var(--app-brand-text);">
+                  Simulate Live Edit
+                </button>
+              </div>
+
+              <!-- View-Only Banner -->
+              <div id="editorViewerBar" class="hidden shrink-0 px-4 py-2 border-b text-xs font-semibold"
+                style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-muted);">
+                View-only access &bull; Live updates sync automatically
+              </div>
+
+              <!-- Trashed Read-Only Notice -->
+              <div id="editorTrashedBar" class="hidden shrink-0 px-4 py-2.5 border-b flex items-center justify-between gap-2 text-xs"
+                style="background: rgba(239, 68, 68, 0.1); border-color: var(--app-border);">
+                <span class="font-medium">In Trash (read-only)</span>
+                <div class="flex items-center gap-2">
+                  <button id="editorRestoreBtn" class="px-2.5 py-1 rounded-lg font-semibold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Restore</button>
+                  <button id="editorDeleteForeverBtn" class="px-2.5 py-1 rounded-lg font-semibold bg-red-600 text-white cursor-pointer">Delete forever</button>
+                </div>
+              </div>
+
+              <!-- Editor Body Scroll -->
+              <div class="flex-1 min-h-0 overflow-y-auto phone-scroll px-4 py-3 space-y-3">
+                <input id="editorTitle" type="text" placeholder="Title"
+                  class="w-full bg-transparent text-lg font-bold outline-none placeholder:opacity-50" />
+
+                <div id="editorTextMode" class="space-y-2">
+                  <div id="editorRichArea" contenteditable="true" data-placeholder="Take a note..."
+                    class="rich-editor min-h-[200px] outline-none text-sm leading-relaxed break-words"></div>
+                </div>
+
+                <div id="editorChecklistMode" class="hidden space-y-2">
+                  <div id="checklistUnchecked" class="space-y-1.5"></div>
+                  <button id="addChecklistItemBtn" class="flex items-center gap-2 px-1 py-1.5 text-xs font-semibold cursor-pointer" style="color: var(--app-muted);">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    List item
+                  </button>
+
+                  <div id="checklistCheckedWrap" class="hidden pt-2 mt-2 border-t space-y-1.5" style="border-color: var(--app-border);">
+                    <div class="flex items-center justify-between">
+                      <button id="toggleCheckedCollapseBtn" class="flex items-center gap-1.5 text-xs font-semibold cursor-pointer" style="color: var(--app-muted);">
+                        <svg id="checkedChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+                        <span id="checkedCountLabel">0 Checked items</span>
+                      </button>
+                      <div id="checkedActionsWrap" class="flex items-center gap-2 text-[11px]">
+                        <button id="uncheckAllBtn" class="hover:underline cursor-pointer" style="color: var(--app-brand-text);">Uncheck all</button>
+                        <button id="clearCheckedBtn" class="hover:underline text-red-500 cursor-pointer">Delete checked</button>
+                      </div>
+                    </div>
+                    <div id="checklistChecked" class="space-y-1.5"></div>
+                  </div>
+                </div>
+
+                <div id="editorCollabAvatars" class="hidden flex-wrap items-center gap-1.5 pt-2"></div>
+                <div id="editorLabelsRow" class="flex flex-wrap items-center gap-1.5 pt-1"></div>
+                <div id="editorTimestamp" class="text-[11px] pt-1" style="color: var(--app-muted);"></div>
+              </div>
+
+              <!-- Rich Text Formatting Toolbar -->
+              <div id="richFormatBar" class="shrink-0 px-3 py-2 border-t flex items-center justify-between gap-1.5 text-xs"
+                style="border-color: var(--app-border); background: var(--app-secondary);">
+                <div class="flex items-center gap-1">
+                  <button id="fmtBold" type="button" title="Bold" class="w-8 h-8 rounded-lg font-extrabold border flex items-center justify-center cursor-pointer" style="background: var(--app-card); border-color: var(--app-border);">B</button>
+                  <button id="fmtItalic" type="button" title="Italic" class="w-8 h-8 rounded-lg italic font-serif font-bold border flex items-center justify-center cursor-pointer" style="background: var(--app-card); border-color: var(--app-border);">I</button>
+                  <div class="w-px h-5 mx-1" style="background: var(--app-border);"></div>
+                  <button data-size="rt-sm" class="fmt-size px-2 h-8 rounded-lg border font-medium cursor-pointer" style="background: var(--app-card); border-color: var(--app-border);">Sm</button>
+                  <button data-size="rt-md" class="fmt-size px-2 h-8 rounded-lg border font-medium cursor-pointer" style="background: var(--app-card); border-color: var(--app-border);">Body</button>
+                  <button data-size="rt-lg" class="fmt-size px-2 h-8 rounded-lg border font-semibold cursor-pointer" style="background: var(--app-card); border-color: var(--app-border);">H2</button>
+                  <button data-size="rt-xl" class="fmt-size px-2 h-8 rounded-lg border font-bold cursor-pointer" style="background: var(--app-card); border-color: var(--app-border);">H1</button>
+                </div>
+                <span class="text-[11px] font-medium" style="color: var(--app-muted);">WYSIWYG</span>
+              </div>
+
+              <!-- Color Palette Popover -->
+              <div id="editorColorPicker" class="hidden shrink-0 px-3 py-2.5 border-t" style="border-color: var(--app-border); background: var(--app-card);">
+                <div class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--app-muted);">Note Color (Light &amp; Dark Adapted)</div>
+                <div id="colorSwatchesRow" class="flex items-center gap-2 overflow-x-auto phone-scroll pb-1"></div>
+              </div>
+
+              <!-- Label Picker Popover -->
+              <div id="editorLabelPicker" class="hidden shrink-0 px-3 py-2.5 border-t max-h-44 overflow-y-auto phone-scroll" style="border-color: var(--app-border); background: var(--app-card);">
+                <div class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color: var(--app-muted);">Personal Labels</div>
+                <div id="editorLabelCheckboxes" class="space-y-1.5 text-xs"></div>
+              </div>
+
+              <!-- Editor Bottom Action Bar -->
+              <div class="shrink-0 px-3 py-2.5 border-t flex items-center justify-between text-xs"
+                style="border-color: var(--app-border); background: var(--app-card);">
+                <div class="flex items-center gap-1.5">
+                  <button id="toggleModeBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-semibold cursor-pointer"
+                    style="border-color: var(--app-border); background: var(--app-secondary);">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    <span id="toggleModeText">Checkboxes</span>
+                  </button>
+                  <button id="toggleColorBtn" title="Note color" class="w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer"
+                    style="border-color: var(--app-border); background: var(--app-secondary);">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                  </button>
+                  <button id="toggleLabelsBtn" title="Labels" class="w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer"
+                    style="border-color: var(--app-border); background: var(--app-secondary);">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+                  </button>
+                </div>
+                <button id="editorDoneBtn" class="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer"
+                  style="background: var(--app-primary); color: var(--app-primary-fg);">
+                  Done
+                </button>
+              </div>
+            </div>
+
+            <!-- ==================== GENERIC MODAL DIALOG ==================== -->
+            <div id="phoneModalBackdrop" class="hidden absolute inset-0 z-50 items-center justify-center p-4"
+              style="background: var(--app-overlay);">
+              <div id="phoneModalCard" class="w-full max-w-[345px] max-h-[86%] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
+                style="background: var(--app-card); border-color: var(--app-border); color: var(--app-fg);">
+                <div class="px-4 py-3 border-b flex items-center justify-between" style="border-color: var(--app-border);">
+                  <div id="phoneModalTitle" class="text-sm font-bold">Modal</div>
+                  <button id="phoneModalClose" class="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer" style="color: var(--app-muted);">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                  </button>
+                </div>
+                <div id="phoneModalBody" class="p-4 overflow-y-auto phone-scroll text-xs space-y-3"></div>
+              </div>
+            </div>
+
+            <!-- ==================== CONFIRMATION ALERT DIALOG ==================== -->
+            <div id="confirmDialogBackdrop" class="hidden absolute inset-0 items-center justify-center p-5"
+              style="background: var(--app-overlay); z-index: 60;">
+              <div class="w-full max-w-[310px] rounded-2xl border shadow-2xl p-4 space-y-3.5"
+                style="background: var(--app-card); border-color: var(--app-border); color: var(--app-fg);">
+                <div class="space-y-1.5">
+                  <div id="confirmDialogTitle" class="text-sm font-bold">Confirm</div>
+                  <div id="confirmDialogMsg" class="text-xs leading-relaxed" style="color: var(--app-muted);">Are you sure?</div>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-1">
+                  <button id="confirmCancelBtn" class="px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer"
+                    style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);">Cancel</button>
+                  <button id="confirmOkBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-red-600 cursor-pointer">Delete</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Toast Banner -->
+            <div id="phoneToast" class="hidden absolute left-4 right-4 bottom-4 z-50 px-3.5 py-2.5 rounded-xl shadow-xl text-xs font-semibold flex items-center justify-between gap-2 bg-neutral-900 text-white">
+              <span id="phoneToastText">Saved</span>
+              <button id="phoneToastUndo" class="hidden text-emerald-400 font-bold uppercase tracking-wider cursor-pointer">Undo</button>
+            </div>
+          </div>
+
+          <!-- ==================== EXPANDABLE SWIPE-UP BOTTOM TAB NAVIGATION ==================== -->
+          <div id="tabBarBackdrop" class="hidden absolute inset-0" style="background: var(--app-overlay); z-index: 25;"></div>
+          <div id="expandableTabBar" class="relative shrink-0 border-t z-30 select-none touch-none"
+            style="background: var(--app-card); border-color: var(--app-border);">
+
+            <!-- Stacked & Centered Pull Handle + Generous Bottom Margin above Scanner FAB -->
+            <button id="tabPullHandle" aria-label="Expand more features"
+              class="w-full pt-2 pb-1 mb-4 flex flex-col items-center justify-center gap-1 cursor-grab active:cursor-grabbing">
+              <span class="w-10 h-1 rounded-full block" style="background: var(--app-border);"></span>
+              <div class="flex items-center justify-center gap-1.5 text-[11px] font-semibold leading-none" style="color: var(--app-muted);">
+                <span id="tabHandleHint">Swipe up for more</span>
+                <span id="tabHandleInviteDot" class="hidden w-2 h-2 rounded-full bg-red-500"></span>
+              </div>
+            </button>
+
+            <!-- Primary 5 Tabs Row -->
+            <div class="grid grid-cols-5 items-end px-1 pb-2.5 relative">
+              <button data-tab="cart" class="tab-btn flex flex-col items-center justify-center gap-0.5 py-1 relative cursor-pointer">
+                <span class="absolute top-0 right-3 px-1 min-w-[16px] h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">3</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                <span class="text-[11px] font-semibold">Cart</span>
+              </button>
+
+              <button data-tab="products" class="tab-btn flex flex-col items-center justify-center gap-0.5 py-1 cursor-pointer">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                <span class="text-[11px] font-semibold">Products</span>
+              </button>
+
+              <button data-tab="scanner" class="tab-btn flex flex-col items-center justify-center gap-0.5 py-1 cursor-pointer">
+                <div id="scannerFabCircle" class="-mt-4 w-12 h-12 rounded-full border-4 shadow-md flex items-center justify-center transition"
+                  style="border-color: var(--app-card); background: var(--app-secondary); color: var(--app-muted);">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/></svg>
+                </div>
+                <span class="text-[11px] font-semibold">Scanner</span>
+              </button>
+
+              <button data-tab="stores" class="tab-btn flex flex-col items-center justify-center gap-0.5 py-1 cursor-pointer">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
+                <span class="text-[11px] font-semibold">Stores</span>
+              </button>
+
+              <button data-tab="settings" class="tab-btn flex flex-col items-center justify-center gap-0.5 py-1 relative cursor-pointer">
+                <span class="absolute top-0 right-3 px-1 min-w-[16px] h-4 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">1</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span class="text-[11px] font-semibold">Settings</span>
+              </button>
+            </div>
+
+            <!-- EXPANDABLE MORE TOOLS TRAY -->
+            <div id="tabMoreTray" class="tab-tray overflow-hidden max-h-0 opacity-0 border-t" style="border-color: var(--app-border);">
+              <div class="px-3.5 pt-3 pb-4 space-y-2.5">
+                <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider" style="color: var(--app-muted);">
+                  <span>More Features</span>
+                  <span>Drag down to close</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button data-tab="notes" id="tileNotes" class="relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border-2 transition cursor-pointer">
+                    <span id="tileNotesBadge" class="hidden absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">1</span>
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--app-primary); color: var(--app-primary-fg);">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>
+                    </div>
+                    <span class="text-xs font-bold leading-tight text-center">Lists &amp; Notes</span>
+                  </button>
+
+                  <div class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-dashed opacity-55" style="border-color: var(--app-border);">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--app-secondary); color: var(--app-muted);">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                    </div>
+                    <span class="text-xs font-medium text-center" style="color: var(--app-muted);">Future Tool</span>
+                  </div>
+
+                  <div class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-dashed opacity-55" style="border-color: var(--app-border);">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--app-secondary); color: var(--app-muted);">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                    </div>
+                    <span class="text-xs font-medium text-center" style="color: var(--app-muted);">Future Tool</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Live Telemetry Bar Below Sticky Phone -->
+        <div class="w-full max-w-[390px] rounded-2xl bg-[var(--card)] border border-[var(--border)] p-3 space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-[var(--foreground)]">Live Simulator Telemetry</span>
+            <span id="inspectorBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)]">Cloud + Realtime</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 text-center">
+            <div class="p-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div id="statActiveNotes" class="text-sm font-bold text-[var(--foreground)]">0</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">Active</div>
+            </div>
+            <div class="p-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div id="statSharedNotes" class="text-sm font-bold text-[var(--foreground)]">0</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">Collab</div>
+            </div>
+            <div class="p-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div id="statInvites" class="text-sm font-bold text-red-500">0</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">Invites</div>
+            </div>
+            <div class="p-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div id="statPendingOps" class="text-sm font-bold text-[var(--foreground)]">0</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">Outbox</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: COMPLETE INTERACTIVE FEATURE SHOWCASE (ALL 20 FEATURES SINCE v1) -->
+      <div class="space-y-4 min-w-0">
+        <!-- Showcase Controls & Tested Progress Bar -->
+        <section class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-[var(--foreground)]">Interactive Feature Directory</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Every planned capability from v1 through v4 — click <strong>Try Live</strong> to jump right into it.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span id="testedProgressLabel" class="font-bold text-[var(--foreground)] tabular-nums">0 / 20 tried</span>
+              <button id="resetDemoBtn" class="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] bg-[var(--background)] font-semibold transition cursor-pointer">
+                Reset Demo
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Track -->
+          <div class="w-full h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+            <div id="testedProgressBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: var(--primary);"></div>
+          </div>
+
+          <!-- Category Filter Pills -->
+          <div id="showcaseFilterTabs" class="flex flex-wrap items-center gap-1.5 pt-1 text-xs"></div>
+        </section>
+
+        <!-- Feature Showcase Grid -->
+        <div id="showcaseCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const NOTE_COLORS = [
+        { id: 'default', name: 'Default' },
+        { id: 'coral', name: 'Coral' },
+        { id: 'peach', name: 'Peach' },
+        { id: 'sand', name: 'Sand' },
+        { id: 'mint', name: 'Mint' },
+        { id: 'sage', name: 'Sage' },
+        { id: 'fog', name: 'Fog' },
+        { id: 'dusk', name: 'Dusk' },
+        { id: 'blossom', name: 'Blossom' },
+        { id: 'clay', name: 'Clay' },
+      ];
+
+      const SERVER_APPROVED_USERS = [
+        { id: 'u-maria', name: 'Maria Santos', email: 'maria.santos@gmail.com', initials: 'MS', bg: '#0ea5e9' },
+        { id: 'u-alex', name: 'Alex Rivera', email: 'alex.rivera@gmail.com', initials: 'AR', bg: '#8b5cf6' },
+        { id: 'u-jamie', name: 'Jamie Cruz', email: 'jamie.cruz@gmail.com', initials: 'JC', bg: '#f59e0b' },
+        { id: 'u-sam', name: 'Sam Reyes', email: 'sam.reyes@gmail.com', initials: 'SR', bg: '#ec4899' },
+      ];
+
+      const ME = { id: 'u-me', name: 'You (Owner)', email: 'you@gmail.com', initials: 'YO', bg: '#10b981' };
+      const DAY_MS = 24 * 60 * 60 * 1000;
+
+      function createInitialData() {
+        const now = Date.now();
+        return {
+          labels: [
+            { id: 'l-grocery', name: 'Grocery' },
+            { id: 'l-shopping', name: 'Shopping List' },
+            { id: 'l-recipes', name: 'Recipes' },
+            { id: 'l-parts', name: 'Parts List' },
+            { id: 'l-ideas', name: 'Notes' },
+          ],
+          pendingInvites: [
+            {
+              id: 'inv-1',
+              noteId: 'n-inv-bbq',
+              ownerId: 'u-alex',
+              ownerName: 'Alex Rivera',
+              permission: 'editor',
+              title: 'Weekend BBQ Shopping List',
+              mode: 'checklist',
+              color: 'peach',
+              invitedAt: now - 25 * 60 * 1000,
+              items: [
+                { id: 'b1', text: 'Pork ribs 3kg', checked: false },
+                { id: 'b2', text: 'BBQ marinade & skewers', checked: false },
+                { id: 'b3', text: 'Sweet corn (6 pcs)', checked: false },
+                { id: 'b4', text: 'Ice bags & soda packs', checked: true },
+              ],
+              textHtml: '',
+            },
+          ],
+          notes: [
+            {
+              id: 'n1',
+              ownerId: 'u-me',
+              ownerName: 'You',
+              myPermission: 'owner',
+              title: 'Weekly Grocery Run',
+              mode: 'checklist',
+              textHtml: '',
+              items: [
+                { id: 'i1', text: 'Fresh whole milk (2L)', checked: false },
+                { id: 'i2', text: 'Free-range eggs (1 dozen)', checked: false },
+                { id: 'i3', text: 'Sourdough bread loaf', checked: false },
+                { id: 'i4', text: 'Baby spinach & cherry tomatoes', checked: false },
+                { id: 'i5', text: 'Olive oil (check SM vs Puregold)', checked: true },
+                { id: 'i6', text: 'Jasmine rice 5kg', checked: true },
+              ],
+              collaborators: [{ userId: 'u-maria', permission: 'editor', inviteStatus: 'accepted' }],
+              color: 'mint',
+              isPinned: true,
+              labelIds: ['l-grocery', 'l-shopping'],
+              status: 'active',
+              trashedAt: null,
+              sortOrder: 1,
+              createdAt: now - 3 * DAY_MS,
+              updatedAt: now - 15 * 60 * 1000,
+            },
+            {
+              id: 'n-shared-1',
+              ownerId: 'u-maria',
+              ownerName: 'Maria Santos',
+              myPermission: 'editor',
+              title: 'Sunday Family Dinner Prep',
+              mode: 'checklist',
+              textHtml: '',
+              items: [
+                { id: 'sd1', text: 'Pork belly 2kg (market)', checked: false },
+                { id: 'sd2', text: 'Calamansi & soy sauce', checked: false },
+                { id: 'sd3', text: 'Charcoal bag (2 packs)', checked: true },
+              ],
+              collaborators: [{ userId: 'u-alex', permission: 'viewer', inviteStatus: 'accepted' }],
+              color: 'blossom',
+              isPinned: true,
+              labelIds: ['l-grocery'],
+              status: 'active',
+              trashedAt: null,
+              sortOrder: 2,
+              createdAt: now - 2 * DAY_MS,
+              updatedAt: now - 40 * 60 * 1000,
+            },
+            {
+              id: 'n2',
+              ownerId: 'u-me',
+              ownerName: 'You',
+              myPermission: 'owner',
+              title: 'PC Upgrade Parts',
+              mode: 'checklist',
+              textHtml: '',
+              items: [
+                { id: 'p1', text: '2TB NVMe Gen4 SSD', checked: false },
+                { id: 'p2', text: '32GB DDR5-6000 Kit', checked: false },
+                { id: 'p3', text: 'Thermal paste (Noctua NT-H2)', checked: true },
+              ],
+              collaborators: [],
+              color: 'fog',
+              isPinned: false,
+              labelIds: ['l-parts'],
+              status: 'active',
+              trashedAt: null,
+              sortOrder: 3,
+              createdAt: now - 5 * DAY_MS,
+              updatedAt: now - 2 * 60 * 60 * 1000,
+            },
+            {
+              id: 'n3',
+              ownerId: 'u-me',
+              ownerName: 'You',
+              myPermission: 'owner',
+              title: 'Creamy Garlic Pasta',
+              mode: 'text',
+              textHtml: '<div class="rt-lg"><b>Ingredients</b></div><div class="rt-md">250g fettuccine, <i>4 cloves minced garlic</i>, 1 cup heavy cream, parmesan, parsley.</div><div class="rt-sm">Tip: Reserve \u00bd cup pasta water before draining!</div>',
+              items: [],
+              collaborators: [],
+              color: 'sand',
+              isPinned: false,
+              labelIds: ['l-recipes'],
+              status: 'active',
+              trashedAt: null,
+              sortOrder: 4,
+              createdAt: now - 2 * DAY_MS,
+              updatedAt: now - 4 * 60 * 60 * 1000,
+            },
+            {
+              id: 'n4',
+              ownerId: 'u-me',
+              ownerName: 'You',
+              myPermission: 'owner',
+              title: 'Hardware Store Run',
+              mode: 'checklist',
+              textHtml: '',
+              items: [
+                { id: 'h1', text: 'M4 stainless screws (pack of 20)', checked: false },
+                { id: 'h2', text: 'Electrical tape (black)', checked: false },
+                { id: 'h3', text: 'Heavy-duty velcro strips', checked: false },
+              ],
+              collaborators: [],
+              color: 'peach',
+              isPinned: false,
+              labelIds: ['l-shopping', 'l-parts'],
+              status: 'active',
+              trashedAt: null,
+              sortOrder: 5,
+              createdAt: now - 1 * DAY_MS,
+              updatedAt: now - 6 * 60 * 60 * 1000,
+            },
+            {
+              id: 'n6',
+              ownerId: 'u-me',
+              ownerName: 'You',
+              myPermission: 'owner',
+              title: 'Holiday Gift Ideas',
+              mode: 'checklist',
+              textHtml: '',
+              items: [
+                { id: 'g1', text: 'Pour-over coffee kettle', checked: true },
+                { id: 'g2', text: 'Insulated travel tumbler', checked: true },
+              ],
+              collaborators: [],
+              color: 'dusk',
+              isPinned: false,
+              labelIds: ['l-shopping'],
+              status: 'archived',
+              trashedAt: null,
+              sortOrder: 6,
+              createdAt: now - 20 * DAY_MS,
+              updatedAt: now - 10 * DAY_MS,
+            },
+            {
+              id: 'n7',
+              ownerId: 'u-me',
+              ownerName: 'You',
+              myPermission: 'owner',
+              title: 'Old Car Maintenance Checklist',
+              mode: 'checklist',
+              textHtml: '',
+              items: [
+                { id: 'c1', text: 'Replace cabin air filter', checked: true },
+                { id: 'c2', text: 'Check tire pressure (32 PSI)', checked: true },
+              ],
+              collaborators: [],
+              color: 'coral',
+              isPinned: false,
+              labelIds: ['l-parts'],
+              status: 'trashed',
+              trashedAt: now - 6 * DAY_MS,
+              sortOrder: 7,
+              createdAt: now - 25 * DAY_MS,
+              updatedAt: now - 6 * DAY_MS,
+            },
+          ],
+        };
+      }
+
+      const initial = createInitialData();
+      const state = {
+        activeTab: 'notes',
+        tabExpanded: false,
+        navView: 'all',
+        quickLabelFilter: 'all',
+        layout: 'grid',
+        sortBy: 'default',
+        searchQuery: '',
+        labelsCollapsed: false,
+        drawerOpen: false,
+        fabOpen: false,
+        isApproved: true,
+        isOnline: true,
+        pendingOps: 0,
+        lastSyncedText: 'Synced just now',
+        syncing: false,
+        editingNoteId: null,
+        checkedCollapsed: false,
+        lastSharedNoteId: 'n1',
+        liveBannerOverride: null,
+        openSwipeNoteId: null,
+        draggingItemId: null,
+        showcaseCategory: 'all',
+        testedIds: new Set(),
+        labels: initial.labels,
+        pendingInvites: initial.pendingInvites,
+        notes: initial.notes,
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const uid = () => 'id-' + Math.random().toString(36).slice(2, 9);
+      const getUser = (id) => (id === 'u-me' ? ME : SERVER_APPROVED_USERS.find((u) => u.id === id));
+      const isCollaborative = (note) => note.ownerId !== 'u-me' || (note.collaborators && note.collaborators.length > 0);
+      const isOwner = (note) => note.ownerId === 'u-me';
+      const canEditNote = (note) => note.status !== 'trashed' && (isOwner(note) || note.myPermission === 'editor');
+
+      function stripHtmlToLines(html) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html || '';
+        return (tmp.innerText || tmp.textContent || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      }
+
+      function plainTextOfNote(note) {
+        if (note.mode === 'checklist') return note.items.map((i) => i.text).join(' ');
+        const tmp = document.createElement('div');
+        tmp.innerHTML = note.textHtml || '';
+        return tmp.textContent || '';
+      }
+
+      function markMutation() {
+        if (!state.isApproved) {
+          state.pendingOps += 1;
+          state.lastSyncedText = 'Saved locally (Approval needed)';
+        } else if (state.isOnline) {
+          state.pendingOps = 0;
+          state.lastSyncedText = 'Synced just now';
+        } else {
+          state.pendingOps += 1;
+          state.lastSyncedText = `Offline \u2022 ${state.pendingOps} queued`;
+        }
+        renderSyncIndicators();
+      }
+
+      // ==================== CONFIRMATION ALERT DIALOG ====================
+      let confirmHandler = null;
+      function showConfirmDialog({ title, message, confirmLabel = 'Confirm', onConfirm }) {
+        $('confirmDialogTitle').textContent = title;
+        $('confirmDialogMsg').textContent = message;
+        $('confirmOkBtn').textContent = confirmLabel;
+        confirmHandler = onConfirm;
+        $('confirmDialogBackdrop').classList.remove('hidden');
+        $('confirmDialogBackdrop').classList.add('flex');
+      }
+      function closeConfirmDialog() {
+        confirmHandler = null;
+        $('confirmDialogBackdrop').classList.add('hidden');
+        $('confirmDialogBackdrop').classList.remove('flex');
+      }
+      $('confirmCancelBtn').addEventListener('click', () => {
+        closeConfirmDialog();
+        if (state.openSwipeNoteId) { state.openSwipeNoteId = null; renderFeed(); }
+      });
+      $('confirmDialogBackdrop').addEventListener('click', (e) => {
+        if (e.target === $('confirmDialogBackdrop')) {
+          closeConfirmDialog();
+          if (state.openSwipeNoteId) { state.openSwipeNoteId = null; renderFeed(); }
+        }
+      });
+      $('confirmOkBtn').addEventListener('click', () => {
+        const fn = confirmHandler;
+        closeConfirmDialog();
+        if (fn) fn();
+      });
+
+      function requestTrashOrLeaveNote(note, fromEditor = false) {
+        if (!note) return;
+        const label = note.title ? `"${note.title}"` : 'this note';
+        if (!isOwner(note)) {
+          showConfirmDialog({
+            title: 'Leave shared note?',
+            message: `You will lose access to ${label} owned by ${note.ownerName} unless they invite you again.`,
+            confirmLabel: 'Leave',
+            onConfirm: () => {
+              state.notes = state.notes.filter((x) => x.id !== note.id);
+              state.openSwipeNoteId = null;
+              if (fromEditor) { state.editingNoteId = null; $('noteEditorOverlay').classList.add('hidden'); $('noteEditorOverlay').classList.remove('flex'); }
+              markMutation(); renderAll(); showToast('Left shared note');
+            },
+          });
+          return;
+        }
+        if (note.status === 'trashed') {
+          showConfirmDialog({
+            title: 'Delete permanently?',
+            message: `${label} will be permanently deleted and cannot be recovered.`,
+            confirmLabel: 'Delete forever',
+            onConfirm: () => {
+              state.notes = state.notes.filter((x) => x.id !== note.id);
+              state.openSwipeNoteId = null;
+              if (fromEditor) { state.editingNoteId = null; $('noteEditorOverlay').classList.add('hidden'); $('noteEditorOverlay').classList.remove('flex'); }
+              markMutation(); renderAll(); showToast('Deleted permanently');
+            },
+          });
+          return;
+        }
+        const collabCnt = note.collaborators?.length || 0;
+        const msg = collabCnt > 0
+          ? `${label} is shared with ${collabCnt} collaborator${collabCnt > 1 ? 's' : ''}. Moving it to Trash removes it for everyone and permanently deletes it after 30 days.`
+          : `Move ${label} to Trash? You can restore it anytime within 30 days.`;
+        showConfirmDialog({
+          title: 'Move note to Trash?',
+          message: msg,
+          confirmLabel: 'Move to Trash',
+          onConfirm: () => {
+            const prev = note.status;
+            note.status = 'trashed'; note.trashedAt = Date.now(); note.isPinned = false;
+            state.openSwipeNoteId = null;
+            if (fromEditor) { state.editingNoteId = null; $('noteEditorOverlay').classList.add('hidden'); $('noteEditorOverlay').classList.remove('flex'); }
+            markMutation(); renderAll();
+            showToast('Moved to Trash (30 days)', () => { note.status = prev; note.trashedAt = null; markMutation(); renderAll(); });
+          },
+        });
+      }
+
+      let toastTimer = null;
+      let undoCallback = null;
+      function showToast(msg, onUndo) {
+        clearTimeout(toastTimer);
+        $('phoneToastText').textContent = msg;
+        undoCallback = onUndo || null;
+        $('phoneToastUndo').classList.toggle('hidden', !onUndo);
+        $('phoneToast').classList.remove('hidden');
+        toastTimer = setTimeout(() => $('phoneToast').classList.add('hidden'), 3200);
+      }
+      $('phoneToastUndo').addEventListener('click', () => { if (undoCallback) undoCallback(); $('phoneToast').classList.add('hidden'); });
+
+      let pushTimer = null;
+      function triggerSimulatedPushInvite() {
+        if (!state.isApproved) { openApprovalRequiredModal('Invite Notifications'); return; }
+        if (!state.pendingInvites.some((i) => i.noteId === 'n-inv-roadtrip')) {
+          state.pendingInvites.unshift({
+            id: uid(), noteId: 'n-inv-roadtrip', ownerId: 'u-jamie', ownerName: 'Jamie Cruz', permission: 'viewer',
+            title: 'Road Trip Packing & Snacks', mode: 'checklist', color: 'sage', invitedAt: Date.now(),
+            items: [{ id: uid(), text: 'Cooler with iced drinks', checked: false }, { id: uid(), text: 'Trail mix & chips', checked: false }, { id: uid(), text: 'USB-C car charger', checked: true }],
+            textHtml: '',
+          });
+          renderAll();
+        }
+        $('simPushTitle').textContent = 'List Collaboration Invite';
+        $('simPushBody').textContent = 'Jamie Cruz invited you (View only) to "Road Trip Packing & Snacks"';
+        const b = $('simPushBanner');
+        b.style.transform = 'translateY(0)'; b.style.opacity = '1'; b.style.pointerEvents = 'auto';
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(hidePushBanner, 5500);
+      }
+      function hidePushBanner() {
+        const b = $('simPushBanner');
+        b.style.transform = 'translateY(-130px)'; b.style.opacity = '0'; b.style.pointerEvents = 'none';
+      }
+      $('simPushBanner').addEventListener('click', () => {
+        hidePushBanner();
+        if (state.editingNoteId) closeNoteEditor();
+        switchTab('notes');
+        state.navView = 'invites';
+        renderAll();
+      });
+
+      function openApprovalRequiredModal(featureName) {
+        openModal('Approved Account Required', `<div class="space-y-3"><div class="p-3 rounded-xl border text-xs leading-relaxed" style="background: rgba(245,158,11,0.1); border-color: var(--app-border);"><strong>${esc(featureName)}</strong> requires an <strong>approved Price Checker account</strong>. Local Lists &amp; Notes continue working offline until your account is approved.</div><button id="simApproveNowBtn" class="w-full py-2.5 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Switch Simulator to Approved Account</button></div>`);
+        $('simApproveNowBtn').addEventListener('click', () => {
+          state.isApproved = true; closeModal();
+          if (state.isOnline && state.pendingOps > 0) triggerManualSync(); else renderAll();
+          showToast('Signed in as Approved Account');
+        });
+      }
+
+      function triggerManualSync() {
+        if (state.syncing) return;
+        if (!state.isApproved) { openApprovalRequiredModal('Cloud Sync'); return; }
+        if (!state.isOnline) { showToast('Offline — changes stay safe locally'); return; }
+        state.syncing = true;
+        $('headerSyncIcon').classList.add('spin-slow');
+        $('drawerSyncStatus').textContent = 'Syncing with Supabase...';
+        setTimeout(() => {
+          state.syncing = false;
+          const flushed = state.pendingOps; state.pendingOps = 0; state.lastSyncedText = 'Synced just now';
+          $('headerSyncIcon').classList.remove('spin-slow');
+          renderSyncIndicators();
+          showToast(flushed > 0 ? `Synced ${flushed} queued change${flushed > 1 ? 's' : ''}` : 'All notes up to date');
+        }, 600);
+      }
+
+      function renderSyncIndicators() {
+        const invCount = state.isApproved ? state.pendingInvites.length : 0;
+        const dotColor = !state.isApproved || !state.isOnline || state.pendingOps > 0 ? '#f59e0b' : '#10b981';
+        $('drawerSyncDot').style.background = dotColor;
+        $('drawerSyncStatus').textContent = state.isApproved ? state.lastSyncedText : 'Local only (Approval needed)';
+        $('drawerSubLabel').textContent = state.isApproved ? 'Approved \u2022 Cloud & Collab' : 'Guest / Pending \u2022 Local Only';
+        $('localOnlyBanner').classList.toggle('hidden', state.isApproved);
+        $('unsyncedDot').classList.toggle('hidden', state.isApproved && state.isOnline && state.pendingOps === 0);
+        $('statusOfflineBadge').classList.toggle('hidden', state.isOnline);
+
+        $('hamburgerInviteDot').classList.toggle('hidden', invCount === 0);
+        $('hamburgerInviteDot').textContent = invCount;
+        $('tileNotesBadge').classList.toggle('hidden', invCount === 0);
+        $('tileNotesBadge').textContent = invCount;
+        $('tabHandleInviteDot').classList.toggle('hidden', invCount === 0);
+
+        const showInvBanner = invCount > 0 && state.navView !== 'invites';
+        $('pendingInvitesBanner').classList.toggle('hidden', !showInvBanner);
+        $('bannerInviteCount').textContent = invCount;
+        $('bannerInviteText').textContent = `${invCount} pending collaboration invite${invCount > 1 ? 's' : ''}`;
+
+        $('simAccessDot').style.background = state.isApproved ? 'var(--success)' : 'var(--warning)';
+        $('simAccessText').textContent = state.isApproved ? 'Approved Account' : 'Guest / Pending';
+        $('simOfflineDot').style.background = state.isOnline ? 'var(--success)' : 'var(--warning)';
+        $('simOfflineText').textContent = state.isOnline ? 'Online' : 'Offline';
+
+        const active = state.notes.filter((n) => n.status === 'active' && (state.isApproved || n.ownerId === 'u-me'));
+        $('statActiveNotes').textContent = active.length;
+        $('statSharedNotes').textContent = active.filter(isCollaborative).length;
+        $('statInvites').textContent = invCount;
+        $('statPendingOps').textContent = state.pendingOps;
+        $('inspectorBadge').textContent = !state.isApproved ? 'Local-Only (Unapproved)' : !state.isOnline ? `Offline (${state.pendingOps} queued)` : 'Cloud + Realtime';
+      }
+
+      function getFilteredNotes() {
+        const q = state.searchQuery.trim().toLowerCase();
+        let list = state.notes.filter((n) => {
+          if (!state.isApproved && n.ownerId !== 'u-me') return false;
+          if (state.navView === 'archive') return n.status === 'archived';
+          if (state.navView === 'trash') return n.status === 'trashed';
+          if (state.navView === 'shared') return n.status === 'active' && isCollaborative(n);
+          if (state.navView.startsWith('label:')) return n.status === 'active' && n.labelIds.includes(state.navView.slice(6));
+          if (n.status !== 'active') return false;
+          if (state.quickLabelFilter === 'shared') return isCollaborative(n);
+          if (state.quickLabelFilter !== 'all' && !n.labelIds.includes(state.quickLabelFilter)) return false;
+          return true;
+        });
+
+        if (q) {
+          list = list.filter((n) => {
+            const lblNames = n.labelIds.map((id) => state.labels.find((l) => l.id === id)?.name || '').join(' ').toLowerCase();
+            const collabNames = [n.ownerName || '', ...(n.collaborators || []).map((c) => getUser(c.userId)?.name || '')].join(' ').toLowerCase();
+            return (n.title || '').toLowerCase().includes(q) || plainTextOfNote(n).toLowerCase().includes(q) || lblNames.includes(q) || collabNames.includes(q);
+          });
+        }
+
+        list.sort((a, b) => {
+          if (state.sortBy === 'modified') return b.updatedAt - a.updatedAt;
+          if (state.sortBy === 'created') return b.createdAt - a.createdAt;
+          return a.sortOrder - b.sortOrder;
+        });
+        return list;
+      }
+
+      function renderCollabStackHtml(note) {
+        if (!isCollaborative(note)) return '';
+        const people = [];
+        if (note.ownerId !== 'u-me') { const o = getUser(note.ownerId); if (o) people.push(o); }
+        (note.collaborators || []).forEach((c) => { const u = getUser(c.userId); if (u) people.push({ ...u, pending: c.inviteStatus === 'pending' }); });
+        const shown = people.slice(0, 3);
+        const extra = people.length - shown.length;
+        return `<div class="flex items-center justify-between gap-1 pt-1">
+          <div class="flex items-center -space-x-1.5">
+            ${shown.map((p) => `<span title="${esc(p.name)}${p.pending ? ' (Pending)' : ''}" class="w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center ring-2 ${p.pending ? 'opacity-55' : ''}" style="background:${p.bg}; --tw-ring-color: var(--note-${note.color || 'default'}-bg);">${esc(p.initials)}</span>`).join('')}
+            ${extra > 0 ? `<span class="w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center ring-2" style="background: var(--app-secondary); color: var(--app-fg);">+${extra}</span>` : ''}
+          </div>
+          <span class="text-[10px] font-semibold flex items-center gap-1" style="color: var(--app-brand-text);">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>${note.myPermission === 'viewer' ? 'View' : 'Live'}
+          </span>
+        </div>`;
+      }
+
+      function renderNoteCard(note, isListMode = false) {
+        const bg = `var(--note-${note.color || 'default'}-bg)`;
+        const bd = `var(--note-${note.color || 'default'}-bd)`;
+        const labelsHtml = note.labelIds.map((lid) => state.labels.find((l) => l.id === lid)).filter(Boolean).slice(0, 2)
+          .map((l) => `<span class="px-1.5 py-0.5 rounded-md text-[11px] font-medium border" style="border-color: var(--app-border); background: rgba(128,128,128,0.08);">${esc(l.name)}</span>`).join('');
+
+        let bodyHtml = '';
+        if (note.mode === 'checklist') {
+          const unchecked = note.items.filter((i) => !i.checked);
+          const checked = note.items.filter((i) => i.checked);
+          const shown = unchecked.slice(0, 4);
+          bodyHtml = `<div class="space-y-1">
+            ${shown.map((i) => `<div class="flex items-start gap-1.5 text-xs leading-snug"><button data-quick-check="${note.id}:${i.id}" class="mt-0.5 w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center cursor-pointer" style="border-color: var(--app-muted);"></button><span class="break-words min-w-0">${esc(i.text)}</span></div>`).join('')}
+            ${unchecked.length > shown.length ? `<div class="text-[11px] pl-5" style="color: var(--app-muted);">+${unchecked.length - shown.length} more</div>` : ''}
+            ${checked.length > 0 ? `<div class="text-[11px] pt-0.5" style="color: var(--app-muted);">${checked.length} checked</div>` : ''}
+          </div>`;
+        } else {
+          bodyHtml = `<div class="rich-preview text-xs break-words line-clamp-5 space-y-0.5">${note.textHtml || '<span style="color:var(--app-muted)">Empty note</span>'}</div>`;
+        }
+
+        let trashFooter = '';
+        if (note.status === 'trashed') {
+          const left = Math.max(1, 30 - Math.floor((Date.now() - (note.trashedAt || Date.now())) / DAY_MS));
+          trashFooter = `<div class="flex items-center justify-between gap-1 pt-2 mt-1 border-t text-[11px]" style="border-color: var(--app-border);"><span class="text-red-500 font-semibold">${left}d left</span><div class="flex items-center gap-2"><button data-restore-id="${note.id}" class="font-semibold cursor-pointer" style="color: var(--app-brand-text);">Restore</button><button data-purge-id="${note.id}" class="font-semibold text-red-500 cursor-pointer">Delete</button></div></div>`;
+        }
+
+        const innerCard = `<article data-open-note="${note.id}"
+          class="${isListMode ? 'swipe-card relative z-10' : 'relative'} rounded-2xl border p-3 space-y-2 cursor-pointer transition active:scale-[0.99]"
+          style="background: ${bg}; border-color: ${bd}; ${isListMode && state.openSwipeNoteId === note.id ? 'transform: translateX(-86px);' : ''}">
+          <div class="flex items-start justify-between gap-1.5">
+            <div class="min-w-0">
+              ${note.ownerId !== 'u-me' ? `<div class="text-[10px] font-semibold mb-0.5" style="color: var(--app-muted);">By ${esc(note.ownerName)}</div>` : ''}
+              ${note.title ? `<h3 class="text-xs font-bold leading-snug break-words">${esc(note.title)}</h3>` : ''}
+            </div>
+            ${note.status === 'active' ? `<button data-toggle-pin="${note.id}" title="${note.isPinned ? 'Unpin' : 'Pin'}" class="shrink-0 p-1 -mr-1 -mt-1 rounded-lg cursor-pointer" style="color: ${note.isPinned ? 'var(--app-brand-text)' : 'var(--app-muted)'}; opacity: ${note.isPinned ? '1' : '0.55'};"><svg width="13" height="13" viewBox="0 0 24 24" fill="${note.isPinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>` : ''}
+          </div>
+          ${bodyHtml}
+          ${labelsHtml ? `<div class="flex flex-wrap gap-1 pt-0.5">${labelsHtml}</div>` : ''}
+          ${renderCollabStackHtml(note)}
+          ${trashFooter}
+        </article>`;
+
+        if (!isListMode) return innerCard;
+
+        const actionLabel = !isOwner(note) ? 'Leave' : 'Delete';
+        const actionIcon = !isOwner(note)
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`
+          : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
+
+        return `<div class="swipe-row" data-swipe-row="${note.id}">
+          <div class="absolute inset-y-0 right-0 w-[86px] bg-red-600 flex items-center justify-center rounded-r-2xl">
+            <button data-swipe-delete="${note.id}" class="w-full h-full flex flex-col items-center justify-center gap-1 text-white text-[11px] font-bold cursor-pointer active:bg-red-700 transition">
+              ${actionIcon}
+              <span>${actionLabel}</span>
+            </button>
+          </div>
+          ${innerCard}
+        </div>`;
+      }
+
+      function renderCardsCollection(notes) {
+        if (state.layout === 'list') return `<div class="space-y-2.5">${notes.map((n) => renderNoteCard(n, true)).join('')}</div>`;
+        const left = [];
+        const right = [];
+        notes.forEach((n, idx) => (idx % 2 === 0 ? left : right).push(n));
+        return `<div class="masonry-grid"><div class="masonry-col">${left.map((n) => renderNoteCard(n, false)).join('')}</div><div class="masonry-col">${right.map((n) => renderNoteCard(n, false)).join('')}</div></div>`;
+      }
+
+      function renderPendingInvitesFeed() {
+        const feed = $('notesFeed');
+        if (!state.isApproved) {
+          feed.innerHTML = `<div class="py-12 text-center space-y-2"><div class="text-sm font-bold">Approved Account Required</div><div class="text-xs" style="color: var(--app-muted);">Sign in with an approved account to receive and accept live collaboration invites.</div></div>`;
+          return;
+        }
+        if (state.pendingInvites.length === 0) {
+          feed.innerHTML = `<div class="py-12 text-center space-y-3"><div class="text-sm font-bold">No Pending Invites</div><div class="text-xs max-w-[240px] mx-auto" style="color: var(--app-muted);">When another approved user invites your email to collaborate, it appears here (and notifies you).</div><button id="invitesOpenScannerBtn" class="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer" style="background: var(--app-primary-soft); color: var(--app-brand-text);">Scan an In-Person Invite QR &rarr;</button></div>`;
+          $('invitesOpenScannerBtn')?.addEventListener('click', () => switchTab('scanner'));
+          return;
+        }
+        feed.innerHTML = `<div class="space-y-3">
+          ${state.pendingInvites.map((inv) => {
+            const owner = getUser(inv.ownerId);
+            const previewLines = inv.items.slice(0, 3).map((i) => `<div class="text-xs opacity-85">\u2610 ${esc(i.text)}</div>`).join('');
+            return `<div class="rounded-2xl border p-3.5 space-y-3" style="background: var(--note-${inv.color || 'default'}-bg); border-color: var(--note-${inv.color || 'default'}-bd);">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-8 h-8 rounded-full text-xs font-bold text-white shrink-0 flex items-center justify-center" style="background:${owner?.bg || '#6366f1'}">${esc(owner?.initials || 'U')}</span>
+                  <div class="min-w-0"><div class="text-xs font-bold truncate">${esc(inv.title)}</div><div class="text-[11px] truncate" style="color: var(--app-muted);">Invited by ${esc(inv.ownerName)}</div></div>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border" style="background: var(--app-card); border-color: var(--app-border);">${inv.permission === 'editor' ? 'Can edit' : 'View only'}</span>
+              </div>
+              <div class="space-y-1 pl-1">${previewLines}</div>
+              <div class="flex items-center gap-2 pt-1">
+                <button data-accept-invite="${inv.id}" class="flex-1 py-2 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Accept &amp; Join</button>
+                <button data-decline-invite="${inv.id}" class="flex-1 py-2 rounded-xl text-xs font-semibold border cursor-pointer" style="background: var(--app-card); border-color: var(--app-border);">Decline</button>
+              </div>
+            </div>`;
+          }).join('')}
+          <button id="invitesOpenScannerBtn" class="w-full py-2.5 rounded-xl border border-dashed text-xs font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text);">Have an In-Person Collab QR? Open Scanner &rarr;</button>
+        </div>`;
+        $('invitesOpenScannerBtn')?.addEventListener('click', () => switchTab('scanner'));
+      }
+
+      function renderFeed() {
+        const isInvitesView = state.navView === 'invites';
+        $('searchAndFilterBox').classList.toggle('hidden', isInvitesView);
+        $('trashBanner').classList.toggle('hidden', state.navView !== 'trash');
+        $('listSwipeHint').classList.toggle('hidden', isInvitesView || state.layout !== 'list');
+        $('fabContainer').classList.toggle('hidden', state.navView === 'trash' || state.navView === 'archive' || isInvitesView);
+
+        if (isInvitesView) {
+          const cnt = state.isApproved ? state.pendingInvites.length : 0;
+          $('headerTitle').textContent = 'Pending Invites';
+          $('headerEyebrow').textContent = `Collaboration \u2022 ${cnt} pending`;
+          renderPendingInvitesFeed();
+          return;
+        }
+
+        const notes = getFilteredNotes();
+        let title = 'All Lists & Notes';
+        if (state.navView === 'shared') title = 'Shared & Live Collab';
+        else if (state.navView === 'archive') title = 'Archive';
+        else if (state.navView === 'trash') title = 'Trash';
+        else if (state.navView.startsWith('label:')) title = state.labels.find((l) => l.id === state.navView.slice(6))?.name || 'Label';
+        $('headerTitle').textContent = title;
+        $('headerEyebrow').textContent = `Lists & Notes \u2022 ${notes.length} ${notes.length === 1 ? 'item' : 'items'}`;
+
+        $('layoutToggleBtn').innerHTML =
+          state.layout === 'grid'
+            ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`
+            : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>`;
+
+        const sortLabels = { default: 'Default order', modified: 'Date modified', created: 'Date created' };
+        document.querySelectorAll('.sort-opt').forEach((btn) => {
+          const val = btn.dataset.sort;
+          const active = state.sortBy === val;
+          btn.style.background = active ? 'var(--app-primary-soft)' : 'transparent';
+          btn.style.color = active ? 'var(--app-brand-text)' : 'var(--app-fg)';
+          btn.innerHTML = `<span class="${active ? 'font-bold' : ''}">${sortLabels[val]}</span>${active ? '<span>\u2713</span>' : ''}`;
+        });
+
+        const showQuick = state.navView === 'all';
+        $('quickFilterRow').classList.toggle('hidden', !showQuick);
+        if (showQuick) {
+          const pills = [{ id: 'all', name: 'All' }, ...(state.isApproved ? [{ id: 'shared', name: 'Live Collab' }] : []), ...state.labels];
+          $('quickFilterRow').innerHTML = pills
+            .map((p) => {
+              const active = state.quickLabelFilter === p.id;
+              return `<button data-quick-label="${p.id}" class="shrink-0 px-3 py-1 rounded-full border text-xs font-medium cursor-pointer transition" style="${active ? 'background: var(--app-primary); border-color: var(--app-primary); color: var(--app-primary-fg); font-weight: 600;' : 'background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);'}">${esc(p.name)}</button>`;
+            })
+            .join('');
+        }
+
+        const feed = $('notesFeed');
+        if (notes.length === 0) {
+          feed.innerHTML = `<div class="py-16 text-center space-y-2"><div class="text-sm font-bold">Nothing here yet</div><div class="text-xs" style="color: var(--app-muted);">${state.navView === 'trash' ? 'Deleted notes appear here for 30 days.' : 'Tap + below to create a new list or note.'}</div></div>`;
+          return;
+        }
+
+        const canPinGroup = state.navView === 'all' || state.navView === 'shared' || state.navView.startsWith('label:');
+        const pinned = canPinGroup ? notes.filter((n) => n.isPinned) : [];
+        const others = canPinGroup ? notes.filter((n) => !n.isPinned) : notes;
+
+        let html = '';
+        if (pinned.length > 0) html += `<div class="space-y-2"><div class="text-[11px] font-bold uppercase tracking-wider px-0.5" style="color: var(--app-muted);">Pinned</div>${renderCardsCollection(pinned)}</div>`;
+        if (others.length > 0) html += `<div class="space-y-2">${pinned.length > 0 ? `<div class="text-[11px] font-bold uppercase tracking-wider px-0.5" style="color: var(--app-muted);">Others</div>` : ''}${renderCardsCollection(others)}</div>`;
+        feed.innerHTML = html;
+      }
+
+      // List-view horizontal swipe handler
+      let swipeCtx = null;
+      let suppressNextCardClick = false;
+      $('notesFeed').addEventListener('pointerdown', (e) => {
+        if (state.layout !== 'list') return;
+        const card = e.target.closest('.swipe-card');
+        if (!card || e.target.closest('button')) return;
+        const row = card.closest('[data-swipe-row]');
+        if (!row) return;
+        swipeCtx = { noteId: row.dataset.swipeRow, card, startX: e.clientX, startY: e.clientY, baseOffset: state.openSwipeNoteId === row.dataset.swipeRow ? -86 : 0, lockedHorizontal: false, dx: 0 };
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!swipeCtx) return;
+        const dx = e.clientX - swipeCtx.startX;
+        const dy = e.clientY - swipeCtx.startY;
+        if (!swipeCtx.lockedHorizontal) {
+          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipeCtx = null; return; }
+          if (Math.abs(dx) > 8) { swipeCtx.lockedHorizontal = true; swipeCtx.card.classList.add('dragging'); } else return;
+        }
+        swipeCtx.dx = dx;
+        swipeCtx.card.style.transform = `translateX(${Math.max(-96, Math.min(0, swipeCtx.baseOffset + dx))}px)`;
+      });
+      window.addEventListener('pointerup', () => {
+        if (!swipeCtx) return;
+        const { noteId, card, lockedHorizontal, baseOffset, dx } = swipeCtx;
+        card.classList.remove('dragging');
+        if (lockedHorizontal) {
+          suppressNextCardClick = true;
+          setTimeout(() => (suppressNextCardClick = false), 80);
+          state.openSwipeNoteId = baseOffset + dx < -40 ? noteId : null;
+          renderFeed();
+        }
+        swipeCtx = null;
+      });
+
+      function renderDrawer() {
+        const visibleNotes = state.notes.filter((n) => state.isApproved || n.ownerId === 'u-me');
+        const invCount = state.isApproved ? state.pendingInvites.length : 0;
+        $('countAll').textContent = visibleNotes.filter((n) => n.status === 'active').length;
+        $('countShared').textContent = visibleNotes.filter((n) => n.status === 'active' && isCollaborative(n)).length;
+        $('countInvites').textContent = invCount;
+        $('countInvites').style.background = invCount > 0 ? '#ef4444' : 'transparent';
+        $('countInvites').style.color = invCount > 0 ? '#ffffff' : 'inherit';
+        $('countArchive').textContent = visibleNotes.filter((n) => n.status === 'archived').length;
+        $('countTrash').textContent = visibleNotes.filter((n) => n.status === 'trashed').length;
+
+        document.querySelectorAll('.drawer-nav-item').forEach((btn) => {
+          const active = btn.dataset.nav === state.navView;
+          btn.style.background = active ? 'var(--app-primary-soft)' : 'transparent';
+          btn.style.color = active ? 'var(--app-brand-text)' : 'var(--app-fg)';
+        });
+
+        $('labelsChevron').style.transform = state.labelsCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
+        const listEl = $('drawerLabelsList');
+        if (state.labelsCollapsed) listEl.innerHTML = '';
+        else {
+          const rows = state.labels.map((l) => {
+            const cnt = visibleNotes.filter((n) => n.status === 'active' && n.labelIds.includes(l.id)).length;
+            const active = state.navView === `label:${l.id}`;
+            return `<button data-nav="label:${l.id}" class="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium transition cursor-pointer" style="background: ${active ? 'var(--app-primary-soft)' : 'transparent'}; color: ${active ? 'var(--app-brand-text)' : 'var(--app-fg)'};"><span class="flex items-center gap-2.5 truncate"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg><span class="truncate">${esc(l.name)}</span></span><span class="text-[11px] opacity-70">${cnt}</span></button>`;
+          }).join('');
+          listEl.innerHTML = rows + `<button id="drawerCreateLabelBtn" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition cursor-pointer mt-0.5" style="color: var(--app-brand-text);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Create new label</button>`;
+        }
+      }
+
+      function setDrawerOpen(open) {
+        state.drawerOpen = open;
+        $('drawerBackdrop').classList.toggle('hidden', !open);
+        requestAnimationFrame(() => {
+          $('drawerBackdrop').style.opacity = open ? '1' : '0';
+          $('sidebarDrawer').style.transform = open ? 'translateX(0)' : 'translateX(-100%)';
+        });
+      }
+      function setFabOpen(open) {
+        state.fabOpen = open;
+        $('fabMenu').classList.toggle('hidden', !open);
+        $('fabMenu').classList.toggle('flex', open);
+        $('fabPlusIcon').style.transform = open ? 'rotate(45deg)' : 'rotate(0deg)';
+      }
+
+      // ==================== NOTE EDITOR ====================
+      function getEditingNote() { return state.notes.find((n) => n.id === state.editingNoteId) || null; }
+
+      function openNoteEditor(noteId) {
+        setFabOpen(false);
+        setDrawerOpen(false);
+        closeModal();
+        state.openSwipeNoteId = null;
+        state.editingNoteId = noteId;
+        state.checkedCollapsed = false;
+        state.liveBannerOverride = null;
+        $('editorColorPicker').classList.add('hidden');
+        $('editorLabelPicker').classList.add('hidden');
+        renderEditor();
+        $('noteEditorOverlay').classList.remove('hidden');
+        $('noteEditorOverlay').classList.add('flex');
+      }
+
+      function closeNoteEditor() {
+        const note = getEditingNote();
+        if (note && canEditNote(note)) {
+          note.title = $('editorTitle').value.trim();
+          if (note.mode === 'text') note.textHtml = $('editorRichArea').innerHTML;
+          const isEmpty = !note.title && ((note.mode === 'text' && stripHtmlToLines(note.textHtml).length === 0) || (note.mode === 'checklist' && note.items.every((i) => !i.text.trim())));
+          if (isEmpty && isOwner(note)) state.notes = state.notes.filter((n) => n.id !== note.id);
+          else { note.updatedAt = Date.now(); markMutation(); }
+        }
+        state.editingNoteId = null;
+        state.liveBannerOverride = null;
+        $('noteEditorOverlay').classList.add('hidden');
+        $('noteEditorOverlay').classList.remove('flex');
+        renderAll();
+      }
+
+      function renderEditor() {
+        const note = getEditingNote();
+        if (!note) return;
+
+        const isTrashed = note.status === 'trashed';
+        const owner = isOwner(note);
+        const editable = canEditNote(note);
+        const collabCount = (note.collaborators?.length || 0) + (owner ? 0 : 1);
+
+        $('noteEditorOverlay').style.background = `var(--note-${note.color || 'default'}-bg)`;
+        $('editorTrashedBar').classList.toggle('hidden', !isTrashed);
+        $('editorViewerBar').classList.toggle('hidden', isTrashed || editable);
+        $('editorTitle').value = note.title || '';
+        $('editorTitle').disabled = !editable;
+
+        $('editorPinBtn').innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="${note.isPinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`;
+        $('editorPinBtn').style.color = note.isPinned ? 'var(--app-brand-text)' : 'var(--app-fg)';
+
+        $('editorCollabBtn').style.color = collabCount > 0 ? 'var(--app-brand-text)' : 'var(--app-fg)';
+        $('editorCollabCount').classList.toggle('hidden', collabCount === 0);
+        $('editorCollabCount').textContent = collabCount;
+        $('editorArchiveBtn').style.color = note.status === 'archived' ? 'var(--app-brand-text)' : 'var(--app-fg)';
+
+        if (owner) {
+          $('editorTrashBtn').title = 'Move to Trash';
+          $('editorTrashBtn').innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
+        } else {
+          $('editorTrashBtn').title = 'Leave shared note';
+          $('editorTrashBtn').innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
+        }
+
+        const showPresence = !isTrashed && isCollaborative(note) && state.isApproved;
+        $('editorPresenceBar').classList.toggle('hidden', !showPresence);
+        if (showPresence) {
+          $('presenceText').textContent = state.liveBannerOverride || `Live collab \u2022 ${collabCount} ${collabCount === 1 ? 'person' : 'people'}${!owner ? ` (Owner: ${note.ownerName})` : ''}`;
+        }
+
+        const collabAvEl = $('editorCollabAvatars');
+        if (isCollaborative(note) && state.isApproved) {
+          collabAvEl.classList.remove('hidden'); collabAvEl.classList.add('flex');
+          const chips = [];
+          if (!owner) { const o = getUser(note.ownerId); if (o) chips.push(`<button class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-[11px] font-semibold cursor-pointer" style="border-color: var(--app-border); background: var(--app-card);"><span class="w-4 h-4 rounded-full text-[9px] text-white flex items-center justify-center" style="background:${o.bg}">${o.initials}</span>${esc(o.name)} (Owner)</button>`); }
+          (note.collaborators || []).forEach((c) => { const u = getUser(c.userId); if (u) chips.push(`<button class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-[11px] font-semibold cursor-pointer ${c.inviteStatus === 'pending' ? 'opacity-65' : ''}" style="border-color: var(--app-border); background: var(--app-card);"><span class="w-4 h-4 rounded-full text-[9px] text-white flex items-center justify-center" style="background:${u.bg}">${u.initials}</span>${esc(u.name)}${c.inviteStatus === 'pending' ? ' (Pending)' : ''}</button>`); });
+          collabAvEl.innerHTML = chips.join('');
+          collabAvEl.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => openCollaboratorsModal(note.id)));
+        } else { collabAvEl.classList.add('hidden'); collabAvEl.classList.remove('flex'); }
+
+        const isChecklist = note.mode === 'checklist';
+        $('editorTextMode').classList.toggle('hidden', isChecklist);
+        $('editorChecklistMode').classList.toggle('hidden', !isChecklist);
+        $('richFormatBar').classList.toggle('hidden', isChecklist || !editable);
+        $('toggleModeText').textContent = isChecklist ? 'Text Mode' : 'Checkboxes';
+        $('toggleModeBtn').disabled = !editable; $('toggleModeBtn').style.opacity = editable ? '1' : '0.45';
+        $('toggleColorBtn').disabled = !editable; $('toggleColorBtn').style.opacity = editable ? '1' : '0.45';
+
+        if (!isChecklist) { $('editorRichArea').innerHTML = note.textHtml || ''; $('editorRichArea').contentEditable = editable ? 'true' : 'false'; }
+        else renderEditorChecklist(note, !editable);
+
+        $('editorLabelsRow').innerHTML = note.labelIds.map((lid) => state.labels.find((l) => l.id === lid)).filter(Boolean).map((l) => `<span class="px-2.5 py-1 rounded-full text-xs font-medium border" style="border-color: var(--app-border); background: rgba(128,128,128,0.08);">${esc(l.name)}</span>`).join('');
+        $('editorTimestamp').textContent = `Edited ${new Date(note.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+        $('colorSwatchesRow').innerHTML = NOTE_COLORS.map((c) => {
+          const active = (note.color || 'default') === c.id;
+          return `<button data-pick-color="${c.id}" title="${c.name}" class="w-8 h-8 shrink-0 rounded-full border-2 flex items-center justify-center cursor-pointer" style="background: var(--note-${c.id}-bg); border-color: ${active ? 'var(--app-primary)' : 'var(--note-' + c.id + '-bd)'};">${active ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</button>`;
+        }).join('');
+
+        $('editorLabelCheckboxes').innerHTML = state.labels.map((l) => `<label class="flex items-center justify-between px-2 py-1.5 rounded-lg cursor-pointer hover:opacity-80"><span>${esc(l.name)}</span><input type="checkbox" data-toggle-note-label="${l.id}" ${note.labelIds.includes(l.id) ? 'checked' : ''} class="w-4 h-4 accent-emerald-600 cursor-pointer" /></label>`).join('');
+      }
+
+      function renderEditorChecklist(note, readOnly) {
+        const unchecked = note.items.filter((i) => !i.checked);
+        const checked = note.items.filter((i) => i.checked);
+        $('checklistUnchecked').innerHTML = unchecked
+          .map((item) => `<div class="flex items-center gap-2 py-0.5 rounded-lg transition" data-cl-row="${item.id}" draggable="${!readOnly}">
+            ${!readOnly ? `<span title="Drag to reorder" class="shrink-0 p-1 cursor-grab active:cursor-grabbing opacity-60 hover:opacity-100" style="color: var(--app-muted);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></span>` : ''}
+            <button data-editor-check="${item.id}" ${readOnly ? 'disabled' : ''} class="w-4 h-4 shrink-0 rounded border flex items-center justify-center cursor-pointer" style="border-color: var(--app-muted);"></button>
+            <input type="text" data-item-input="${item.id}" value="${esc(item.text)}" ${readOnly ? 'disabled' : ''} placeholder="List item" class="flex-1 min-w-0 bg-transparent text-xs py-1 outline-none" />
+            ${!readOnly ? `<button data-del-item="${item.id}" class="p-1 opacity-55 hover:opacity-100 cursor-pointer" style="color: var(--app-muted);">\u2715</button>` : ''}
+          </div>`).join('');
+
+        $('addChecklistItemBtn').classList.toggle('hidden', readOnly);
+        $('checkedActionsWrap').classList.toggle('hidden', readOnly);
+        $('checklistCheckedWrap').classList.toggle('hidden', checked.length === 0);
+        $('checkedCountLabel').textContent = `${checked.length} Checked item${checked.length > 1 ? 's' : ''}`;
+        $('checkedChevron').style.transform = state.checkedCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
+        $('checklistChecked').classList.toggle('hidden', state.checkedCollapsed);
+        $('checklistChecked').innerHTML = checked
+          .map((item) => `<div class="flex items-center gap-2 opacity-65">
+            <button data-editor-check="${item.id}" ${readOnly ? 'disabled' : ''} class="w-4 h-4 shrink-0 rounded flex items-center justify-center cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></button>
+            <span class="flex-1 text-xs line-through break-words">${esc(item.text)}</span>
+            ${!readOnly ? `<button data-del-item="${item.id}" class="p-1 cursor-pointer" style="color: var(--app-muted);">\u2715</button>` : ''}
+          </div>`).join('');
+      }
+
+      // Checklist drag-and-drop reorder
+      $('checklistUnchecked').addEventListener('dragstart', (e) => { const r = e.target.closest('[data-cl-row]'); if (!r) return; state.draggingItemId = r.dataset.clRow; r.style.opacity = '0.4'; });
+      $('checklistUnchecked').addEventListener('dragover', (e) => {
+        e.preventDefault();
+        const r = e.target.closest('[data-cl-row]');
+        $('checklistUnchecked').querySelectorAll('[data-cl-row]').forEach((el) => el.classList.remove('checklist-drag-over'));
+        if (r && r.dataset.clRow !== state.draggingItemId) r.classList.add('checklist-drag-over');
+      });
+      $('checklistUnchecked').addEventListener('drop', (e) => {
+        e.preventDefault();
+        const t = e.target.closest('[data-cl-row]'); const note = getEditingNote();
+        if (!t || !note || !state.draggingItemId || state.draggingItemId === t.dataset.clRow) return;
+        const unchecked = note.items.filter((i) => !i.checked);
+        const checked = note.items.filter((i) => i.checked);
+        const fIdx = unchecked.findIndex((i) => i.id === state.draggingItemId);
+        const tIdx = unchecked.findIndex((i) => i.id === t.dataset.clRow);
+        if (fIdx >= 0 && tIdx >= 0) { const [m] = unchecked.splice(fIdx, 1); unchecked.splice(tIdx, 0, m); note.items = [...unchecked, ...checked]; renderEditorChecklist(note, false); showToast('Reordered item'); }
+      });
+      $('checklistUnchecked').addEventListener('dragend', () => { state.draggingItemId = null; $('checklistUnchecked').querySelectorAll('[data-cl-row]').forEach((el) => { el.style.opacity = '1'; el.classList.remove('checklist-drag-over'); }); });
+
+      function simulateCollaboratorLiveEdit() {
+        const note = getEditingNote();
+        if (!note) return;
+        const actor = note.ownerId !== 'u-me' ? getUser(note.ownerId) : getUser(note.collaborators?.[0]?.userId) || SERVER_APPROVED_USERS[0];
+        const name = actor.name.split(' ')[0];
+        state.liveBannerOverride = `${name} is editing...`;
+        renderEditor();
+        setTimeout(() => {
+          if (note.mode === 'checklist') {
+            const firstUnchecked = note.items.find((i) => !i.checked);
+            if (firstUnchecked) { firstUnchecked.checked = true; showToast(`${name} checked off "${firstUnchecked.text}"`); }
+            else { note.items.unshift({ id: uid(), text: 'Bananas (1 bunch) — added by ' + name, checked: false }); showToast(`${name} added an item live`); }
+          } else {
+            note.textHtml += `<div class="rt-md"><i>(${esc(name)} added a live note!)</i></div>`;
+            showToast(`${name} edited this note live`);
+          }
+          note.updatedAt = Date.now();
+          state.liveBannerOverride = `${name} just updated this list`;
+          renderEditor();
+          setTimeout(() => { state.liveBannerOverride = null; if (state.editingNoteId === note.id) renderEditor(); }, 2600);
+        }, 650);
+      }
+      $('simulateLiveEditBtn').addEventListener('click', simulateCollaboratorLiveEdit);
+
+      $('fmtBold').addEventListener('mousedown', (e) => { e.preventDefault(); document.execCommand('bold'); });
+      $('fmtItalic').addEventListener('mousedown', (e) => { e.preventDefault(); document.execCommand('italic'); });
+      document.querySelectorAll('.fmt-size').forEach((btn) => btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const cls = btn.dataset.size; const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+          const span = document.createElement('span'); span.className = cls;
+          try { sel.getRangeAt(0).surroundContents(span); } catch { const f = sel.getRangeAt(0).extractContents(); span.appendChild(f); sel.getRangeAt(0).insertNode(span); }
+        } else {
+          const div = document.createElement('div'); div.className = cls; div.innerHTML = '<br>';
+          $('editorRichArea').appendChild(div);
+          const range = document.createRange(); range.setStart(div, 0); range.collapse(true);
+          sel.removeAllRanges(); sel.addRange(range);
+        }
+      }));
+
+      $('toggleModeBtn').addEventListener('click', () => {
+        const note = getEditingNote();
+        if (!note || !canEditNote(note)) return;
+        if (note.mode === 'text') {
+          note.textHtml = $('editorRichArea').innerHTML;
+          const lines = stripHtmlToLines(note.textHtml);
+          note.items = lines.length ? lines.map((t) => ({ id: uid(), text: t, checked: false })) : [{ id: uid(), text: '', checked: false }];
+          note.mode = 'checklist';
+          showToast('Switched to Checkbox Mode');
+        } else {
+          note.textHtml = note.items.filter((i) => i.text.trim()).map((i) => `<div class="rt-md">${esc(i.text)}</div>`).join('');
+          note.mode = 'text';
+          showToast('Switched to Text Mode');
+        }
+        renderEditor();
+      });
+
+      $('editorChecklistMode').addEventListener('click', (e) => {
+        const note = getEditingNote(); if (!note || !canEditNote(note)) return;
+        const chk = e.target.closest('[data-editor-check]');
+        if (chk) { const item = note.items.find((i) => i.id === chk.dataset.editorCheck); if (item) { item.checked = !item.checked; renderEditorChecklist(note, false); } return; }
+        const del = e.target.closest('[data-del-item]');
+        if (del) { note.items = note.items.filter((i) => i.id !== del.dataset.delItem); renderEditorChecklist(note, false); }
+      });
+      $('editorChecklistMode').addEventListener('input', (e) => { const inp = e.target.closest('[data-item-input]'); const n = getEditingNote(); if (inp && n) { const i = n.items.find((x) => x.id === inp.dataset.itemInput); if (i) i.text = inp.value; } });
+      $('editorChecklistMode').addEventListener('keydown', (e) => {
+        const inp = e.target.closest('[data-item-input]'); const note = getEditingNote();
+        if (!inp || !note || !canEditNote(note)) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const idx = note.items.findIndex((i) => i.id === inp.dataset.itemInput);
+          const newItem = { id: uid(), text: '', checked: false };
+          note.items.splice(idx + 1, 0, newItem); renderEditorChecklist(note, false);
+          $('editorChecklistMode').querySelector(`[data-item-input="${newItem.id}"]`)?.focus();
+        } else if (e.key === 'Backspace' && inp.value === '' && note.items.length > 1) {
+          e.preventDefault();
+          const idx = note.items.findIndex((i) => i.id === inp.dataset.itemInput);
+          note.items.splice(idx, 1); renderEditorChecklist(note, false);
+          $('editorChecklistMode').querySelectorAll('[data-item-input]')[Math.max(0, idx - 1)]?.focus();
+        }
+      });
+      $('addChecklistItemBtn').addEventListener('click', () => {
+        const note = getEditingNote(); if (!note || !canEditNote(note)) return;
+        const newItem = { id: uid(), text: '', checked: false };
+        const fc = note.items.findIndex((i) => i.checked);
+        if (fc === -1) note.items.push(newItem); else note.items.splice(fc, 0, newItem);
+        renderEditorChecklist(note, false);
+        $('editorChecklistMode').querySelector(`[data-item-input="${newItem.id}"]`)?.focus();
+      });
+      $('toggleCheckedCollapseBtn').addEventListener('click', () => { state.checkedCollapsed = !state.checkedCollapsed; renderEditor(); });
+      $('uncheckAllBtn').addEventListener('click', () => { const n = getEditingNote(); if (n && canEditNote(n)) { n.items.forEach((i) => (i.checked = false)); renderEditorChecklist(n, false); } });
+      $('clearCheckedBtn').addEventListener('click', () => { const n = getEditingNote(); if (n && canEditNote(n)) { n.items = n.items.filter((i) => !i.checked); renderEditorChecklist(n, false); } });
+
+      $('editorBackBtn').addEventListener('click', closeNoteEditor);
+      $('editorDoneBtn').addEventListener('click', closeNoteEditor);
+      $('editorPinBtn').addEventListener('click', () => { const n = getEditingNote(); if (n && n.status === 'active') { n.isPinned = !n.isPinned; renderEditor(); } });
+      $('editorArchiveBtn').addEventListener('click', () => {
+        const n = getEditingNote(); if (!n || n.status === 'trashed') return;
+        const was = n.status === 'archived'; n.status = was ? 'active' : 'archived'; n.isPinned = false;
+        closeNoteEditor();
+        showToast(was ? 'Unarchived (personal)' : 'Archived for you', () => { n.status = was ? 'archived' : 'active'; renderAll(); });
+      });
+      $('editorTrashBtn').addEventListener('click', () => requestTrashOrLeaveNote(getEditingNote(), true));
+      $('editorRestoreBtn').addEventListener('click', () => { const n = getEditingNote(); if (n) { n.status = 'active'; n.trashedAt = null; renderEditor(); showToast('Restored'); } });
+      $('editorDeleteForeverBtn').addEventListener('click', () => requestTrashOrLeaveNote(getEditingNote(), true));
+
+      $('toggleColorBtn').addEventListener('click', () => { $('editorLabelPicker').classList.add('hidden'); $('editorColorPicker').classList.toggle('hidden'); });
+      $('toggleLabelsBtn').addEventListener('click', () => { $('editorColorPicker').classList.add('hidden'); $('editorLabelPicker').classList.toggle('hidden'); });
+      $('colorSwatchesRow').addEventListener('click', (e) => { const b = e.target.closest('[data-pick-color]'); const n = getEditingNote(); if (b && n && canEditNote(n)) { n.color = b.dataset.pickColor; renderEditor(); } });
+      $('editorLabelCheckboxes').addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-toggle-note-label]'); const n = getEditingNote();
+        if (!cb || !n) return;
+        if (cb.checked) { if (!n.labelIds.includes(cb.dataset.toggleNoteLabel)) n.labelIds.push(cb.dataset.toggleNoteLabel); }
+        else n.labelIds = n.labelIds.filter((x) => x !== cb.dataset.toggleNoteLabel);
+        renderEditor();
+      });
+
+      // ==================== MODALS ====================
+      function openModal(title, html) {
+        $('phoneModalTitle').textContent = title;
+        $('phoneModalBody').innerHTML = html;
+        $('phoneModalBackdrop').classList.remove('hidden');
+        $('phoneModalBackdrop').classList.add('flex');
+      }
+      function closeModal() {
+        $('phoneModalBackdrop').classList.add('hidden');
+        $('phoneModalBackdrop').classList.remove('flex');
+      }
+      $('phoneModalClose').addEventListener('click', closeModal);
+      $('phoneModalBackdrop').addEventListener('click', (e) => { if (e.target === $('phoneModalBackdrop')) closeModal(); });
+
+      function generateDeterministicQrSvg(seedStr) {
+        const size = 21;
+        let hash = 2166136261;
+        for (let i = 0; i < seedStr.length; i++) { hash ^= seedStr.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+        const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+        const finderFill = (r, c) => {
+          const lr = r < 7 ? r : r - (size - 7); const lc = c < 7 ? c : c - (size - 7);
+          if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
+          return lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4;
+        };
+        let rects = '';
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            let on = false;
+            if (isFinder(r, c)) on = finderFill(r, c);
+            else if (r === 7 || c === 7) on = false;
+            else { hash = Math.imul(hash ^ (r * 31 + c * 17), 16777619); on = (hash >>> 28) % 2 === 0; }
+            if (on) rects += `<rect x="${c + 2}" y="${r + 2}" width="1" height="1" fill="#111827"/>`;
+          }
+        }
+        return `<svg viewBox="0 0 ${size + 4} ${size + 4}" width="150" height="150" class="rounded-xl bg-white p-1.5 border">${rects}</svg>`;
+      }
+
+      function openCollaboratorsModal(noteId) {
+        if (!state.isApproved) { openApprovalRequiredModal('Real-Time Collaborators'); return; }
+        const note = state.notes.find((n) => n.id === noteId);
+        if (!note) return;
+        const owner = isOwner(note);
+        let feedbackMsg = '';
+        let feedbackType = 'info';
+
+        function renderCollabBody() {
+          const ownerObj = getUser(note.ownerId) || ME;
+          const collabRows = (note.collaborators || []).map((c) => {
+            const u = getUser(c.userId); if (!u) return '';
+            const isPend = c.inviteStatus === 'pending';
+            return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl border" style="border-color: var(--app-border); background: var(--app-secondary);">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-7 h-7 rounded-full text-[11px] font-bold text-white shrink-0 flex items-center justify-center ${isPend ? 'opacity-65' : ''}" style="background:${u.bg}">${esc(u.initials)}</span>
+                <div class="min-w-0">
+                  <div class="font-bold truncate flex items-center gap-1"><span>${esc(u.name)}</span>${isPend ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-600">Pending</span>` : ''}</div>
+                  <div class="text-[10px] truncate" style="color: var(--app-muted);">${esc(u.email)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${owner ? `<select data-collab-perm="${u.id}" class="px-1.5 py-1 rounded-lg border text-[11px] font-semibold outline-none cursor-pointer" style="background: var(--app-card); border-color: var(--app-border); color: var(--app-fg);"><option value="editor" ${c.permission === 'editor' ? 'selected' : ''}>Can edit</option><option value="viewer" ${c.permission === 'viewer' ? 'selected' : ''}>View only</option></select><button data-remove-collab="${u.id}" class="w-6 h-6 rounded-lg flex items-center justify-center text-red-500 cursor-pointer">\u2715</button>` : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold" style="background: var(--app-card);">${c.permission === 'editor' ? 'Can edit' : 'View only'}</span>`}
+              </div>
+            </div>`;
+          }).join('');
+
+          const addSection = owner
+            ? `<div class="space-y-2.5 pt-2.5 border-t" style="border-color: var(--app-border);">
+                <div class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--app-muted);">Invite by Exact Email</div>
+                <form id="inviteByEmailForm" class="space-y-2">
+                  <input id="exactEmailInput" type="email" required placeholder="Enter approved user's email..." class="w-full px-2.5 py-2 rounded-xl border text-xs outline-none" style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);" />
+                  <div class="flex items-center gap-2">
+                    <select id="inviteRoleSelect" class="px-2.5 py-2 rounded-xl border text-xs font-semibold outline-none cursor-pointer" style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);"><option value="editor">Can edit</option><option value="viewer">View only</option></select>
+                    <button type="submit" class="flex-1 py-2 rounded-xl font-bold text-xs cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Send Invite</button>
+                  </div>
+                </form>
+                ${feedbackMsg ? `<div class="text-[11px] px-2.5 py-1.5 rounded-lg font-medium ${feedbackType === 'error' ? 'bg-red-500/15 text-red-500' : 'bg-emerald-500/15 text-emerald-600'}">${esc(feedbackMsg)}</div>` : ''}
+                <div class="text-[10px] leading-snug" style="color: var(--app-muted);">Demo emails: <code class="font-mono">alex.rivera@gmail.com</code>, <code class="font-mono">jamie.cruz@gmail.com</code></div>
+                <button id="showCollabInviteQrBtn" class="w-full py-2 rounded-xl border font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text); background: var(--app-primary-soft);">In-Person Collab Invite QR (Instant Join)</button>
+              </div>`
+            : `<div class="text-[11px] p-2.5 rounded-xl" style="background: var(--app-secondary); color: var(--app-muted);">Only the owner (${esc(note.ownerName)}) can invite or remove collaborators.</div>`;
+
+          openModal('Collaborators (Live Edit)', `<div class="space-y-3"><div class="space-y-1.5"><div class="flex items-center justify-between gap-2 p-2 rounded-xl border" style="border-color: var(--app-border);"><div class="flex items-center gap-2 min-w-0"><span class="w-7 h-7 rounded-full text-[11px] font-bold text-white shrink-0 flex items-center justify-center" style="background:${ownerObj.bg}">${esc(ownerObj.initials)}</span><div class="min-w-0"><div class="font-bold truncate">${esc(ownerObj.name)}</div><div class="text-[10px] truncate" style="color: var(--app-muted);">${esc(ownerObj.email)}</div></div></div><span class="px-2 py-0.5 rounded-md text-[10px] font-bold" style="background: var(--app-primary-soft); color: var(--app-brand-text);">Owner</span></div>${collabRows}</div>${addSection}</div>`);
+
+          $('inviteByEmailForm')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = $('exactEmailInput').value.trim().toLowerCase();
+            const role = $('inviteRoleSelect').value;
+            const match = SERVER_APPROVED_USERS.find((u) => u.email.toLowerCase() === email);
+            if (!match) { feedbackType = 'error'; feedbackMsg = 'No approved Price Checker user found for that email.'; renderCollabBody(); return; }
+            if ((note.collaborators || []).some((c) => c.userId === match.id)) { feedbackType = 'error'; feedbackMsg = `${match.name} is already invited or collaborating.`; renderCollabBody(); return; }
+            note.collaborators = note.collaborators || [];
+            note.collaborators.push({ userId: match.id, permission: role, inviteStatus: 'pending' });
+            feedbackType = 'success'; feedbackMsg = `Invite sent to ${match.name} (${role === 'editor' ? 'Can edit' : 'View only'}) + push alert dispatched!`;
+            markMutation(); renderAll(); if (state.editingNoteId === note.id) renderEditor(); renderCollabBody();
+          });
+
+          $('phoneModalBody').querySelectorAll('[data-remove-collab]').forEach((btn) => btn.addEventListener('click', () => {
+            note.collaborators = (note.collaborators || []).filter((c) => c.userId !== btn.dataset.removeCollab);
+            feedbackMsg = ''; markMutation(); renderAll(); if (state.editingNoteId === note.id) renderEditor(); renderCollabBody();
+          }));
+          $('phoneModalBody').querySelectorAll('[data-collab-perm]').forEach((sel) => sel.addEventListener('change', () => {
+            const c = (note.collaborators || []).find((x) => x.userId === sel.dataset.collabPerm);
+            if (c) { c.permission = sel.value; markMutation(); showToast(`Updated role to ${sel.value === 'editor' ? 'Can edit' : 'View only'}`); }
+          }));
+          $('showCollabInviteQrBtn')?.addEventListener('click', () => {
+            const inviteLink = `price-checker://notes/collab/INV-${note.id.toUpperCase()}`;
+            openModal('In-Person Collab Invite QR', `<div class="space-y-3 text-center"><div class="text-xs" style="color: var(--app-muted);">Scan with the main <strong>Scanner</strong> tab to join live collaboration immediately.</div><div class="flex justify-center py-1">${generateDeterministicQrSvg(inviteLink)}</div><div class="font-mono text-[11px] p-2 rounded-lg border" style="background: var(--app-secondary); border-color: var(--app-border);">${inviteLink}</div><button id="simScanCollabQrBtn" class="w-full py-2 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Simulate Scanning in Main Scanner &rarr;</button><button id="backToCollabBtn" class="w-full py-2 rounded-xl font-semibold cursor-pointer" style="background: var(--app-secondary);">&larr; Back to Collaborators</button></div>`);
+            $('backToCollabBtn').addEventListener('click', () => openCollaboratorsModal(note.id));
+            $('simScanCollabQrBtn').addEventListener('click', () => { closeModal(); if (state.editingNoteId) closeNoteEditor(); switchTab('scanner'); setTimeout(openScannedCollabInvitePreview, 220); });
+          });
+        }
+        renderCollabBody();
+      }
+
+      function openShareModal(noteId) {
+        if (!state.isApproved) { openApprovalRequiredModal('Cloud Share Link & QR'); return; }
+        const note = state.notes.find((n) => n.id === noteId);
+        if (!note) return;
+        state.lastSharedNoteId = note.id;
+        const link = `price-checker://notes/share/k8P2${note.id.slice(-2).toUpperCase()}`;
+        openModal('Share Copy (Link / QR)', `<div class="space-y-3"><div class="text-[11px]" style="color: var(--app-muted);">Sends an independent <strong>snapshot copy</strong>.</div><div class="flex flex-col items-center gap-2 py-1">${generateDeterministicQrSvg(link)}<div class="text-[11px] text-center" style="color: var(--app-muted);">Scan with the main <strong>Scanner</strong> tab to import a copy.</div></div><div class="flex items-center gap-1.5"><input readonly value="${link}" class="flex-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono outline-none" style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);" /><button id="copyShareLinkBtn" class="px-3 py-1.5 rounded-lg font-semibold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Copy</button></div><button id="simulateScanQrBtn" class="w-full py-2 rounded-xl border font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text); background: var(--app-primary-soft);">Simulate Scanning in Main Scanner &rarr;</button></div>`);
+        $('copyShareLinkBtn').addEventListener('click', () => { if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {}); showToast('Snapshot link copied'); });
+        $('simulateScanQrBtn').addEventListener('click', () => { closeModal(); if (state.editingNoteId) closeNoteEditor(); switchTab('scanner'); setTimeout(() => openScannedSharePreview(note), 200); });
+      }
+
+      function openScannedSharePreview(sourceNote) {
+        const previewItems = sourceNote.mode === 'checklist' ? sourceNote.items.slice(0, 4).map((i) => `<div class="text-xs">\u2610 ${esc(i.text)}</div>`).join('') : `<div class="text-xs">${esc(plainTextOfNote(sourceNote).slice(0, 120))}</div>`;
+        openModal('Snapshot Share QR Detected', `<div class="space-y-3"><div class="text-emerald-600 font-semibold">Main Scanner recognized Snapshot QR</div><div class="p-3 rounded-xl border space-y-1.5" style="background: var(--note-${sourceNote.color || 'default'}-bg); border-color: var(--note-${sourceNote.color || 'default'}-bd);"><div class="font-bold text-xs">${esc(sourceNote.title || 'Shared List')}</div>${previewItems}</div><button id="confirmQrImportBtn" class="w-full py-2.5 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Import Copy to My Lists &amp; Notes</button></div>`);
+        $('confirmQrImportBtn').addEventListener('click', () => {
+          const cloned = JSON.parse(JSON.stringify(sourceNote));
+          cloned.id = uid(); cloned.ownerId = 'u-me'; cloned.ownerName = 'You'; cloned.myPermission = 'owner'; cloned.collaborators = [];
+          cloned.title = (cloned.title || 'Untitled') + ' (Copy)'; cloned.isPinned = false; cloned.status = 'active'; cloned.trashedAt = null; cloned.sortOrder = 0; cloned.createdAt = Date.now(); cloned.updatedAt = Date.now();
+          state.notes.unshift(cloned); markMutation(); closeModal(); switchTab('notes'); state.navView = 'all'; renderAll(); showToast('Imported snapshot copy!');
+        });
+      }
+
+      function openScannedCollabInvitePreview() {
+        if (!state.isApproved) { openApprovalRequiredModal('Joining Live Collaboration'); return; }
+        openModal('Live Collab Invite QR Detected', `<div class="space-y-3"><div class="text-emerald-600 font-semibold">Main Scanner recognized Collab Invite QR</div><div class="p-3 rounded-xl border space-y-1.5" style="background: var(--note-fog-bg); border-color: var(--note-fog-bd);"><div class="flex items-center justify-between gap-2"><div class="font-bold text-xs">Team Hardware Supplies</div><span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: var(--app-card);">Can edit</span></div><div class="text-[11px]" style="color: var(--app-muted);">Owner: Sam Reyes</div><div class="text-xs">\u2610 Cat6 Ethernet cable (30m)</div><div class="text-xs">\u2610 RJ45 crimping tool &amp; plugs</div></div><button id="confirmQrJoinCollabBtn" class="w-full py-2.5 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Join Live Collaboration</button></div>`);
+        $('confirmQrJoinCollabBtn').addEventListener('click', () => {
+          state.notes.unshift({ id: uid(), ownerId: 'u-sam', ownerName: 'Sam Reyes', myPermission: 'editor', title: 'Team Hardware Supplies', mode: 'checklist', textHtml: '', items: [{ id: uid(), text: 'Cat6 Ethernet cable (30m)', checked: false }, { id: uid(), text: 'RJ45 crimping tool & plugs', checked: false }], collaborators: [], color: 'fog', isPinned: false, labelIds: ['l-parts'], status: 'active', trashedAt: null, sortOrder: 0, createdAt: Date.now(), updatedAt: Date.now() });
+          markMutation(); closeModal(); switchTab('notes'); state.navView = 'shared'; renderAll(); showToast('Joined live collaboration!');
+        });
+      }
+
+      $('editorCollabBtn').addEventListener('click', () => { if (state.editingNoteId) openCollaboratorsModal(state.editingNoteId); });
+      $('editorShareBtn').addEventListener('click', () => { if (state.editingNoteId) openShareModal(state.editingNoteId); });
+
+      function openLabelManagerModal() {
+        setDrawerOpen(false);
+        function renderList() {
+          const rows = state.labels.map((l) => `<div class="flex items-center gap-2"><input data-rename-label="${l.id}" value="${esc(l.name)}" class="flex-1 px-2.5 py-1.5 rounded-lg border text-xs outline-none" style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);" /><button data-delete-label="${l.id}" class="w-8 h-8 rounded-lg flex items-center justify-center text-red-500 cursor-pointer" style="background: rgba(239,68,68,0.1);">\u2715</button></div>`).join('');
+          openModal('Edit Labels', `<div class="space-y-3"><form id="createLabelForm" class="flex items-center gap-1.5"><input id="newLabelNameInput" type="text" placeholder="Create new label..." class="flex-1 px-2.5 py-1.5 rounded-lg border text-xs outline-none" style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);" /><button type="submit" class="px-3 py-1.5 rounded-lg font-semibold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Add</button></form><div class="space-y-2 pt-1">${rows}</div><div class="text-[11px]" style="color: var(--app-muted);">Deleting a label unlinks the tag without deleting your notes.</div></div>`);
+          $('createLabelForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('newLabelNameInput').value.trim(); if (!v) return; state.labels.push({ id: uid(), name: v }); markMutation(); renderAll(); renderList(); showToast(`Created "${v}"`); });
+          $('phoneModalBody').querySelectorAll('[data-rename-label]').forEach((inp) => inp.addEventListener('change', () => { const l = state.labels.find((x) => x.id === inp.dataset.renameLabel); if (l && inp.value.trim()) { l.name = inp.value.trim(); markMutation(); renderAll(); } }));
+          $('phoneModalBody').querySelectorAll('[data-delete-label]').forEach((btn) => btn.addEventListener('click', () => { const lid = btn.dataset.deleteLabel; state.labels = state.labels.filter((x) => x.id !== lid); state.notes.forEach((n) => (n.labelIds = n.labelIds.filter((x) => x !== lid))); if (state.navView === `label:${lid}`) state.navView = 'all'; markMutation(); renderAll(); renderList(); }));
+        }
+        renderList();
+      }
+
+      function openBackupModal() {
+        setDrawerOpen(false);
+        openModal('Export & Import Backup', `<div class="space-y-3"><div class="p-3 rounded-xl border space-y-2" style="background: var(--app-secondary); border-color: var(--app-border);"><div class="font-bold">Export Backup (.json)</div><div style="color: var(--app-muted);">Downloads all ${state.notes.length} notes &amp; ${state.labels.length} labels (works in both Approved and Local-Only mode).</div><button id="doExportJsonBtn" class="w-full py-2 rounded-xl font-semibold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Download Backup JSON</button></div><div class="p-3 rounded-xl border space-y-2" style="background: var(--app-secondary); border-color: var(--app-border);"><div class="font-bold">Import from Backup File</div><div class="flex gap-2"><label class="flex-1 py-2 rounded-xl border text-center font-semibold cursor-pointer" style="border-color: var(--app-border); background: var(--app-card);">Choose File<input id="importJsonFile" type="file" accept=".json,application/json" class="hidden" /></label><button id="importSampleBtn" class="flex-1 py-2 rounded-xl border font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text); background: var(--app-primary-soft);">Import Sample</button></div></div></div>`);
+        $('doExportJsonBtn').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify({ schemaVersion: 1, exportedAt: new Date().toISOString(), labels: state.labels, notes: state.notes }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `lists-notes-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url); showToast('Backup JSON downloaded');
+        });
+        $('importSampleBtn').addEventListener('click', () => {
+          state.notes.unshift({ id: uid(), ownerId: 'u-me', ownerName: 'You', myPermission: 'owner', collaborators: [], title: 'Camping Packing (Imported)', mode: 'checklist', textHtml: '', items: [{ id: uid(), text: '2-person tent & stakes', checked: false }, { id: uid(), text: 'Headlamp + extra batteries', checked: false }], color: 'sage', isPinned: false, labelIds: ['l-shopping'], status: 'active', trashedAt: null, sortOrder: 0, createdAt: Date.now(), updatedAt: Date.now() });
+          markMutation(); closeModal(); state.navView = 'all'; renderAll(); showToast('Imported 1 list from backup');
+        });
+        $('importJsonFile')?.addEventListener('change', (e) => {
+          const f = e.target.files?.[0]; if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            try {
+              const d = JSON.parse(r.result);
+              if (Array.isArray(d.notes)) {
+                d.notes.forEach((n) => state.notes.unshift({ ...n, id: uid(), ownerId: 'u-me', ownerName: 'You', myPermission: 'owner', collaborators: [], title: (n.title || 'Imported') + ' (Imported)', updatedAt: Date.now() }));
+                markMutation(); closeModal(); renderAll(); showToast(`Imported ${d.notes.length} note(s)`);
+              } else showToast('Invalid backup JSON');
+            } catch { showToast('Could not parse JSON'); }
+          };
+          r.readAsText(f);
+        });
+      }
+
+      // ==================== EXPANDABLE BOTTOM TAB BAR ====================
+      function setTabExpanded(expanded) {
+        state.tabExpanded = expanded;
+        $('tabBarBackdrop').classList.toggle('hidden', !expanded);
+        $('tabMoreTray').style.maxHeight = expanded ? '200px' : '0px';
+        $('tabMoreTray').style.opacity = expanded ? '1' : '0';
+        renderTabStyles();
+      }
+
+      function switchTab(tabId) {
+        state.activeTab = tabId;
+        setTabExpanded(false);
+        const isNotes = tabId === 'notes';
+        $('screenNotes').classList.toggle('hidden', !isNotes);
+        $('screenOtherTab').classList.toggle('hidden', isNotes);
+        $('screenOtherTab').classList.toggle('flex', !isNotes);
+        if (!isNotes) {
+          const meta = {
+            cart: { eyebrow: 'Shopping Cart', title: 'Cart', desc: 'Your existing Cart tab header stays completely untouched. Swipe up the bottom tab bar to open Lists & Notes.' },
+            products: { eyebrow: 'Catalog', title: 'Products', desc: 'Your existing Products tab header stays untouched. Swipe up the bottom tab bar to switch to Lists & Notes.' },
+            scanner: { eyebrow: 'Live Camera \u2022 Barcodes & Lists QR', title: 'Scanner', desc: 'One unified Scanner handles product barcodes, Snapshot Share QRs, and Live Collab Invite QRs automatically!' },
+            stores: { eyebrow: 'Directory', title: 'Stores', desc: 'Your existing Stores tab stays unchanged. Swipe up the bottom tab bar anytime for Lists & Notes.' },
+            settings: { eyebrow: 'Preferences', title: 'Settings', desc: 'Your existing Settings, Theme customizer & User Management stay unchanged.' },
+          }[tabId];
+          $('otherTabEyebrow').textContent = meta.eyebrow;
+          $('otherTabTitle').textContent = meta.title;
+          $('otherTabBody').innerHTML = `
+            <div class="w-16 h-16 rounded-2xl flex items-center justify-center" style="background: var(--app-primary-soft); color: var(--app-brand-text);">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7h3v3H7z"/><path d="M14 7h3v3h-3z"/><path d="M7 14h3v3H7z"/></svg>
+            </div>
+            <div class="text-sm font-bold">${meta.title} Tab</div>
+            <p class="text-xs max-w-[260px]" style="color: var(--app-muted);">${meta.desc}</p>
+            ${tabId === 'scanner' ? `<div class="w-full max-w-[260px] space-y-2 pt-1"><button id="scannerSimShareBtn" class="w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer shadow" style="background: var(--app-primary); color: var(--app-primary-fg);">Simulate Snapshot Share QR</button><button id="scannerSimCollabBtn" class="w-full py-2.5 rounded-xl text-xs font-bold border cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text); background: var(--app-primary-soft);">Simulate Live Collab Invite QR</button></div>` : ''}
+          `;
+          if (tabId === 'scanner') {
+            $('scannerSimShareBtn').addEventListener('click', () => { const t = state.notes.find((n) => n.id === state.lastSharedNoteId) || state.notes[0]; if (t) openScannedSharePreview(t); });
+            $('scannerSimCollabBtn').addEventListener('click', openScannedCollabInvitePreview);
+          }
+        }
+        renderTabStyles();
+      }
+
+      function renderTabStyles() {
+        document.querySelectorAll('.tab-btn').forEach((btn) => { btn.style.color = btn.dataset.tab === state.activeTab ? 'var(--app-brand-text)' : 'var(--app-muted)'; });
+        const scanActive = state.activeTab === 'scanner';
+        $('scannerFabCircle').style.background = scanActive ? 'var(--app-primary)' : 'var(--app-secondary)';
+        $('scannerFabCircle').style.color = scanActive ? 'var(--app-primary-fg)' : 'var(--app-muted)';
+        $('tileNotes').style.borderColor = state.activeTab === 'notes' ? 'var(--app-primary)' : 'var(--app-border)';
+        $('tileNotes').style.background = state.activeTab === 'notes' ? 'var(--app-primary-soft)' : 'var(--app-secondary)';
+        $('tabHandleHint').textContent = state.tabExpanded ? 'Swipe down to close' : state.activeTab === 'notes' ? 'Lists & Notes \u2022 Swipe up for more' : 'Swipe up for more';
+      }
+
+      let dragStartY = null;
+      $('expandableTabBar').addEventListener('pointerdown', (e) => { dragStartY = e.clientY; });
+      $('expandableTabBar').addEventListener('pointerup', (e) => { if (dragStartY === null) return; const dy = e.clientY - dragStartY; dragStartY = null; if (dy < -24) setTabExpanded(true); else if (dy > 24) setTabExpanded(false); });
+      $('tabPullHandle').addEventListener('click', () => setTabExpanded(!state.tabExpanded));
+      $('tabBarBackdrop').addEventListener('click', () => setTabExpanded(false));
+      document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+      // General Wiring
+      $('openDrawerBtn').addEventListener('click', () => setDrawerOpen(true));
+      $('closeDrawerBtn').addEventListener('click', () => setDrawerOpen(false));
+      $('drawerBackdrop').addEventListener('click', () => setDrawerOpen(false));
+      $('toggleLabelsCollapse').addEventListener('click', () => { state.labelsCollapsed = !state.labelsCollapsed; renderDrawer(); });
+      $('openLabelManagerBtn').addEventListener('click', openLabelManagerModal);
+      $('openBackupModalBtn').addEventListener('click', openBackupModal);
+      $('drawerScanQrBtn').addEventListener('click', () => { setDrawerOpen(false); switchTab('scanner'); });
+      $('headerSyncBtn').addEventListener('click', triggerManualSync);
+      $('drawerSyncBtn').addEventListener('click', triggerManualSync);
+      $('bannerSignInBtn').addEventListener('click', () => openApprovalRequiredModal('Cloud Sync & Collaboration'));
+      $('pendingInvitesBanner').addEventListener('click', () => { state.navView = 'invites'; renderAll(); });
+
+      $('sidebarDrawer').addEventListener('click', (e) => {
+        const navBtn = e.target.closest('[data-nav]');
+        if (navBtn) { state.navView = navBtn.dataset.nav; state.quickLabelFilter = 'all'; state.openSwipeNoteId = null; setDrawerOpen(false); renderAll(); return; }
+        if (e.target.closest('#drawerCreateLabelBtn')) { openLabelManagerModal(); setTimeout(() => $('newLabelNameInput')?.focus(), 60); }
+      });
+
+      $('layoutToggleBtn').addEventListener('click', () => { state.layout = state.layout === 'grid' ? 'list' : 'grid'; state.openSwipeNoteId = null; renderFeed(); });
+      $('sortMenuBtn').addEventListener('click', (e) => { e.stopPropagation(); $('sortDropdown').classList.toggle('hidden'); });
+      document.addEventListener('click', () => $('sortDropdown').classList.add('hidden'));
+      document.querySelectorAll('.sort-opt').forEach((btn) => btn.addEventListener('click', () => { state.sortBy = btn.dataset.sort; $('sortDropdown').classList.add('hidden'); renderFeed(); }));
+      $('searchInput').addEventListener('input', (e) => { state.searchQuery = e.target.value; $('clearSearchBtn').classList.toggle('hidden', !state.searchQuery); renderFeed(); });
+      $('clearSearchBtn').addEventListener('click', () => { state.searchQuery = ''; $('searchInput').value = ''; $('clearSearchBtn').classList.add('hidden'); renderFeed(); });
+      $('quickFilterRow').addEventListener('click', (e) => { const b = e.target.closest('[data-quick-label]'); if (b) { state.quickLabelFilter = b.dataset.quickLabel; state.openSwipeNoteId = null; renderFeed(); } });
+
+      $('notesFeed').addEventListener('click', (e) => {
+        const swDel = e.target.closest('[data-swipe-delete]');
+        if (swDel) { e.stopPropagation(); const n = state.notes.find((x) => x.id === swDel.dataset.swipeDelete); if (n) requestTrashOrLeaveNote(n, false); return; }
+
+        const acc = e.target.closest('[data-accept-invite]');
+        if (acc) {
+          const inv = state.pendingInvites.find((i) => i.id === acc.dataset.acceptInvite);
+          if (inv) {
+            state.pendingInvites = state.pendingInvites.filter((i) => i.id !== inv.id);
+            state.notes.unshift({ id: inv.noteId, ownerId: inv.ownerId, ownerName: inv.ownerName, myPermission: inv.permission, title: inv.title, mode: inv.mode, textHtml: inv.textHtml, items: inv.items, collaborators: [], color: inv.color, isPinned: false, labelIds: [], status: 'active', trashedAt: null, sortOrder: 0, createdAt: inv.invitedAt, updatedAt: Date.now() });
+            markMutation(); state.navView = 'shared'; renderAll(); showToast(`Joined "${inv.title}"!`);
+          }
+          return;
+        }
+        const dec = e.target.closest('[data-decline-invite]');
+        if (dec) { state.pendingInvites = state.pendingInvites.filter((i) => i.id !== dec.dataset.declineInvite); renderAll(); showToast('Invite declined'); return; }
+
+        const pinBtn = e.target.closest('[data-toggle-pin]');
+        if (pinBtn) { e.stopPropagation(); const n = state.notes.find((x) => x.id === pinBtn.dataset.togglePin); if (n) { n.isPinned = !n.isPinned; markMutation(); renderAll(); } return; }
+        const qCheck = e.target.closest('[data-quick-check]');
+        if (qCheck) { e.stopPropagation(); const [nid, iid] = qCheck.dataset.quickCheck.split(':'); const n = state.notes.find((x) => x.id === nid); const item = n?.items.find((i) => i.id === iid); if (item && canEditNote(n)) { item.checked = !item.checked; n.updatedAt = Date.now(); markMutation(); renderAll(); } return; }
+        const resBtn = e.target.closest('[data-restore-id]');
+        if (resBtn) { e.stopPropagation(); const n = state.notes.find((x) => x.id === resBtn.dataset.restoreId); if (n) { n.status = 'active'; n.trashedAt = null; markMutation(); renderAll(); showToast('Restored'); } return; }
+        const purgeBtn = e.target.closest('[data-purge-id]');
+        if (purgeBtn) { e.stopPropagation(); const n = state.notes.find((x) => x.id === purgeBtn.dataset.purgeId); if (n) requestTrashOrLeaveNote(n, false); return; }
+        const card = e.target.closest('[data-open-note]');
+        if (card) {
+          if (suppressNextCardClick) return;
+          if (state.openSwipeNoteId) { state.openSwipeNoteId = null; renderFeed(); return; }
+          openNoteEditor(card.dataset.openNote);
+        }
+      });
+
+      $('emptyTrashBtn').addEventListener('click', () => {
+        const trashedCount = state.notes.filter((n) => n.status === 'trashed').length;
+        if (trashedCount === 0) return;
+        showConfirmDialog({
+          title: 'Empty Trash?',
+          message: `Permanently delete ${trashedCount} trashed note${trashedCount > 1 ? 's' : ''}? This action cannot be undone.`,
+          confirmLabel: 'Empty Trash',
+          onConfirm: () => { state.notes = state.notes.filter((n) => n.status !== 'trashed'); markMutation(); renderAll(); showToast('Trash emptied'); },
+        });
+      });
+
+      $('fabMainBtn').addEventListener('click', () => setFabOpen(!state.fabOpen));
+      function createAndOpenNote(mode) {
+        const preLabels = state.navView.startsWith('label:') ? [state.navView.slice(6)] : (state.quickLabelFilter !== 'all' && state.quickLabelFilter !== 'shared') ? [state.quickLabelFilter] : [];
+        const newNote = { id: uid(), ownerId: 'u-me', ownerName: 'You', myPermission: 'owner', collaborators: [], title: '', mode, textHtml: '', items: mode === 'checklist' ? [{ id: uid(), text: '', checked: false }] : [], color: 'default', isPinned: false, labelIds: preLabels, status: 'active', trashedAt: null, sortOrder: 0, createdAt: Date.now(), updatedAt: Date.now() };
+        state.notes.unshift(newNote);
+        openNoteEditor(newNote.id);
+      }
+      $('fabNewChecklist').addEventListener('click', () => createAndOpenNote('checklist'));
+      $('fabNewText').addEventListener('click', () => createAndOpenNote('text'));
+
+      // Studio Controls
+      function setSimMode(mode) {
+        $('phoneShell').setAttribute('data-app-mode', mode);
+        const isDark = mode === 'dark';
+        $('simModeLight').style.background = !isDark ? 'var(--primary)' : 'transparent';
+        $('simModeLight').style.color = !isDark ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+        $('simModeDark').style.background = isDark ? 'var(--primary)' : 'transparent';
+        $('simModeDark').style.color = isDark ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      }
+      $('simModeLight').addEventListener('click', () => setSimMode('light'));
+      $('simModeDark').addEventListener('click', () => setSimMode('dark'));
+      document.querySelectorAll('[data-set-accent]').forEach((btn) => btn.addEventListener('click', () => {
+        const acc = btn.dataset.setAccent; $('phoneShell').setAttribute('data-accent', acc);
+        document.querySelectorAll('[data-set-accent]').forEach((b) => { b.style.outline = b.dataset.setAccent === acc ? '2px solid var(--foreground)' : 'none'; });
+      }));
+      $('simAccessToggle').addEventListener('click', () => { state.isApproved = !state.isApproved; if (state.isApproved && state.isOnline && state.pendingOps > 0) triggerManualSync(); else renderAll(); });
+      $('simOfflineToggle').addEventListener('click', () => { state.isOnline = !state.isOnline; if (state.isOnline && state.isApproved && state.pendingOps > 0) triggerManualSync(); else { state.lastSyncedText = state.isOnline ? 'Synced just now' : `Offline \u2022 ${state.pendingOps} queued`; renderSyncIndicators(); } });
+
+      // ==================== COMPLETE 20-FEATURE INTERACTIVE SHOWCASE ====================
+      function ensureOnNotesHome() {
+        if (state.editingNoteId) closeNoteEditor();
+        closeModal();
+        closeConfirmDialog();
+        setDrawerOpen(false);
+        setFabOpen(false);
+        switchTab('notes');
+      }
+
+      const SHOWCASE_CATEGORIES = [
+        { id: 'all', label: 'All Features' },
+        { id: 'navigation', label: 'Navigation & Layout' },
+        { id: 'editor', label: 'Editor & Formats' },
+        { id: 'organization', label: 'Organization & Trash' },
+        { id: 'collab', label: 'Live Collaboration' },
+        { id: 'sync', label: 'Sync, QR & Backup' },
+      ];
+
+      const SHOWCASE_FEATURES = [
+        // --- NAVIGATION & LAYOUT ---
+        {
+          id: 'f-expandable-tabs',
+          category: 'navigation',
+          badge: 'Navigation',
+          title: 'Expandable Swipe-Up Bottom Tab Bar',
+          description: 'Swipe upward anywhere on the bottom bar (or tap the stacked centered pull handle with clear Scanner FAB spacing) to reveal Lists & Notes and future tools—while leaving all 5 existing tab headers untouched.',
+          cta: 'Expand Tab Tray',
+          run: () => {
+            ensureOnNotesHome();
+            setTabExpanded(!state.tabExpanded);
+          },
+        },
+        {
+          id: 'f-grid-list',
+          category: 'navigation',
+          badge: 'Layout',
+          title: 'Masonry Grid & Single-Column List Views',
+          description: 'Toggle between a classic Google Keep 2-column staggered Masonry Grid (cards size naturally to their content) and a full-width List view. Your layout choice persists across sessions.',
+          cta: 'Toggle Grid / List',
+          run: () => {
+            ensureOnNotesHome();
+            state.navView = 'all';
+            state.layout = state.layout === 'grid' ? 'list' : 'grid';
+            state.openSwipeNoteId = null;
+            renderAll();
+            showToast(`Switched to ${state.layout === 'grid' ? 'Masonry Grid' : 'List'} view`);
+          },
+        },
+        {
+          id: 'f-swipe-delete',
+          category: 'navigation',
+          badge: 'List Controls',
+          title: 'Swipe-Left Delete / Leave in List View',
+          description: 'In List view, swipe left on any note card to reveal a red Delete button (or Leave for someone else’s shared list). Powered by ReanimatedSwipeable and guarded by a confirmation dialog.',
+          cta: 'Demo Swipe Action',
+          run: () => {
+            ensureOnNotesHome();
+            state.navView = 'all';
+            state.layout = 'list';
+            const first = getFilteredNotes()[0];
+            state.openSwipeNoteId = first ? first.id : null;
+            renderAll();
+          },
+        },
+        {
+          id: 'f-fab-create',
+          category: 'navigation',
+          badge: 'Quick Capture',
+          title: 'Floating Add Button (FAB) Speed-Dial',
+          description: 'Quickly capture a New Checklist or New Text Note from the lower-right FAB. When viewing a specific label, newly created notes automatically inherit that label.',
+          cta: 'Open FAB Menu',
+          run: () => {
+            ensureOnNotesHome();
+            state.navView = 'all';
+            renderAll();
+            setFabOpen(true);
+          },
+        },
+
+        // --- EDITOR & FORMATS ---
+        {
+          id: 'f-keep-checklist',
+          category: 'editor',
+          badge: 'Checklists',
+          title: 'Google Keep Checkbox Mode & 3-Line Drag Grip',
+          description: 'Press Enter for the next item, Backspace on empty to remove, check items to collapse them into "N Checked items" with strikethrough, drag the 3-horizontal-lines grip to reorder, plus Uncheck all & Delete checked.',
+          cta: 'Open Checklist',
+          run: () => {
+            ensureOnNotesHome();
+            const target = state.notes.find((n) => n.id === 'n1') || state.notes.find((n) => n.mode === 'checklist');
+            if (target) openNoteEditor(target.id);
+          },
+        },
+        {
+          id: 'f-wysiwyg-text',
+          category: 'editor',
+          badge: 'Rich Text',
+          title: 'WYSIWYG Text Mode (Bold, Italic & Text Sizes)',
+          description: 'Offline WebView WYSIWYG editor (Option A) with Bold, Italic, and Sm / Body / H2 / H1 text sizes synced to your app theme. Cards render natively with React Native Text spans for 60fps scrolling.',
+          cta: 'Open Rich Text Note',
+          run: () => {
+            ensureOnNotesHome();
+            const target = state.notes.find((n) => n.id === 'n3') || state.notes.find((n) => n.mode === 'text');
+            if (target) openNoteEditor(target.id);
+          },
+        },
+        {
+          id: 'f-mode-switch',
+          category: 'editor',
+          badge: 'Flexible',
+          title: 'Instant Text ↔ Checklist Mode Switching',
+          description: 'Switch freely between formatted Text Mode and interactive Checkboxes on any note—lines split cleanly into checkable items and merge back into text paragraphs whenever you want.',
+          cta: 'Toggle Note Mode',
+          run: () => {
+            ensureOnNotesHome();
+            const target = state.notes.find((n) => n.id === 'n3') || state.notes[0];
+            if (target) {
+              openNoteEditor(target.id);
+              setTimeout(() => $('toggleModeBtn').click(), 220);
+            }
+          },
+        },
+        {
+          id: 'f-note-colors',
+          category: 'editor',
+          badge: 'Theming',
+          title: '10 Dual-Calibrated Note Colors (Light & Dark)',
+          description: 'Color-code lists with 10 Google Keep-inspired palettes (Default, Coral, Peach, Sand, Mint, Sage, Fog, Dusk, Blossom, Clay) tuned for WCAG legibility across Light, Dark, AMOLED, and Tinted themes.',
+          cta: 'Open Color Picker',
+          run: () => {
+            ensureOnNotesHome();
+            const target = state.notes.find((n) => n.id === 'n4') || state.notes[0];
+            if (target) {
+              openNoteEditor(target.id);
+              $('editorColorPicker').classList.remove('hidden');
+            }
+          },
+        },
+
+        // --- ORGANIZATION & TRASH ---
+        {
+          id: 'f-search-sort',
+          category: 'organization',
+          badge: 'Discovery',
+          title: 'Live Search & Sort (Default / Modified / Created)',
+          description: 'Filter instantly across note titles, text bodies, checklist items, labels, and collaborator names, combined with a Sort dropdown for Default order, Date modified, and Date created.',
+          cta: 'Open Sort & Search',
+          run: () => {
+            ensureOnNotesHome();
+            state.navView = 'all';
+            renderAll();
+            $('searchInput').focus();
+            setTimeout(() => $('sortDropdown').classList.remove('hidden'), 60);
+          },
+        },
+        {
+          id: 'f-pinning',
+          category: 'organization',
+          badge: 'Priority',
+          title: 'Pin / Unpin Priority Grouping',
+          description: 'Pin essential lists (like your active grocery list) into a dedicated PINNED section above OTHERS. On collaborative notes, pinning stays personal to your own view.',
+          cta: 'View Pinned & Others',
+          run: () => {
+            ensureOnNotesHome();
+            state.navView = 'all';
+            state.quickLabelFilter = 'all';
+            state.layout = 'grid';
+            renderAll();
+            $('notesFeed').scrollTop = 0;
+            showToast('Tap any pin icon to move between Pinned & Others');
+          },
+        },
+        {
+          id: 'f-sidebar-drawer',
+          category: 'organization',
+          badge: 'Sidebar',
+          title: 'Sidebar Drawer & Collapsible Labels',
+          description: 'Google Keep-style slide-out drawer with All Lists & Notes, Shared & Live Collab, Pending Invites, a collapsible Labels subsection with counts, + Create new label, Archive, Trash, QR Scan, and Sync.',
+          cta: 'Open Sidebar Drawer',
+          run: () => {
+            ensureOnNotesHome();
+            setDrawerOpen(true);
+          },
+        },
+        {
+          id: 'f-label-manager',
+          category: 'organization',
+          badge: 'Labels',
+          title: 'Custom Label Manager (Create, Rename & Delete)',
+          description: 'Organize groceries, recipes, parts lists, or any custom category. Create new labels, rename inline, or delete tags safely (deleting a label unlinks it without deleting any notes).',
+          cta: 'Open Edit Labels',
+          run: () => {
+            ensureOnNotesHome();
+            openLabelManagerModal();
+          },
+        },
+        {
+          id: 'f-archive',
+          category: 'organization',
+          badge: 'Archive',
+          title: 'Archive Completed Lists & Notes',
+          description: 'Keep finished seasonal or one-off lists out of your main feed without losing them. Unarchive in one tap; archiving a shared note hides it only for you.',
+          cta: 'Open Archive View',
+          run: () => {
+            ensureOnNotesHome();
+            state.navView = 'archive';
+            renderAll();
+          },
+        },
+        {
+          id: 'f-trash-confirm',
+          category: 'organization',
+          badge: '30-Day Trash',
+          title: 'Trash with 30-Day Auto-Delete & Confirmations',
+          description: 'Deleted notes stay recoverable in Trash for 30 days (with daily Supabase pg_cron + client auto-purge). Moving to Trash, emptying Trash, deleting forever, and leaving shared notes all require confirmation.',
+          cta: 'Open Trash View',
+          run: () => {
+            ensureOnNotesHome();
+            state.navView = 'trash';
+            renderAll();
+          },
+        },
+
+        // --- LIVE COLLABORATION ---
+        {
+          id: 'f-collab-email-qr',
+          category: 'collab',
+          badge: 'Add Users',
+          title: 'Add Collaborators (Exact Email + Roles + Collab QR)',
+          description: 'Privacy-safe exact email lookup (no browsable user directory) with Can edit and View only permissions, Pending invite badges, plus an In-Person Collab Invite QR for instant face-to-face joining.',
+          cta: 'Open Collaborators',
+          run: () => {
+            ensureOnNotesHome();
+            state.isApproved = true;
+            renderAll();
+            const target = state.notes.find((n) => n.id === 'n1') || state.notes[0];
+            if (target) {
+              openNoteEditor(target.id);
+              setTimeout(() => openCollaboratorsModal(target.id), 100);
+            }
+          },
+        },
+        {
+          id: 'f-live-presence',
+          category: 'collab',
+          badge: 'Realtime',
+          title: 'Real-Time Collaborative Editing & Presence',
+          description: 'Overlapping collaborator avatars on cards, live presence banner ("Maria is editing..."), instant Supabase Realtime sync, and per-item checklist conflict merging so offline checkmarks are never lost.',
+          cta: 'Simulate Live Edit',
+          run: () => {
+            ensureOnNotesHome();
+            state.isApproved = true;
+            renderAll();
+            const target = state.notes.find((n) => n.id === 'n1') || state.notes[0];
+            if (target) {
+              openNoteEditor(target.id);
+              setTimeout(simulateCollaboratorLiveEdit, 220);
+            }
+          },
+        },
+        {
+          id: 'f-pending-invites-push',
+          category: 'collab',
+          badge: 'Push + Inbox',
+          title: 'Pending Invites Inbox & Push Notifications',
+          description: 'Email invites start pending, dispatch an Expo Push alert via notification_events + dispatch-notification, and surface via tab badge, top banner, and Pending Invites view with Accept & Join / Decline.',
+          cta: 'Simulate Invite Push',
+          run: () => {
+            ensureOnNotesHome();
+            state.isApproved = true;
+            renderAll();
+            triggerSimulatedPushInvite();
+          },
+        },
+        {
+          id: 'f-shared-leave',
+          category: 'collab',
+          badge: 'Safety',
+          title: 'Shared With Me & Owner-Only Delete Protection',
+          description: 'Collaborators keep their own private pins, archive state, and labels. Only the Owner can Trash a shared list; collaborators see "Leave shared note" with an AlertDialog confirmation.',
+          cta: 'Test Leave Confirm',
+          run: () => {
+            ensureOnNotesHome();
+            state.isApproved = true;
+            renderAll();
+            const shared = state.notes.find((n) => !isOwner(n));
+            if (shared) {
+              openNoteEditor(shared.id);
+              setTimeout(() => requestTrashOrLeaveNote(shared, true), 200);
+            } else {
+              state.navView = 'shared';
+              renderAll();
+            }
+          },
+        },
+
+        // --- SYNC, QR & BACKUP ---
+        {
+          id: 'f-offline-sync',
+          category: 'sync',
+          badge: 'Offline-First',
+          title: 'Local-First Storage, Approved Cloud Sync & Manual Sync',
+          description: 'Instant 0ms saves via AsyncStorage + sync outbox queue + deletion tombstones. Guests & pending users work 100% locally offline; approved users get auto-sync plus a manual Sync Now button.',
+          cta: 'Test Offline / Sync',
+          run: () => {
+            ensureOnNotesHome();
+            state.isOnline = !state.isOnline;
+            if (state.isOnline && state.isApproved) {
+              triggerManualSync();
+            } else {
+              state.lastSyncedText = `Offline \u2022 ${state.pendingOps} queued`;
+              renderAll();
+              showToast('Offline mode ON — edit a note to watch Outbox queue');
+            }
+          },
+        },
+        {
+          id: 'f-share-qr-scanner',
+          category: 'sync',
+          badge: 'Link & QR',
+          title: 'Share Copy (Link/QR) & Unified Main Scanner',
+          description: 'Generate a snapshot Share Link + vector SVG QR code to send independent copies. Your existing main Scanner tab auto-detects both Snapshot Share QRs and Live Collab Invite QRs alongside product barcodes.',
+          cta: 'Open Share QR / Scan',
+          run: () => {
+            ensureOnNotesHome();
+            state.isApproved = true;
+            renderAll();
+            const target = state.notes.find((n) => n.id === 'n1') || state.notes[0];
+            if (target) openShareModal(target.id);
+          },
+        },
+        {
+          id: 'f-backup-json',
+          category: 'sync',
+          badge: 'Portability',
+          title: 'Export & Import Portable JSON Backup',
+          description: 'Download all lists, notes, and labels as a versioned .json backup file (available in both Approved and Local-Only mode) and import lists back safely from any backup file.',
+          cta: 'Open Backup Tools',
+          run: () => {
+            ensureOnNotesHome();
+            openBackupModal();
+          },
+        },
+      ];
+
+      function renderShowcase() {
+        const total = SHOWCASE_FEATURES.length;
+        const done = state.testedIds.size;
+        $('testedProgressLabel').textContent = `${done} / ${total} tried`;
+        $('testedProgressBar').style.width = `${Math.round((done / total) * 100)}%`;
+
+        $('showcaseFilterTabs').innerHTML = SHOWCASE_CATEGORIES.map((cat) => {
+          const count = cat.id === 'all' ? total : SHOWCASE_FEATURES.filter((f) => f.category === cat.id).length;
+          const active = state.showcaseCategory === cat.id;
+          return `<button data-cat="${cat.id}" class="px-3 py-1.5 rounded-xl border font-semibold transition cursor-pointer ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[var(--primary)]'
+          }">${esc(cat.label)} (${count})</button>`;
+        }).join('');
+
+        const filtered =
+          state.showcaseCategory === 'all'
+            ? SHOWCASE_FEATURES
+            : SHOWCASE_FEATURES.filter((f) => f.category === state.showcaseCategory);
+
+        $('showcaseCardsGrid').innerHTML = filtered
+          .map((f, idx) => {
+            const tried = state.testedIds.has(f.id);
+            return `<div class="rounded-2xl bg-[var(--card)] border ${tried ? 'border-[var(--success)]' : 'border-[var(--border)]'} p-4 flex flex-col justify-between gap-3 transition hover:border-[var(--primary)]">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[var(--secondary)] text-[var(--muted-foreground)]">${esc(f.badge)}</span>
+                  ${
+                    tried
+                      ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--success)]"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>Tried</span>`
+                      : `<span class="text-[11px] font-mono text-[var(--muted-foreground)]">#${String(idx + 1).padStart(2, '0')}</span>`
+                  }
+                </div>
+                <h3 class="text-sm font-bold text-[var(--foreground)] leading-snug">${esc(f.title)}</h3>
+                <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(f.description)}</p>
+              </div>
+              <div class="pt-1">
+                <button data-try-feature="${f.id}" class="w-full py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-[var(--background)] border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)]">
+                  <span>${esc(f.cta)}</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </button>
+              </div>
+            </div>`;
+          })
+          .join('');
+      }
+
+      $('showcaseFilterTabs').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-cat]');
+        if (!b) return;
+        state.showcaseCategory = b.dataset.cat;
+        renderShowcase();
+      });
+
+      $('showcaseCardsGrid').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-try-feature]');
+        if (!b) return;
+        const feat = SHOWCASE_FEATURES.find((f) => f.id === b.dataset.tryFeature);
+        if (!feat) return;
+        state.testedIds.add(feat.id);
+        feat.run();
+        renderShowcase();
+      });
+
+      $('resetDemoBtn').addEventListener('click', () => {
+        const fresh = createInitialData();
+        state.labels = fresh.labels;
+        state.pendingInvites = fresh.pendingInvites;
+        state.notes = fresh.notes;
+        state.isApproved = true;
+        state.isOnline = true;
+        state.pendingOps = 0;
+        state.lastSyncedText = 'Synced just now';
+        state.navView = 'all';
+        state.quickLabelFilter = 'all';
+        state.layout = 'grid';
+        state.sortBy = 'default';
+        state.searchQuery = '';
+        $('searchInput').value = '';
+        $('clearSearchBtn').classList.add('hidden');
+        state.openSwipeNoteId = null;
+        state.testedIds.clear();
+        ensureOnNotesHome();
+        renderAll();
+        renderShowcase();
+        showToast('Demo reset to fresh sample data');
+      });
+
+      function renderAll() { renderFeed(); renderDrawer(); renderTabStyles(); renderSyncIndicators(); }
+      setSimMode(document.documentElement.classList.contains('light') ? 'light' : 'dark');
+      document.querySelector('[data-set-accent="emerald"]').style.outline = '2px solid var(--foreground)';
+      renderAll();
+      renderShowcase();
+    })();
+  </script>
+</body>
+</html>

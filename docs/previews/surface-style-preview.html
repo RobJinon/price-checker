@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-3 min-w-0">
+    <!-- Single compact control row -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Neutral shade variant">
+        <span class="text-[var(--muted-foreground)] mr-1">Neutral:</span>
+        <button data-variant="current" class="var-btn px-2.5 py-1 rounded-md border border-[var(--border)] transition">Current</button>
+        <button data-variant="soft" class="var-btn px-2.5 py-1 rounded-md border border-[var(--border)] transition">Option A (Soft Gray)</button>
+        <button data-variant="lighter" class="var-btn px-2.5 py-1 rounded-md border border-[var(--border)] transition">Option B (Lighter Gray)</button>
+      </div>
+      <div class="flex items-center gap-1.5" role="group" aria-label="Accent color">
+        <span class="text-[var(--muted-foreground)]">Accent:</span>
+        <button data-accent="emerald" title="Emerald" class="acc-btn w-4 h-4 rounded-full border-2" style="background:#10b981"></button>
+        <button data-accent="ocean" title="Ocean" class="acc-btn w-4 h-4 rounded-full border-2" style="background:#2563eb"></button>
+        <button data-accent="violet" title="Violet" class="acc-btn w-4 h-4 rounded-full border-2" style="background:#7c3aed"></button>
+        <button data-accent="rose" title="Rose" class="acc-btn w-4 h-4 rounded-full border-2" style="background:#e11d48"></button>
+      </div>
+    </div>
+
+    <!-- 3-column side-by-side surface comparison -->
+    <div id="grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+  </div>
+
+  <script>
+    const ACCENTS = {
+      emerald: { h: 160, hex: '#10b981', fg: '#09090b', text: '#10b981' },
+      ocean:   { h: 221, hex: '#2563eb', fg: '#fafafa', text: '#60a5fa' },
+      violet:  { h: 263, hex: '#7c3aed', fg: '#fafafa', text: '#a78bfa' },
+      rose:    { h: 347, hex: '#e11d48', fg: '#fafafa', text: '#fb7185' },
+    };
+
+    const NEUTRAL_VARIANTS = {
+      current: {
+        tag: 'Current',
+        bg: '#0a0a0a', card: '#0a0a0a', sec: '#262626', border: '#262626', muted: '#a3a3a3',
+        bgL: '4%', cardL: '4%',
+      },
+      soft: {
+        tag: 'Option A',
+        bg: '#1a1a1a', card: '#242424', sec: '#333333', border: '#3a3a3a', muted: '#adadad',
+        bgL: '10%', cardL: '14%',
+      },
+      lighter: {
+        tag: 'Option B',
+        bg: '#212121', card: '#2d2d2d', sec: '#3d3d3d', border: '#454545', muted: '#b5b5b5',
+        bgL: '13%', cardL: '18%',
+      },
+    };
+
+    const AMOLED = {
+      bg: '#000000', card: '#0a0a0a', sec: '#1a1a1a', border: '#212121', muted: '#9e9e9e',
+      bgL: '0%', cardL: '4%',
+    };
+
+    function hslToCss(h, s, l) { return `hsl(${h}, ${s}%, ${l}%)`; }
+
+    let variant = 'soft';
+    let accentKey = 'emerald';
+
+    function render() {
+      const acc = ACCENTS[accentKey];
+      const neu = NEUTRAL_VARIANTS[variant];
+      const tinted = {
+        bg: hslToCss(acc.h, 26, variant === 'current' ? 5 : 8),
+        card: hslToCss(acc.h, 22, variant === 'current' ? 8 : 13),
+        sec: hslToCss(acc.h, 18, variant === 'current' ? 14 : 19),
+        border: hslToCss(acc.h, 18, variant === 'current' ? 18 : 23),
+        muted: hslToCss(acc.h, 14, 65),
+        bgL: variant === 'current' ? '5%' : '8%',
+        cardL: variant === 'current' ? '8%' : '13%',
+      };
+
+      const cards = [
+        { title: `Neutral (${neu.tag})`, sub: `bg ${neu.bgL} · card ${neu.cardL}`, ...neu },
+        { title: 'AMOLED', sub: `bg ${AMOLED.bgL} · card ${AMOLED.cardL}`, ...AMOLED },
+        { title: 'Tinted', sub: `bg ${tinted.bgL} · card ${tinted.cardL}`, ...tinted },
+      ];
+
+      const grid = document.getElementById('grid');
+      grid.innerHTML = cards.map((c) => `
+        <div class="rounded-xl p-3 flex flex-col gap-2.5 border" style="background:${c.bg}; border-color:${c.border}; color:#fafafa;">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold" style="color:#fafafa;">${c.title}</span>
+            <span class="text-[11px] font-mono" style="color:${c.muted};">${c.sub}</span>
+          </div>
+
+          <!-- Filter pills -->
+          <div class="flex items-center gap-1.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold" style="background:${acc.hex}; color:${acc.fg};">All Stores</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border" style="background:${c.sec}; border-color:${c.border}; color:#e5e5e5;">Grocery</span>
+          </div>
+
+          <!-- Mock elevated product card -->
+          <div class="rounded-lg p-2.5 border flex flex-col gap-2" style="background:${c.card}; border-color:${c.border};">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate" style="color:#fafafa;">Fresh Milk 1L</div>
+                <div class="text-[11px]" style="color:${c.muted};">3 stores compared</div>
+              </div>
+              <span class="font-mono text-sm font-extrabold shrink-0" style="color:${acc.text};">₱98.50</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 pt-1">
+              <span class="flex-1 text-center py-1 rounded-md text-xs font-medium border" style="background:${c.bg}; border-color:${c.border}; color:#fafafa;">Details</span>
+              <span class="flex-1 text-center py-1 rounded-md text-xs font-bold" style="background:${acc.hex}; color:${acc.fg};">Add</span>
+            </div>
+          </div>
+
+          <!-- Surface swatch strip -->
+          <div class="flex items-center gap-1.5 pt-0.5 text-[11px] font-mono" style="color:${c.muted};">
+            <span class="inline-block w-3.5 h-3.5 rounded border" style="background:${c.bg}; border-color:${c.border};" title="Background"></span>
+            <span class="inline-block w-3.5 h-3.5 rounded border" style="background:${c.card}; border-color:${c.border};" title="Card"></span>
+            <span class="inline-block w-3.5 h-3.5 rounded border" style="background:${c.sec}; border-color:${c.border};" title="Secondary"></span>
+            <span class="ml-auto">${c.bg.startsWith('#') ? c.bg.toUpperCase() : 'HSL ' + acc.h + '°'}</span>
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.var-btn').forEach((btn) => {
+        const active = btn.dataset.variant === variant;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.fontWeight = active ? '600' : '400';
+      });
+
+      document.querySelectorAll('.acc-btn').forEach((btn) => {
+        const active = btn.dataset.accent === accentKey;
+        btn.style.borderColor = active ? 'var(--foreground)' : 'transparent';
+        btn.style.transform = active ? 'scale(1.15)' : 'scale(1)';
+      });
+    }
+
+    document.querySelectorAll('.var-btn').forEach((btn) => {
+      btn.addEventListener('click', () => { variant = btn.dataset.variant; render(); });
+    });
+    document.querySelectorAll('.acc-btn').forEach((btn) => {
+      btn.addEventListener('click', () => { accentKey = btn.dataset.accent; render(); });
+    });
+
+    render();
+  </script>
+</body>
+</html>
