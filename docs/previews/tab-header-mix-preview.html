@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2.5 min-w-0">
+    <!-- Single compact control row -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex flex-wrap items-center gap-1">
+        <button data-tab="products" class="tab-btn px-2 py-1 rounded-md border border-[var(--border)]">Products</button>
+        <button data-tab="cart" class="tab-btn px-2 py-1 rounded-md border border-[var(--border)]">Cart</button>
+        <button data-tab="scanner" class="tab-btn px-2 py-1 rounded-md border border-[var(--border)]">Scanner</button>
+        <button data-tab="stores" class="tab-btn px-2 py-1 rounded-md border border-[var(--border)]">Stores</button>
+        <button data-tab="settings" class="tab-btn px-2 py-1 rounded-md border border-[var(--border)]">Settings</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1">
+          <button data-scheme="dark" class="scheme-btn px-2 py-1 rounded-md border border-[var(--border)]">Dark</button>
+          <button data-scheme="light" class="scheme-btn px-2 py-1 rounded-md border border-[var(--border)]">Light</button>
+        </div>
+        <div class="flex items-center gap-1.5 pl-1.5 border-l border-[var(--border)]">
+          <button data-accent="emerald" class="acc-btn w-3.5 h-3.5 rounded-full border-2" style="background:#10b981" title="Emerald"></button>
+          <button data-accent="ocean"   class="acc-btn w-3.5 h-3.5 rounded-full border-2" style="background:#2563eb" title="Ocean"></button>
+          <button data-accent="violet"  class="acc-btn w-3.5 h-3.5 rounded-full border-2" style="background:#7c3aed" title="Violet"></button>
+          <button data-accent="rose"    class="acc-btn w-3.5 h-3.5 rounded-full border-2" style="background:#e11d48" title="Rose"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2x2 Mix Variations Grid -->
+    <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+  </div>
+
+  <script>
+    const ACCENTS = {
+      emerald: { hex: '#10b981', tint: 'rgba(16,185,129,0.16)', borderTint: 'rgba(16,185,129,0.32)', textDark: '#34d399', textLight: '#059669' },
+      ocean:   { hex: '#2563eb', tint: 'rgba(37,99,235,0.16)',  borderTint: 'rgba(37,99,235,0.32)',  textDark: '#60a5fa', textLight: '#2563eb' },
+      violet:  { hex: '#7c3aed', tint: 'rgba(124,58,237,0.16)', borderTint: 'rgba(124,58,237,0.32)', textDark: '#a78bfa', textLight: '#7c3aed' },
+      rose:    { hex: '#e11d48', tint: 'rgba(225,29,72,0.16)',  borderTint: 'rgba(225,29,72,0.32)',  textDark: '#fb7185', textLight: '#e11d48' },
+    };
+
+    const SCHEMES = {
+      dark:  { bg: '#212121', card: '#2d2d2d', sec: '#3d3d3d', border: '#454545', hairline: 'rgba(255,255,255,0.09)', fg: '#fafafa', muted: '#b5b5b5' },
+      light: { bg: '#ffffff', card: '#f8fafc', sec: '#f1f5f9', border: '#e2e8f0', hairline: 'rgba(15,23,42,0.08)',    fg: '#0f172a', muted: '#64748b' },
+    };
+
+    const ICONS = {
+      groceries: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15h4"/><path d="M19.424 11.095a2.5 2.5 0 00.471-2.309 2 2 0 00.424-3.286 2 2 0 00-2.143-3.322 2 2 0 00-.676.502 2 2 0 00-3.287.424 2.5 2.5 0 00-3.189 2.06A3 3 0 0012 11l4-4"/><path d="M4 12.006A1 1 0 014.994 11H19a1 1 0 011 1v7a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M7 11a4 4 0 01-4-4V5a1 1 0 011-1h2a4 4 0 013.584 2.222"/></svg>',
+      cart: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>',
+      scan: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/></svg>',
+      store: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>',
+      settings: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    };
+
+    const TABS = {
+      products: {
+        title: 'Products',
+        eyebrow: 'Catalog',
+        eyebrowStat: 'Catalog · 42 items',
+        count: '42',
+        icon: ICONS.groceries,
+        action: (acc) => `<span class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold shrink-0" style="background:${acc.hex}; color:#fff;">+ Add</span>`,
+        hint: (s) => `<div class="rounded-lg px-3 py-1.5 text-[11px] border" style="background:${s.card}; border-color:${s.border}; color:${s.muted};">Search product, barcode, or store...</div>`,
+      },
+      cart: {
+        title: 'Shopping Cart',
+        eyebrow: 'Active Trip',
+        eyebrowStat: 'Active Trip · 5 items',
+        count: '5',
+        icon: ICONS.cart,
+        action: (acc, s) => `<div class="flex items-center gap-1.5 shrink-0"><span class="rounded-full px-2.5 py-1 text-[11px] font-semibold border" style="background:${s.sec}; border-color:${s.border}; color:${s.fg};">Select</span><span class="px-1.5 py-1 text-[11px] font-semibold" style="color:#ef4444;">Clear</span></div>`,
+        hint: (s) => `<div class="rounded-lg px-3 py-1.5 text-[11px] border flex justify-between" style="background:${s.card}; border-color:${s.border}; color:${s.muted};"><span>Shopping at: Puregold</span><span style="color:${s.fg};">Change</span></div>`,
+      },
+      scanner: {
+        title: 'Scanner',
+        eyebrow: 'Live Camera',
+        eyebrowStat: 'Live Camera · Ready',
+        count: null,
+        icon: ICONS.scan,
+        action: (acc, s) => `<span class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold border shrink-0" style="background:${s.sec}; border-color:${acc.hex}; color:${s.fg};">JR</span>`,
+        hint: (s) => `<div class="rounded-lg px-3 py-1.5 text-[11px] border text-center" style="background:#09090b; border-color:${s.border}; color:#a1a1aa;">[ Camera Viewfinder ]</div>`,
+      },
+      stores: {
+        title: 'Stores',
+        eyebrow: 'Directory',
+        eyebrowStat: 'Directory · 8 stores',
+        count: '8',
+        icon: ICONS.store,
+        action: (acc) => `<span class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold shrink-0" style="background:${acc.hex}; color:#fff;">+ Add</span>`,
+        hint: (s) => `<div class="rounded-lg px-3 py-1.5 text-[11px] border" style="background:${s.card}; border-color:${s.border}; color:${s.muted};">Search store name or location...</div>`,
+      },
+      settings: {
+        title: 'Settings',
+        eyebrow: 'Preferences',
+        eyebrowStat: 'Account & App Config',
+        count: null,
+        icon: ICONS.settings,
+        action: () => '',
+        hint: (s) => `<div class="rounded-lg px-3 py-1.5 text-[11px] border" style="background:${s.card}; border-color:${s.border}; color:${s.muted};">Account · Theme · Administration</div>`,
+      },
+    };
+
+    let tabKey = 'products';
+    let scheme = 'dark';
+    let accentKey = 'emerald';
+
+    function render() {
+      const t = TABS[tabKey];
+      const s = SCHEMES[scheme];
+      const acc = ACCENTS[accentKey];
+      const brandText = scheme === 'dark' ? acc.textDark : acc.textLight;
+
+      const mixes = [
+        {
+          name: 'Mix A · Airy Icon Tile + Count Pill (No Border)',
+          header: `
+            <div class="px-3.5 pt-3 pb-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:${acc.tint}; color:${brandText};">${t.icon}</div>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold uppercase tracking-widest leading-none mb-1" style="color:${brandText};">${t.eyebrow}</div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-lg font-extrabold tracking-tight leading-none truncate" style="color:${s.fg};">${t.title}</span>
+                    ${t.count ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none" style="background:${s.sec}; color:${s.muted};">${t.count}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              ${t.action(acc, s)}
+            </div>`,
+        },
+        {
+          name: 'Mix B · Icon Tile + Stat Eyebrow + Hairline (Recommended)',
+          header: `
+            <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b" style="border-color:${s.hairline};">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:${acc.tint}; color:${brandText};">${t.icon}</div>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold uppercase tracking-widest leading-none mb-1 truncate" style="color:${brandText};">${t.eyebrowStat}</div>
+                  <div class="text-lg font-extrabold tracking-tight leading-none truncate" style="color:${s.fg};">${t.title}</div>
+                </div>
+              </div>
+              ${t.action(acc, s)}
+            </div>`,
+        },
+        {
+          name: 'Mix C · Ringed Circle Icon + Stat Eyebrow + Hairline',
+          header: `
+            <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b" style="border-color:${s.hairline};">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 border" style="background:${acc.tint}; border-color:${acc.borderTint}; color:${brandText};">${t.icon}</div>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold uppercase tracking-widest leading-none mb-1 truncate" style="color:${brandText};">${t.eyebrowStat}</div>
+                  <div class="text-lg font-extrabold tracking-tight leading-none truncate" style="color:${s.fg};">${t.title}</div>
+                </div>
+              </div>
+              ${t.action(acc, s)}
+            </div>`,
+        },
+        {
+          name: 'Mix D · Card Surface + Icon Tile + Stat Eyebrow',
+          header: `
+            <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 rounded-b-2xl border-b" style="background:${s.card}; border-color:${s.border};">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:${acc.tint}; color:${brandText};">${t.icon}</div>
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold uppercase tracking-widest leading-none mb-1 truncate" style="color:${brandText};">${t.eyebrowStat}</div>
+                  <div class="text-lg font-extrabold tracking-tight leading-none truncate" style="color:${s.fg};">${t.title}</div>
+                </div>
+              </div>
+              ${t.action(acc, s)}
+            </div>`,
+        },
+      ];
+
+      document.getElementById('grid').innerHTML = mixes.map((m) => `
+        <div class="rounded-xl overflow-hidden border flex flex-col" style="background:${s.bg}; border-color:${s.border};">
+          <div class="px-3 py-1 text-[11px] font-semibold border-b truncate" style="background:${s.sec}; border-color:${s.border}; color:${s.fg};">${m.name}</div>
+          ${m.header}
+          <div class="px-3.5 pb-2.5 pt-2">${t.hint(s)}</div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabKey;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.fontWeight = active ? '600' : '400';
+      });
+      document.querySelectorAll('.scheme-btn').forEach((btn) => {
+        const active = btn.dataset.scheme === scheme;
+        btn.style.background = active ? 'var(--primary)' : 'transparent';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.fontWeight = active ? '600' : '400';
+      });
+      document.querySelectorAll('.acc-btn').forEach((btn) => {
+        const active = btn.dataset.accent === accentKey;
+        btn.style.borderColor = active ? 'var(--foreground)' : 'transparent';
+        btn.style.transform = active ? 'scale(1.18)' : 'scale(1)';
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => { tabKey = b.dataset.tab; render(); }));
+    document.querySelectorAll('.scheme-btn').forEach((b) => b.addEventListener('click', () => { scheme = b.dataset.scheme; render(); }));
+    document.querySelectorAll('.acc-btn').forEach((b) => b.addEventListener('click', () => { accentKey = b.dataset.accent; render(); }));
+    render();
+  </script>
+</body>
+</html>

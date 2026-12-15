@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vendor Logos UI Preview — Price Checker</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Scoped strictly to simulated Price Checker phone mockups */
+    .phone-screen[data-pc-theme="dark"] {
+      --pc-bg: hsl(0 0% 13%);
+      --pc-fg: hsl(0 0% 98%);
+      --pc-card: hsl(0 0% 18%);
+      --pc-secondary: hsl(0 0% 24%);
+      --pc-secondary-fg: hsl(0 0% 96%);
+      --pc-muted-fg: hsl(0 0% 71%);
+      --pc-border: hsl(0 0% 27%);
+      --pc-primary: hsl(160 84% 39%);
+      --pc-primary-fg: hsl(0 0% 100%);
+      --pc-brand-text: hsl(160 84% 39%);
+      --pc-primary-soft: hsla(160, 84%, 39%, 0.16);
+      --pc-primary-border: hsla(160, 84%, 39%, 0.42);
+      --pc-banner-surface: hsl(0 0% 15%);
+    }
+
+    .phone-screen[data-pc-theme="light"] {
+      --pc-bg: hsl(0 0% 98%);
+      --pc-fg: hsl(0 0% 4%);
+      --pc-card: hsl(0 0% 100%);
+      --pc-secondary: hsl(0 0% 94%);
+      --pc-secondary-fg: hsl(0 0% 9%);
+      --pc-muted-fg: hsl(0 0% 42%);
+      --pc-border: hsl(0 0% 88%);
+      --pc-primary: hsl(160 84% 39%);
+      --pc-primary-fg: hsl(0 0% 100%);
+      --pc-brand-text: hsl(160 84% 28%);
+      --pc-primary-soft: hsla(160, 84%, 39%, 0.12);
+      --pc-primary-border: hsla(160, 84%, 39%, 0.38);
+      --pc-banner-surface: hsl(0 0% 95%);
+    }
+
+    .phone-screen {
+      background-color: var(--pc-bg);
+      color: var(--pc-fg);
+      border: 1px solid var(--pc-border);
+    }
+
+    .pc-card {
+      background-color: var(--pc-card);
+      border: 1px solid var(--pc-border);
+      color: var(--pc-fg);
+    }
+
+    .pc-secondary {
+      background-color: var(--pc-secondary);
+      color: var(--pc-secondary-fg);
+    }
+
+    .pc-muted {
+      color: var(--pc-muted-fg);
+    }
+
+    .pc-brand-text {
+      color: var(--pc-brand-text);
+    }
+
+    .pc-primary-pill {
+      background-color: var(--pc-primary-soft);
+      color: var(--pc-brand-text);
+    }
+
+    .pc-primary-solid {
+      background-color: var(--pc-primary);
+      color: var(--pc-primary-fg);
+    }
+
+    .pc-selected-row {
+      background-color: var(--pc-primary-soft);
+      border-color: var(--pc-primary-border);
+    }
+
+    .pc-divider {
+      border-color: var(--pc-border);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Header & Interactive Controls -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <h1 class="text-lg font-bold tracking-tight text-[var(--foreground)]">
+            Vendor Logos &amp; Pictures — UI Preview
+          </h1>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Compare how logos, storefront photos, and store initials look across Cart, "Where are you buying from?", Stores, and quick-reuse spots before writing code.
+          </p>
+        </div>
+
+        <!-- App Dark / App Light Toggle -->
+        <div class="flex items-center gap-1 bg-[var(--secondary)] p-1 rounded-xl self-start sm:self-auto shrink-0 border border-[var(--border)]">
+          <button id="btn-theme-dark" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+            App Dark
+          </button>
+          <button id="btn-theme-light" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+            App Light
+          </button>
+        </div>
+      </div>
+
+      <!-- Fit & Shape Comparison Controls -->
+      <div class="flex flex-wrap items-center gap-3 pt-3 border-t border-[var(--border)]">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)]">Image Fit:</span>
+          <div class="flex items-center gap-1 bg-[var(--secondary)] p-1 rounded-xl border border-[var(--border)]">
+            <button id="btn-fit-contain" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors">
+              Fit Inside + Padding (Recommended)
+            </button>
+            <button id="btn-fit-cover" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors">
+              Fill / Crop 1:1
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)]">Shape:</span>
+          <div class="flex items-center gap-1 bg-[var(--secondary)] p-1 rounded-xl border border-[var(--border)]">
+            <button id="btn-shape-rounded" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors">
+              Rounded Square
+            </button>
+            <button id="btn-shape-circle" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors">
+              Circle
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- View Tabs -->
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar pt-1">
+        <button data-tab="all" class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors">
+          All Previews
+        </button>
+        <button data-tab="buying" class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors">
+          1. Where are you buying from?
+        </button>
+        <button data-tab="cart" class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors">
+          2. Cart &amp; Store Picker
+        </button>
+        <button data-tab="stores" class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors">
+          3. Stores Tab &amp; Form Dialog
+        </button>
+        <button data-tab="reuse" class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors">
+          4. Quick Reuse Spots
+        </button>
+      </div>
+    </div>
+
+    <!-- Avatar Rendering Matrix -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="space-y-0.5">
+          <h2 class="text-sm font-bold text-[var(--foreground)]">Avatar Rendering Matrix (4 Store Types)</h2>
+          <p id="fit-explanation" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+        <span class="text-xs font-mono text-[var(--muted-foreground)] shrink-0">xs (24px) · sm (32px) · md (40px) · lg (64px)</span>
+      </div>
+      <div id="avatar-matrix" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </div>
+
+    <!-- Screen Preview Grid -->
+    <div id="screens-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+
+      <!-- SECTION 1: "Where are you buying from?" + Choose Pack Option Header -->
+      <section data-section="buying" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-[var(--foreground)]">1. "Where are you buying from?" Dialog</h2>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">context/cart-context.tsx · Tap any store to sync Cart preview</p>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)] shrink-0">Interactive</span>
+        </div>
+
+        <div class="phone-screen rounded-2xl p-4 space-y-4" data-pc-theme="dark">
+          <div class="pc-card rounded-2xl p-4 shadow-lg space-y-3.5">
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center pc-primary-pill shrink-0">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>
+                </div>
+                <div class="text-base font-bold">Where are you buying from?</div>
+              </div>
+              <p class="text-xs pc-muted leading-relaxed">
+                Choose a store to start your cart with <span class="font-semibold" style="color: var(--pc-fg);">Lucky Me! Pancit Canton Original (80g)</span>.
+              </p>
+            </div>
+
+            <div id="buying-from-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Follow-up: Choose Pack Option Header -->
+          <div class="pc-card rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs uppercase tracking-wider font-semibold pc-muted">Follow-up: Choose Pack Option Header</div>
+            <div id="pack-option-header" class="flex items-center gap-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: Cart Banner, Store Picker Dialog & Footer -->
+      <section data-section="cart" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-[var(--foreground)]">2. Cart Banner, Picker Dialog &amp; Footer</h2>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">active-store-banner · store-picker-dialog · cart-total-footer</p>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)] shrink-0">Interactive</span>
+        </div>
+
+        <div class="phone-screen rounded-2xl overflow-hidden flex flex-col" data-pc-theme="dark">
+          <!-- ActiveStoreBanner -->
+          <div class="p-3.5 border-b pc-divider" style="background-color: var(--pc-banner-surface);">
+            <div class="text-xs font-semibold uppercase tracking-wider pc-muted mb-1.5">Shopping At</div>
+            <div id="active-store-banner"></div>
+          </div>
+
+          <!-- StorePickerDialog -->
+          <div class="p-4 space-y-3">
+            <div class="pc-card rounded-2xl p-4 shadow-md space-y-3">
+              <div class="space-y-1">
+                <div class="text-base font-bold">Select Store / Vendor</div>
+                <p class="text-xs pc-muted">Cart prices will match the store you are currently shopping at.</p>
+              </div>
+              <div id="store-picker-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- CartTotalFooter -->
+          <div id="cart-total-footer" class="pc-card border-x-0 border-b-0 px-4 py-3 flex items-center justify-between gap-3"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: Stores Tab (VendorCard) & VendorFormDialog -->
+      <section data-section="stores" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-[var(--foreground)]">3. Stores Tab &amp; Vendor Form Dialog</h2>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">vendor-card.tsx · vendor-form-dialog.tsx</p>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)] shrink-0">Try Gallery / Camera / URL</span>
+        </div>
+
+        <div class="phone-screen rounded-2xl p-4 space-y-4" data-pc-theme="dark">
+          <div class="space-y-2.5">
+            <div class="text-xs font-semibold uppercase tracking-wider pc-muted">Stores Directory Cards</div>
+            <div id="vendor-cards-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- VendorFormDialog Mockup -->
+          <div class="pc-card rounded-2xl p-4 space-y-3.5 shadow-lg">
+            <div class="space-y-1">
+              <div class="text-base font-bold">Edit Store</div>
+              <p class="text-xs pc-muted">Update store details, logo, category, or location.</p>
+            </div>
+
+            <!-- Store Logo Picker -->
+            <div class="space-y-2">
+              <div class="text-xs font-semibold">Store Logo / Picture</div>
+              <div class="rounded-xl border pc-divider p-3 space-y-3" style="background-color: var(--pc-banner-surface);">
+                <div class="flex items-center gap-3.5">
+                  <div id="form-logo-preview" class="shrink-0"></div>
+                  <div class="flex-1 min-w-0 space-y-1">
+                    <div id="form-logo-status" class="text-xs font-semibold truncate"></div>
+                    <p class="text-xs pc-muted">Supports Gallery, Camera, or Image URL. Resized to 512×512 JPEG on save.</p>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button id="btn-pick-gallery" type="button" class="pc-secondary border pc-divider rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 hover:opacity-85 transition-opacity">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    Gallery
+                  </button>
+                  <button id="btn-pick-camera" type="button" class="pc-secondary border pc-divider rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 hover:opacity-85 transition-opacity">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                    Camera
+                  </button>
+                  <button id="btn-toggle-url" type="button" class="pc-secondary border pc-divider rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 hover:opacity-85 transition-opacity">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                    Paste URL
+                  </button>
+                  <button id="btn-remove-logo" type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-400 border border-red-500/30 hover:opacity-85 transition-opacity">
+                    Remove
+                  </button>
+                </div>
+
+                <!-- Paste URL Collapsible Input -->
+                <div id="url-input-wrap" class="hidden space-y-1.5 pt-1">
+                  <div class="flex gap-2">
+                    <input id="form-url-input" type="text" placeholder="https://example.com/store-logo.png" class="flex-1 min-w-0 rounded-lg border pc-divider px-2.5 py-1.5 text-xs bg-transparent" style="color: var(--pc-fg);" />
+                    <button id="btn-apply-url" type="button" class="pc-primary-solid rounded-lg px-3 py-1.5 text-xs font-semibold shrink-0">
+                      Apply
+                    </button>
+                  </div>
+                  <p class="text-xs pc-muted">Tap Apply with any URL to preview, or clear to fall back to initials (RS).</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <div class="text-xs font-semibold">Store / Shop Name *</div>
+              <div class="rounded-lg border pc-divider px-3 py-2 text-xs">Robinsons Supermarket</div>
+            </div>
+
+            <div class="flex gap-2.5 pt-1">
+              <div class="flex-1 text-center rounded-lg border pc-divider py-2 text-xs font-semibold">Cancel</div>
+              <div class="flex-1 text-center rounded-lg pc-primary-solid py-2 text-xs font-semibold">Save Changes</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: Quick Reuse Spots (Prices by Store + VendorInput) -->
+      <section data-section="reuse" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-[var(--foreground)]">4. Quick Reuse Spots</h2>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">product-store-prices-section.tsx · vendor-input.tsx</p>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)] shrink-0">Reuse Consistency</span>
+        </div>
+
+        <div class="phone-screen rounded-2xl p-4 space-y-4" data-pc-theme="dark">
+          <!-- ProductStorePricesSection -->
+          <div class="pc-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-semibold uppercase tracking-wide pc-muted">Prices by Store ( 4 stores )</div>
+              <div class="pc-secondary rounded-full px-2.5 py-1 text-xs font-semibold pc-brand-text shrink-0">+ Add Price</div>
+            </div>
+            <div id="prices-by-store-list" class="space-y-2"></div>
+          </div>
+
+          <!-- VendorInput Autocomplete & Quick-Pick Chips -->
+          <div class="pc-card rounded-2xl p-4 space-y-3">
+            <div class="text-xs font-semibold uppercase tracking-wide pc-muted">Add Product / Price — VendorInput</div>
+
+            <div class="space-y-1.5">
+              <div class="rounded-lg border pc-divider px-3 py-2 text-xs flex items-center justify-between">
+                <span>sup</span>
+                <span class="pc-muted text-xs">×</span>
+              </div>
+              <div id="vendor-input-dropdown" class="rounded-xl border pc-divider p-1 space-y-0.5" style="background-color: var(--pc-banner-surface);"></div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-xs pc-muted">Quick-pick chips (when empty):</div>
+              <div id="vendor-input-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script>
+    // Inline SVG data URIs (CSP-safe, zero external requests)
+    const LOGOS = {
+      sm: `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="48" r="36" fill="#0033A0"/>
+          <text x="60" y="59" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-weight="900" font-size="34">SM</text>
+          <text x="60" y="104" text-anchor="middle" fill="#0033A0" font-family="Arial,sans-serif" font-weight="800" font-size="14" letter-spacing="0.5">SUPERMARKET</text>
+        </svg>`
+      )}`,
+      robinsons: `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 76">
+          <rect x="6" y="14" width="44" height="44" rx="10" fill="#16A34A"/>
+          <path d="M28 22 C39 22 42 35 34 45 C27 52 17 47 17 36 C17 28 22 22 28 22Z" fill="#FEF08A"/>
+          <text x="60" y="39" fill="#15803D" font-family="Arial,sans-serif" font-weight="900" font-size="24">ROBINSONS</text>
+          <text x="60" y="56" fill="#334155" font-family="Arial,sans-serif" font-weight="700" font-size="13" letter-spacing="1.5">SUPERMARKET</text>
+        </svg>`
+      )}`,
+      watsons: `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 72">
+          <text x="100" y="45" text-anchor="middle" fill="#00897B" font-family="Arial,sans-serif" font-weight="900" font-size="36" letter-spacing="-1">watsons</text>
+          <rect x="34" y="53" width="132" height="5" rx="2.5" fill="#14B8A6"/>
+        </svg>`
+      )}`,
+      shopee: `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <rect width="120" height="120" rx="22" fill="#EE4D2D"/>
+          <path d="M38 42 C38 26 82 26 82 42" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+          <rect x="28" y="42" width="64" height="54" rx="10" fill="#FFFFFF"/>
+          <text x="60" y="81" text-anchor="middle" fill="#EE4D2D" font-family="Arial,sans-serif" font-weight="900" font-size="38">S</text>
+        </svg>`
+      )}`,
+      mercury: `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 80">
+          <rect x="8" y="14" width="52" height="52" rx="12" fill="#DC2626"/>
+          <rect x="28" y="24" width="12" height="32" rx="2" fill="#FFFFFF"/>
+          <rect x="18" y="34" width="32" height="12" rx="2" fill="#FFFFFF"/>
+          <text x="70" y="39" fill="#B91C1C" font-family="Arial,sans-serif" font-weight="900" font-size="22">Mercury</text>
+          <text x="70" y="58" fill="#1E293B" font-family="Arial,sans-serif" font-weight="800" font-size="16">DRUG</text>
+        </svg>`
+      )}`,
+      storefront: `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+          <rect width="140" height="140" fill="#FEF3C7"/>
+          <rect x="0" y="88" width="140" height="52" fill="#D97706"/>
+          <rect x="14" y="46" width="112" height="72" rx="6" fill="#FFFBEB" stroke="#92400E" stroke-width="3"/>
+          <path d="M8 48 L22 18 L118 18 L132 48 Z" fill="#EA580C"/>
+          <path d="M26 18 L34 48 M52 18 L54 48 M78 18 L76 48 M104 18 L100 48" stroke="#FEF08A" stroke-width="6"/>
+          <rect x="26" y="60" width="46" height="32" rx="4" fill="#38BDF8" stroke="#92400E" stroke-width="2.5"/>
+          <rect x="84" y="60" width="30" height="58" rx="3" fill="#B45309"/>
+          <circle cx="107" cy="90" r="3" fill="#FDE68A"/>
+          <rect x="28" y="96" width="42" height="14" rx="3" fill="#16A34A"/>
+        </svg>`
+      )}`,
+    };
+
+    const VENDORS = [
+      {
+        id: 'ven_sm_supermarket',
+        name: 'SM Supermarket',
+        categoryLabel: 'Supermarket',
+        location: 'SM City Iloilo, Mandurriao',
+        description: 'Full-service mall supermarket.',
+        logoUrl: LOGOS.sm,
+        logoType: 'Square Emblem Logo',
+        priceText: '₱15.25',
+        productCount: 42,
+        updatedAt: 'Apr 12',
+      },
+      {
+        id: 'ven_robinsons_supermarket',
+        name: 'Robinsons Supermarket',
+        categoryLabel: 'Supermarket',
+        location: 'Robinsons Place Iloilo',
+        description: 'Mall supermarket specializing in fresh produce and everyday essentials.',
+        logoUrl: LOGOS.robinsons,
+        logoType: 'Wide Wordmark (Transparent)',
+        priceText: '2 pack options',
+        productCount: 31,
+        updatedAt: 'Apr 10',
+      },
+      {
+        id: 'ven_iloilo_supermart',
+        name: 'Iloilo Supermart',
+        categoryLabel: 'Supermarket',
+        location: 'Iloilo City',
+        description: 'Local supermarket chain carrying groceries and household goods.',
+        logoUrl: null,
+        logoType: 'No Logo (Initials: IS)',
+        priceText: '₱14.75',
+        productCount: 28,
+        updatedAt: 'Apr 11',
+      },
+      {
+        id: 'ven_watsons',
+        name: 'Watsons',
+        categoryLabel: 'Pharmacy / Drugstore',
+        location: 'Iloilo City',
+        description: 'Health, beauty, personal care, and pharmacy retailer.',
+        logoUrl: LOGOS.watsons,
+        logoType: 'Colored Wordmark',
+        priceText: null,
+        productCount: 15,
+        updatedAt: 'Apr 08',
+      },
+      {
+        id: 'ven_sari_sari',
+        name: 'Aling Nena Store',
+        categoryLabel: 'Sari-Sari Store',
+        location: 'Jaro, Iloilo City',
+        description: 'Neighborhood convenience stall right outside the subdivision.',
+        logoUrl: LOGOS.storefront,
+        logoType: 'Camera Storefront Photo',
+        priceText: '₱17.00',
+        productCount: 9,
+        updatedAt: 'Apr 09',
+      },
+      {
+        id: 'ven_shopee',
+        name: 'Shopee',
+        categoryLabel: 'Online Marketplace',
+        location: 'Online',
+        description: 'Online e-commerce marketplace.',
+        logoUrl: LOGOS.shopee,
+        logoType: 'App Icon Logo',
+        priceText: '₱84.00 (6x)',
+        productCount: 19,
+        updatedAt: 'Apr 07',
+      },
+    ];
+
+    const GALLERY_SAMPLES = [
+      { url: LOGOS.robinsons, label: 'robinsons-logo.png (Wide wordmark)' },
+      { url: LOGOS.sm, label: 'sm-supermarket.png (Square emblem)' },
+      { url: LOGOS.watsons, label: 'watsons-wordmark.png (Transparent PNG)' },
+      { url: LOGOS.shopee, label: 'shopee-icon.png (Full-color badge)' },
+      { url: LOGOS.mercury, label: 'mercury-drug.png (Wide badge)' },
+    ];
+
+    const state = {
+      pcTheme: 'dark',
+      fitMode: 'contain', // 'contain' | 'cover'
+      shape: 'rounded',   // 'rounded' | 'circle'
+      activeTab: 'all',
+      selectedVendorId: 'ven_robinsons_supermarket',
+      formLogoUrl: LOGOS.robinsons,
+      formLogoLabel: 'robinsons-logo.png (Wide wordmark)',
+      galleryIndex: 0,
+      urlOpen: false,
+    };
+
+    function getVendorInitials(name) {
+      const words = name.trim().split(/\s+/).filter(Boolean);
+      if (words.length === 0) return '?';
+      if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+
+    function renderVendorAvatar(vendor, size = 'md') {
+      const dims = {
+        xs: { box: 24, text: '12px', pad: 2, radius: 'rounded-md' },
+        sm: { box: 32, text: '12px', pad: 3, radius: 'rounded-lg' },
+        md: { box: 40, text: '13px', pad: 4, radius: 'rounded-xl' },
+        lg: { box: 64, text: '20px', pad: 6, radius: 'rounded-2xl' },
+      }[size];
+
+      const radiusClass = state.shape === 'circle' ? 'rounded-full' : dims.radius;
+
+      if (vendor.logoUrl) {
+        const isContain = state.fitMode === 'contain';
+        const paddingStyle = isContain ? `padding: ${dims.pad}px;` : 'padding: 0px;';
+        const fitClass = isContain ? 'object-contain' : 'object-cover';
+        return `
+          <div
+            class="${radiusClass} overflow-hidden shrink-0 flex items-center justify-center border pc-divider"
+            style="width:${dims.box}px; height:${dims.box}px; background-color:#ffffff; ${paddingStyle}"
+          >
+            <img src="${vendor.logoUrl}" alt="${vendor.name}" class="w-full h-full ${fitClass}" />
+          </div>
+        `;
+      }
+
+      const initials = getVendorInitials(vendor.name);
+      return `
+        <div
+          class="${radiusClass} shrink-0 flex items-center justify-center border font-bold select-none"
+          style="width:${dims.box}px; height:${dims.box}px; font-size:${dims.text}; background-color:var(--pc-primary-soft); color:var(--pc-brand-text); border-color:var(--pc-primary-border);"
+        >
+          ${initials}
+        </div>
+      `;
+    }
+
+    function updateControls() {
+      const activeCls = 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm';
+      const inactiveCls = 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+
+      document.getElementById('btn-theme-dark').className =
+        `px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${state.pcTheme === 'dark' ? activeCls : inactiveCls}`;
+      document.getElementById('btn-theme-light').className =
+        `px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${state.pcTheme === 'light' ? activeCls : inactiveCls}`;
+
+      document.getElementById('btn-fit-contain').className =
+        `px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${state.fitMode === 'contain' ? activeCls : inactiveCls}`;
+      document.getElementById('btn-fit-cover').className =
+        `px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${state.fitMode === 'cover' ? activeCls : inactiveCls}`;
+
+      document.getElementById('btn-shape-rounded').className =
+        `px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${state.shape === 'rounded' ? activeCls : inactiveCls}`;
+      document.getElementById('btn-shape-circle').className =
+        `px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${state.shape === 'circle' ? activeCls : inactiveCls}`;
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.className = `tab-btn whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+          isActive
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+            : 'bg-[var(--secondary)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]'
+        }`;
+      });
+
+      document.querySelectorAll('.phone-screen').forEach((el) => {
+        el.setAttribute('data-pc-theme', state.pcTheme);
+      });
+
+      const grid = document.getElementById('screens-grid');
+      const sections = document.querySelectorAll('[data-section]');
+      if (state.activeTab === 'all') {
+        grid.className = 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start';
+        sections.forEach((s) => s.classList.remove('hidden'));
+      } else {
+        grid.className = 'grid grid-cols-1 max-w-2xl mx-auto gap-5 items-start';
+        sections.forEach((s) => {
+          s.classList.toggle('hidden', s.dataset.section !== state.activeTab);
+        });
+      }
+
+      document.getElementById('fit-explanation').textContent =
+        state.fitMode === 'contain'
+          ? 'Fit Inside + Padding keeps wide wordmarks (Robinsons, Watsons, Mercury) 100% unclipped on a clean white tile in both Dark and Light mode.'
+          : 'Fill / Crop 1:1 makes storefront photos edge-to-edge, but wide wordmarks (Robinsons, Watsons) get sliced at the left/right edges.';
+    }
+
+    function renderAll() {
+      updateControls();
+
+      // 0. Avatar Rendering Matrix
+      const matrixVendors = [VENDORS[0], VENDORS[1], VENDORS[4], VENDORS[2]];
+      document.getElementById('avatar-matrix').innerHTML = matrixVendors
+        .map(
+          (v) => `
+          <div class="phone-screen rounded-xl p-3 space-y-2.5" data-pc-theme="${state.pcTheme}">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${v.name}</div>
+              <div class="text-xs pc-muted truncate">${v.logoType}</div>
+            </div>
+            <div class="flex items-end gap-2.5 pt-1">
+              ${renderVendorAvatar(v, 'xs')}
+              ${renderVendorAvatar(v, 'sm')}
+              ${renderVendorAvatar(v, 'md')}
+              ${renderVendorAvatar(v, 'lg')}
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      // 1. "Where are you buying from?" Dialog
+      document.getElementById('buying-from-list').innerHTML = VENDORS.map((v) => {
+        const isSelected = v.id === state.selectedVendorId;
+        const rightContent = v.priceText
+          ? `<span class="pc-primary-pill rounded-full px-2.5 py-0.5 text-xs font-bold shrink-0">${v.priceText}</span>`
+          : `<span class="text-xs pc-muted shrink-0">No price</span>`;
+        return `
+          <button
+            type="button"
+            onclick="selectVendor('${v.id}')"
+            class="w-full text-left flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
+              isSelected ? 'pc-selected-row' : 'pc-card'
+            }"
+          >
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              ${renderVendorAvatar(v, 'md')}
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-semibold truncate">${v.name}</div>
+                <div class="text-xs pc-muted truncate">${v.location}</div>
+              </div>
+            </div>
+            ${rightContent}
+          </button>
+        `;
+      }).join('');
+
+      const activeVendor = VENDORS.find((v) => v.id === state.selectedVendorId) || VENDORS[0];
+      document.getElementById('pack-option-header').innerHTML = `
+        ${renderVendorAvatar(activeVendor, 'sm')}
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-bold truncate">Choose Pack Option</div>
+          <div class="text-xs pc-muted truncate">${activeVendor.name} · 2 pack sizes available</div>
+        </div>
+      `;
+
+      // 2. Cart Banner, Store Picker, Footer
+      document.getElementById('active-store-banner').innerHTML = `
+        <div class="pc-card rounded-xl px-3 py-2.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            ${renderVendorAvatar(activeVendor, 'md')}
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-semibold truncate">${activeVendor.name}</div>
+              <div class="text-xs pc-muted truncate">${activeVendor.location}</div>
+            </div>
+          </div>
+          <span class="pc-secondary rounded-full px-2.5 py-1 text-xs font-medium shrink-0">Change</span>
+        </div>
+      `;
+
+      document.getElementById('store-picker-list').innerHTML = VENDORS.slice(0, 5)
+        .map((v) => {
+          const isSelected = v.id === state.selectedVendorId;
+          return `
+            <button
+              type="button"
+              onclick="selectVendor('${v.id}')"
+              class="w-full text-left flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
+                isSelected ? 'pc-selected-row' : 'pc-card'
+              }"
+            >
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                ${renderVendorAvatar(v, 'md')}
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-semibold truncate">${v.name}</div>
+                  <div class="text-xs pc-muted truncate">${v.location}</div>
+                </div>
+              </div>
+              ${
+                isSelected
+                  ? '<span class="pc-primary-solid rounded-full px-2.5 py-0.5 text-xs font-bold shrink-0">Active</span>'
+                  : ''
+              }
+            </button>
+          `;
+        })
+        .join('');
+
+      document.getElementById('cart-total-footer').innerHTML = `
+        <div>
+          <div class="text-xs pc-muted">Estimated Total (4 units)</div>
+          <div class="font-mono text-xl font-bold pc-brand-text">₱198.50</div>
+        </div>
+        <div class="pc-secondary rounded-full pl-1.5 pr-3 py-1 flex items-center gap-2 max-w-[55%]">
+          ${renderVendorAvatar(activeVendor, 'xs')}
+          <span class="text-xs font-semibold truncate">${activeVendor.name}</span>
+        </div>
+      `;
+
+      // 3. Stores Tab Cards & Form Dialog
+      const sampleCards = [VENDORS[0], VENDORS[2], VENDORS[4]];
+      document.getElementById('vendor-cards-list').innerHTML = sampleCards
+        .map(
+          (v) => `
+          <div class="pc-card rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                ${renderVendorAvatar(v, 'md')}
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <div class="text-sm font-bold leading-snug">${v.name}</div>
+                  <div class="text-xs pc-muted line-clamp-2">${v.description}</div>
+                </div>
+              </div>
+              <span class="pc-secondary rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0">${v.categoryLabel}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t pc-divider text-xs pc-muted">
+              <span class="truncate">${v.location}</span>
+              <span class="pc-secondary rounded-md px-2 py-0.5 shrink-0">${v.productCount} items tracked</span>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      const formVendorMock = {
+        name: 'Robinsons Supermarket',
+        logoUrl: state.formLogoUrl,
+      };
+      document.getElementById('form-logo-preview').innerHTML = renderVendorAvatar(formVendorMock, 'lg');
+      document.getElementById('form-logo-status').textContent = state.formLogoUrl
+        ? state.formLogoLabel
+        : 'No logo — showing initials (RS)';
+      document.getElementById('btn-remove-logo').classList.toggle('hidden', !state.formLogoUrl);
+      document.getElementById('url-input-wrap').classList.toggle('hidden', !state.urlOpen);
+
+      // 4. Quick Reuse Spots
+      const priceRows = [
+        { vendor: VENDORS[2], price: '₱14.75', isBest: true, isCurrent: false, pack: null },
+        { vendor: VENDORS[0], price: '₱15.25', isBest: false, isCurrent: false, pack: null },
+        { vendor: VENDORS[1], price: '₱91.50', isBest: false, isCurrent: true, pack: 'Bundle of 6 · ₱15.25/pc' },
+        { vendor: VENDORS[4], price: '₱17.00', isBest: false, isCurrent: false, pack: null },
+      ];
+      document.getElementById('prices-by-store-list').innerHTML = priceRows
+        .map(
+          (row) => `
+          <div class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${
+            row.isBest ? 'pc-selected-row' : 'pc-card'
+          }">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              ${renderVendorAvatar(row.vendor, 'sm')}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center flex-wrap gap-1.5">
+                  <span class="text-sm font-semibold truncate">${row.vendor.name}</span>
+                  ${row.isBest ? '<span class="pc-primary-pill rounded-full px-2 py-0 text-xs font-bold">Best</span>' : ''}
+                  ${row.isCurrent ? '<span class="pc-secondary rounded-full px-2 py-0 text-xs font-semibold">Current</span>' : ''}
+                </div>
+                <div class="text-xs pc-muted truncate">${row.vendor.location} · Updated ${row.vendor.updatedAt}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-mono text-sm font-extrabold ${row.isBest ? 'pc-brand-text' : ''}">${row.price}</div>
+              ${row.pack ? `<div class="text-xs pc-muted">${row.pack}</div>` : ''}
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      document.getElementById('vendor-input-dropdown').innerHTML = [VENDORS[0], VENDORS[1], VENDORS[2]]
+        .map(
+          (v) => `
+          <div class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              ${renderVendorAvatar(v, 'xs')}
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold truncate">${v.name}</div>
+                <div class="text-xs pc-muted truncate">${v.location}</div>
+              </div>
+            </div>
+            <span class="pc-secondary rounded px-1.5 py-0.5 text-xs shrink-0">${v.categoryLabel}</span>
+          </div>
+        `
+        )
+        .join('');
+
+      document.getElementById('vendor-input-chips').innerHTML = VENDORS.slice(0, 5)
+        .map(
+          (v) => `
+          <div class="pc-secondary border pc-divider rounded-full pl-1 pr-2.5 py-1 flex items-center gap-1.5">
+            ${renderVendorAvatar(v, 'xs')}
+            <span class="text-xs font-medium">${v.name}</span>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    window.selectVendor = function (id) {
+      state.selectedVendorId = id;
+      renderAll();
+    };
+
+    document.getElementById('btn-theme-dark').addEventListener('click', () => {
+      state.pcTheme = 'dark';
+      renderAll();
+    });
+    document.getElementById('btn-theme-light').addEventListener('click', () => {
+      state.pcTheme = 'light';
+      renderAll();
+    });
+    document.getElementById('btn-fit-contain').addEventListener('click', () => {
+      state.fitMode = 'contain';
+      renderAll();
+    });
+    document.getElementById('btn-fit-cover').addEventListener('click', () => {
+      state.fitMode = 'cover';
+      renderAll();
+    });
+    document.getElementById('btn-shape-rounded').addEventListener('click', () => {
+      state.shape = 'rounded';
+      renderAll();
+    });
+    document.getElementById('btn-shape-circle').addEventListener('click', () => {
+      state.shape = 'circle';
+      renderAll();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        renderAll();
+      });
+    });
+
+    document.getElementById('btn-pick-gallery').addEventListener('click', () => {
+      state.galleryIndex = (state.galleryIndex + 1) % GALLERY_SAMPLES.length;
+      const sample = GALLERY_SAMPLES[state.galleryIndex];
+      state.formLogoUrl = sample.url;
+      state.formLogoLabel = `${sample.label} · Gallery`;
+      state.urlOpen = false;
+      renderAll();
+    });
+
+    document.getElementById('btn-pick-camera').addEventListener('click', () => {
+      state.formLogoUrl = LOGOS.storefront;
+      state.formLogoLabel = 'camera-capture.jpg · Storefront photo';
+      state.urlOpen = false;
+      renderAll();
+    });
+
+    document.getElementById('btn-toggle-url').addEventListener('click', () => {
+      state.urlOpen = !state.urlOpen;
+      renderAll();
+      if (state.urlOpen) {
+        document.getElementById('form-url-input').focus();
+      }
+    });
+
+    document.getElementById('btn-apply-url').addEventListener('click', () => {
+      const val = document.getElementById('form-url-input').value.trim();
+      if (!val) {
+        state.formLogoUrl = null;
+        state.formLogoLabel = '';
+      } else {
+        state.formLogoUrl = LOGOS.mercury;
+        state.formLogoLabel = `Pasted URL: ${val}`;
+      }
+      renderAll();
+    });
+
+    document.getElementById('btn-remove-logo').addEventListener('click', () => {
+      state.formLogoUrl = null;
+      state.formLogoLabel = '';
+      document.getElementById('form-url-input').value = '';
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
