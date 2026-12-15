@@ -389,10 +389,31 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     updates.availableUpdate?.manifest ??
     manualManifest ??
     null;
+  const currentManifest = updates.currentlyRunning.manifest ?? Updates.manifest;
+  const incomingManifestRef = useRef<unknown>(incomingManifest);
+  incomingManifestRef.current = incomingManifest;
+  const currentManifestRef = useRef<unknown>(currentManifest);
+  currentManifestRef.current = currentManifest;
 
-  // Estimate update download bytes via lightweight HEAD checks on changed assets.
+  const updateUrl = Constants.expoConfig?.updates?.url ?? null;
+  const channel = updates.currentlyRunning.channel ?? Updates.channel ?? null;
+  const runtimeVersion =
+    updates.currentlyRunning.runtimeVersion ??
+    Updates.runtimeVersion ??
+    Constants.expoConfig?.version ??
+    null;
+  const hasIncomingManifest = Boolean(incomingManifest);
+
+  // Estimate update download bytes via authenticated HEAD/Range checks on changed assets.
   useEffect(() => {
-    if (!isUpdatesSupported || preview.isActive || !incomingManifest || isRollback) {
+    if (!isUpdatesSupported || preview.isActive || !hasIncomingManifest || isRollback) {
+      setSizeEstimate(null);
+      setIsEstimatingSize(false);
+      return;
+    }
+
+    const manifestToEstimate = incomingManifestRef.current;
+    if (!manifestToEstimate) {
       setSizeEstimate(null);
       setIsEstimatingSize(false);
       return;
@@ -403,8 +424,12 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
 
     void estimateUpdateSize({
       updateId: activeTargetKey,
-      incomingManifest,
-      currentManifest: updates.currentlyRunning.manifest ?? Updates.manifest,
+      updateUrl,
+      channel,
+      runtimeVersion,
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      incomingManifest: manifestToEstimate,
+      currentManifest: currentManifestRef.current,
       localAssets: Updates.localAssets,
       signal: controller.signal,
     })
@@ -428,10 +453,12 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     };
   }, [
     activeTargetKey,
-    incomingManifest,
+    channel,
+    hasIncomingManifest,
     isRollback,
     preview.isActive,
-    updates.currentlyRunning.manifest,
+    runtimeVersion,
+    updateUrl,
   ]);
 
   const phase = preview.isActive ? preview.phase : dialog.phase;
@@ -461,7 +488,7 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
       checkErrorMessage,
       appVersion: Constants.expoConfig?.version ?? Updates.runtimeVersion ?? '0.0.0',
       appVariant: typeof rawVariant === 'string' ? rawVariant : null,
-      channel: updates.currentlyRunning.channel ?? Updates.channel ?? null,
+      channel,
       currentUpdateId: updates.currentlyRunning.updateId ?? Updates.updateId ?? null,
       isEmbeddedLaunch: updates.currentlyRunning.isEmbeddedLaunch,
       checkForUpdate,
@@ -474,6 +501,7 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
       startDevErrorPreview: preview.startError,
     }),
     [
+      channel,
       checkErrorMessage,
       checkForUpdate,
       dialog.errorMessage,
@@ -497,7 +525,6 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
       restartToApply,
       retryFailedAction,
       sizeEstimate,
-      updates.currentlyRunning.channel,
       updates.currentlyRunning.isEmbeddedLaunch,
       updates.currentlyRunning.updateId,
       updates.isChecking,
