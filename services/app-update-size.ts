@@ -254,14 +254,6 @@ function parsePositiveIntHeader(raw: string | null): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function parseContentRangeTotal(raw: string | null): number | null {
-  if (!raw) return null;
-  const match = /\/(\d+)\s*$/.exec(raw);
-  if (!match) return null;
-  const parsed = Number.parseInt(match[1], 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
 async function fetchAssetContentLength({
   asset,
   assetHeaders,
@@ -280,7 +272,7 @@ async function fetchAssetContentLength({
   if (signal?.aborted) return null;
 
   const baseHeaders: Record<string, string> = {
-    'Accept-Encoding': 'identity',
+    'Accept-Encoding': 'gzip',
     'Expo-Platform': platform,
     'Expo-Protocol-Version': '1',
     'Expo-API-Version': '1',
@@ -290,7 +282,6 @@ async function fetchAssetContentLength({
     ...(assetHeaders ?? {}),
   };
 
-  // Attempt 1: lightweight HEAD request
   const headAbort = createScopedAbort(PROBE_TIMEOUT_MS, signal);
   try {
     const headResponse = await fetch(asset.url, {
@@ -298,51 +289,25 @@ async function fetchAssetContentLength({
       headers: baseHeaders,
       signal: headAbort.signal,
     });
-    if (headResponse.ok) {
-      const headLength = parsePositiveIntHeader(
-        headResponse.headers.get('content-length')
-      );
-      if (headLength !== null) {
-        return headLength;
-      }
-    }
+    if (!headResponse.ok) return null;
+
+    return (
+      parsePositiveIntHeader(headResponse.headers.get('content-length')) ??
+      parsePositiveIntHeader(
+        headResponse.headers.get('x-goog-stored-content-length')
+      )
+    );
   } catch (error) {
     if (signal?.aborted) throw error;
+    return null;
   } finally {
     headAbort.cleanup();
-  }
-
-  if (signal?.aborted) return null;
-
-  // Attempt 2: 1-byte Range GET fallback (parses total size strictly on HTTP 206)
-  const rangeAbort = createScopedAbort(PROBE_TIMEOUT_MS, signal);
-  try {
-    const rangeResponse = await fetch(asset.url, {
-      method: 'GET',
-      headers: {
-        ...baseHeaders,
-        Range: 'bytes=0-0',
-      },
-      signal: rangeAbort.signal,
-    });
-
-    if (rangeResponse.status === 206) {
-      return parseContentRangeTotal(
-        rangeResponse.headers.get('content-range')
-      );
-    }
-    return null;
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    return null;
-  } finally {
-    rangeAbort.cleanup();
   }
 }
 
 /**
- * Estimates OTA update download size via authenticated HEAD (and 1-byte Range
- * fallback) requests against changed bundle/asset URLs only, cached per updateId.
+ * Estimates OTA update download size via authenticated HEAD requests against
+ * changed bundle/asset URLs only, cached per updateId.
  */
 export async function estimateUpdateSize({
   updateId,
