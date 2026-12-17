@@ -1,3 +1,4 @@
+import { Portal } from '@rn-primitives/portal';
 import * as Haptics from 'expo-haptics';
 import {
   Archive,
@@ -19,12 +20,14 @@ import {
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
+  BackHandler,
+  Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   View,
 } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -158,6 +161,15 @@ export function NotesSidebarDrawer({
       }
     });
 
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [open, onClose]);
+
   if (!mounted) return null;
 
   const activeCount = notes.filter((n) => n.status === 'active').length;
@@ -180,16 +192,9 @@ export function NotesSidebarDrawer({
   };
 
   return (
-    <Modal
-      visible={mounted}
-      transparent
-      statusBarTranslucent
-      animationType="none"
-      onRequestClose={onClose}
-    >
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <View className="flex-1 flex-row">
-          {/* Backdrop */}
+    <Portal name="notes-sidebar-drawer">
+      <View style={StyleSheet.absoluteFill} className="flex-row">
+        {/* Backdrop */}
           <Animated.View
             style={[backdropAnimatedStyle, { position: 'absolute', inset: 0 }]}
             className="bg-black/50"
@@ -408,9 +413,8 @@ export function NotesSidebarDrawer({
               </View>
             </Animated.View>
           </GestureDetector>
-        </View>
-      </GestureHandlerRootView>
-    </Modal>
+      </View>
+    </Portal>
   );
 }
 

@@ -6,6 +6,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LabelManagerDialog } from '@/components/notes/label-manager-dialog';
+import { NoteEditorDialog } from '@/components/notes/note-editor-dialog';
 import { NotesFab } from '@/components/notes/notes-fab';
 import { NotesFilterBar } from '@/components/notes/notes-filter-bar';
 import { NotesHeader } from '@/components/notes/notes-header';
@@ -60,7 +61,13 @@ export default function NotesScreen() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [labelManagerOpen, setLabelManagerOpen] = useState(false);
   const [focusCreateLabel, setFocusCreateLabel] = useState(false);
-  const [, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [isEditingNewNote, setIsEditingNewNote] = useState(false);
+
+  const editingNote = useMemo(
+    () => (editingNoteId ? notes.find((n) => n.id === editingNoteId) ?? null : null),
+    [editingNoteId, notes]
+  );
 
   // Deep-link handling from push notifications (/(tabs)/notes?view=invites)
   useEffect(() => {
@@ -161,6 +168,10 @@ export default function NotesScreen() {
           onConfirm: async () => {
             try {
               await leaveSharedNote(note.id);
+              if (editingNoteId === note.id) {
+                setEditingNoteId(null);
+                setIsEditingNewNote(false);
+              }
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             } catch (error) {
               showAlert({
@@ -183,6 +194,10 @@ export default function NotesScreen() {
           destructive: true,
           onConfirm: () => {
             deleteNoteForever(note.id);
+            if (editingNoteId === note.id) {
+              setEditingNoteId(null);
+              setIsEditingNewNote(false);
+            }
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           },
         });
@@ -200,11 +215,15 @@ export default function NotesScreen() {
         destructive: true,
         onConfirm: () => {
           moveNoteToTrash(note.id);
+          if (editingNoteId === note.id) {
+            setEditingNoteId(null);
+            setIsEditingNewNote(false);
+          }
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         },
       });
     },
-    [deleteNoteForever, leaveSharedNote, moveNoteToTrash, showAlert, showConfirm]
+    [deleteNoteForever, editingNoteId, leaveSharedNote, moveNoteToTrash, showAlert, showConfirm]
   );
 
   const handleEmptyTrash = useCallback(() => {
@@ -229,32 +248,60 @@ export default function NotesScreen() {
           ? [quickLabelId]
           : [];
       const created = createNote(mode, {
-        title: mode === 'checklist' ? 'New Checklist' : 'New Note',
+        title: '',
         labelIds: preLabels,
       });
+      setIsEditingNewNote(true);
       setEditingNoteId(created.id);
       if (navView === 'archive' || navView === 'trash' || navView === 'invites') {
         setNavView('all');
       }
-      showAlert({
-        title: 'Created Locally',
-        description:
-          'Your new list was created! Full rich-text & checklist editing arrives next in Step 6.',
-      });
     },
-    [createNote, navView, quickLabelId, showAlert]
+    [createNote, navView, quickLabelId]
   );
 
-  const handleOpenNote = useCallback(
+  const handleOpenNote = useCallback((note: NoteItem) => {
+    setIsEditingNewNote(false);
+    setEditingNoteId(note.id);
+  }, []);
+
+  const handleCloseEditor = useCallback(
+    (closedNoteId: string, wasEmptyNewNote: boolean) => {
+      setEditingNoteId(null);
+      setIsEditingNewNote(false);
+      if (wasEmptyNewNote) {
+        deleteNoteForever(closedNoteId);
+      }
+    },
+    [deleteNoteForever]
+  );
+
+  const handleOpenCollaborators = useCallback(
     (note: NoteItem) => {
-      setEditingNoteId(note.id);
+      if (!canSyncCloud) {
+        openAuthPrompt('collaborate live with other approved users');
+        return;
+      }
       showAlert({
-        title: note.title.trim() || 'Untitled',
-        description:
-          'Full Note Editor (WYSIWYG rich text, drag-to-reorder checklist, colors, labels & collaborators) arrives next in Step 6.',
+        title: 'Collaborators',
+        description: `Live collaborator management for "${note.title.trim() || 'Untitled'}" arrives next in Step 7.`,
       });
     },
-    [showAlert]
+    [canSyncCloud, openAuthPrompt, showAlert]
+  );
+
+  const handleOpenShareCopy = useCallback(
+    (note: NoteItem) => {
+      if (!canSyncCloud) {
+        openAuthPrompt('generate cloud share links and QR codes');
+        return;
+      }
+      showAlert({
+        title: 'Share Copy',
+        description: `Snapshot Share Link, short code, and QR sharing for "${note.title.trim() || 'Untitled'}" arrives in Step 8.`,
+      });
+    },
+    [canSyncCloud, openAuthPrompt, showAlert]
   );
 
   const handleOpenScannerQr = useCallback(() => {
@@ -396,6 +443,20 @@ export default function NotesScreen() {
           onOpenScannerQr={handleOpenScannerQr}
           onOpenBackupTools={handleOpenBackupTools}
           onManualSync={handleManualSync}
+        />
+
+        <NoteEditorDialog
+          note={editingNote}
+          isNewNote={isEditingNewNote}
+          canSyncCloud={canSyncCloud}
+          onClose={handleCloseEditor}
+          onOpenCollaborators={handleOpenCollaborators}
+          onOpenShareCopy={handleOpenShareCopy}
+          onRequestDeleteOrLeave={handleRequestDeleteOrLeave}
+          onOpenLabelManager={() => {
+            setFocusCreateLabel(false);
+            setLabelManagerOpen(true);
+          }}
         />
 
         <LabelManagerDialog
