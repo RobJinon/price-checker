@@ -1,12 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import type { Tabs } from 'expo-router';
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, Pressable, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
+  Easing,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +29,20 @@ const PRIMARY_TAB_SET = new Set<string>(PRIMARY_TAB_NAMES);
 const TRAY_ROW_HEIGHT = 82;
 const TRAY_HEADER_HEIGHT = 28;
 const TRAY_VERTICAL_PADDING = 16;
+
+// Raised Scanner FAB (-mt-5 h-16 inside py-1) protrudes 16px above the navbar top border.
+// Keep a clean 6px air gap between the Scanner FAB top edge and the minimal floating grab bar.
+const SCANNER_FAB_PROTRUSION = 16;
+const BAR_GAP_ABOVE_SCANNER = 6;
+const FLOATING_BAR_BOTTOM_OFFSET = SCANNER_FAB_PROTRUSION + BAR_GAP_ABOVE_SCANNER;
+const FLOATING_OVERLAY_HEIGHT = 54;
+
+// Periodic fade-and-rise hint cadence while collapsed
+const HINT_PEEK_INTERVAL_MS = 8000;
+const HINT_INITIAL_DELAY_MS = 1200;
+const HINT_PEEK_IN_MS = 320;
+const HINT_PEEK_HOLD_MS = 2000;
+const HINT_PEEK_OUT_MS = 320;
 
 function formatBadgeCount(badge: number | string | undefined): string | null {
   if (badge === undefined || badge === null) return null;
@@ -46,18 +64,15 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
   const [isExpanded, setIsExpanded] = useState(false);
   const isExpandedRef = useRef(false);
   const dragStartProgressRef = useRef(0);
+  const hasShownInitialPeekRef = useRef(false);
 
   const rowCount = Math.max(1, Math.ceil(OVERFLOW_TAB_DESTINATIONS.length / 5));
   const trayExpandedHeight = TRAY_HEADER_HEIGHT + rowCount * TRAY_ROW_HEIGHT + TRAY_VERTICAL_PADDING;
   const trayProgress = useSharedValue(0);
+  const hintProgress = useSharedValue(0);
 
   const activeRoute = state.routes[state.index];
   const activeRouteName = activeRoute?.name ?? '';
-
-  const activeOverflowDestination = useMemo(
-    () => OVERFLOW_TAB_DESTINATIONS.find((dest) => dest.routeName === activeRouteName) ?? null,
-    [activeRouteName]
-  );
 
   const primaryCardContrast = getContrastRatio(hexToRgb(colors.primary), hexToRgb(colors.card));
   // Prefer the vibrant primary color for tab icons/labels when clearly legible; fall back to brandText at extremes.
@@ -83,6 +98,63 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
     }
   }, [activeRouteName, setTrayExpanded]);
 
+  const triggerHintPeek = useCallback(() => {
+    if (isExpandedRef.current) return;
+    cancelAnimation(hintProgress);
+    hintProgress.value = withSequence(
+      withTiming(1, { duration: HINT_PEEK_IN_MS, easing: Easing.out(Easing.cubic) }),
+      withDelay(
+        HINT_PEEK_HOLD_MS,
+        withTiming(0, { duration: HINT_PEEK_OUT_MS, easing: Easing.inOut(Easing.cubic) })
+      )
+    );
+  }, [hintProgress]);
+
+  // Periodically animate the "Swipe up for more" hint every 8s while collapsed and app is active
+  useEffect(() => {
+    if (isExpanded) {
+      cancelAnimation(hintProgress);
+      hintProgress.value = withTiming(0, { duration: 150 });
+      return;
+    }
+
+    let isAppActive = AppState.currentState === 'active';
+    let initialTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    if (!hasShownInitialPeekRef.current) {
+      hasShownInitialPeekRef.current = true;
+      initialTimeout = setTimeout(() => {
+        if (isAppActive && !isExpandedRef.current) {
+          triggerHintPeek();
+        }
+      }, HINT_INITIAL_DELAY_MS);
+    }
+
+    const intervalId = setInterval(() => {
+      if (isAppActive && !isExpandedRef.current) {
+        triggerHintPeek();
+      }
+    }, HINT_PEEK_INTERVAL_MS);
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      isAppActive = nextState === 'active';
+      if (!isAppActive) {
+        cancelAnimation(hintProgress);
+        hintProgress.value = 0;
+      }
+    });
+
+    return () => {
+      if (initialTimeout) {
+        clearTimeout(initialTimeout);
+        initialTimeout = null;
+      }
+      clearInterval(intervalId);
+      appStateSub.remove();
+      cancelAnimation(hintProgress);
+    };
+  }, [isExpanded, hintProgress, triggerHintPeek]);
+
   // Collapse on Android hardware back button while expanded
   useEffect(() => {
     if (Platform.OS !== 'android' || !isExpanded) return;
@@ -93,7 +165,7 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
     return () => sub.remove();
   }, [isExpanded, setTrayExpanded]);
 
-  const panGesture = useMemo(
+  const buildSwipePanGesture = useCallback(
     () =>
       Gesture.Pan()
         .runOnJS(true)
@@ -117,10 +189,42 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
     [trayExpandedHeight, trayProgress, setTrayExpanded]
   );
 
+  // Two distinct Gesture.Pan instances so the floating grab bar and solid navbar both swipe cleanly
+  // while the empty transparent area to the left/right of the floating bar stays 100% pass-through.
+  const handlePanGesture = useMemo(
+    () => buildSwipePanGesture().hitSlop({ top: 20, bottom: 4, left: 32, right: 32 }),
+    [buildSwipePanGesture]
+  );
+  const navbarPanGesture = useMemo(() => buildSwipePanGesture(), [buildSwipePanGesture]);
+
   const animatedTrayStyle = useAnimatedStyle(() => ({
     height: interpolate(trayProgress.value, [0, 1], [0, trayExpandedHeight]),
     opacity: interpolate(trayProgress.value, [0, 0.25, 1], [0, 0.4, 1]),
   }));
+
+  const animatedHintLabelStyle = useAnimatedStyle(() => {
+    const collapsedFactor = interpolate(trayProgress.value, [0, 0.15], [1, 0], 'clamp');
+    return {
+      opacity: hintProgress.value * collapsedFactor,
+      transform: [{ translateY: interpolate(hintProgress.value, [0, 1], [6, 0]) }],
+    };
+  });
+
+  const animatedBarLiftStyle = useAnimatedStyle(() => {
+    const collapsedFactor = interpolate(trayProgress.value, [0, 0.15], [1, 0], 'clamp');
+    const peek = hintProgress.value * collapsedFactor;
+    return {
+      transform: [{ translateY: interpolate(peek, [0, 1], [0, -2]) }],
+    };
+  });
+
+  const animatedBarOpacityStyle = useAnimatedStyle(() => {
+    const collapsedFactor = interpolate(trayProgress.value, [0, 0.15], [1, 0], 'clamp');
+    const peek = hintProgress.value * collapsedFactor;
+    return {
+      opacity: interpolate(peek, [0, 1], [0.65, 1]),
+    };
+  });
 
   const primaryRoutes = useMemo(() => {
     const byName = new Map(state.routes.map((route) => [route.name, route]));
@@ -186,59 +290,121 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
 
   const hasActiveListWaiting = Boolean(activeOpenNoteId) && activeRouteName !== 'notes';
 
-  const handleHintText = isExpanded
-    ? 'Swipe down to close'
-    : activeOverflowDestination
-      ? `${activeOverflowDestination.label} • Swipe up for more`
-      : hasActiveListWaiting
-        ? 'Swipe up for more • Active list open'
-        : 'Swipe up for more';
-
   const hasOverflowInviteDot = pendingInvitesCount > 0 && !isExpanded;
   const hasActiveListDot = !hasOverflowInviteDot && hasActiveListWaiting && !isExpanded;
 
   return (
-    <GestureDetector gesture={panGesture}>
+    <View
+      pointerEvents="box-none"
+      style={{
+        marginTop: -FLOATING_OVERLAY_HEIGHT,
+        backgroundColor: 'transparent',
+        zIndex: 20,
+      }}
+    >
+      {/* Transparent floating handle overlay (kept inside real view bounds so Android touches never clip) */}
       <View
+        pointerEvents="box-none"
         style={{
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-          paddingBottom: Math.max(insets.bottom, 6),
+          height: FLOATING_OVERLAY_HEIGHT,
+          paddingBottom: FLOATING_BAR_BOTTOM_OFFSET,
+          justifyContent: 'flex-end',
+          alignItems: 'center',
         }}
-        className="border-t"
       >
-        {/* Stacked & Centered Pull Handle + Clear Bottom Margin Above Raised Scanner FAB */}
-        <Pressable
-          onPress={() => setTrayExpanded(!isExpanded)}
-          accessibilityRole="button"
-          accessibilityLabel={isExpanded ? 'Collapse more features' : 'Expand more features'}
-          hitSlop={{ top: 6, bottom: 6, left: 24, right: 24 }}
-          className="mb-5 w-full items-center justify-center pb-1 pt-2 active:opacity-75"
+        {/* Periodic animated hint label — hidden at rest, peeks every 8s while collapsed */}
+        <Animated.View
+          pointerEvents="none"
+          style={[animatedHintLabelStyle, { marginBottom: -4 }]}
+          className="px-2"
         >
-          <View
-            style={{ backgroundColor: colors.border }}
-            className="mb-1.5 h-1 w-10 rounded-full"
-          />
-          <View className="flex-row items-center justify-center gap-1.5 px-4">
-            <Text
-              style={{ color: colors.mutedForeground }}
-              className="text-[11px] leading-4"
-              numberOfLines={1}
-            >
-              {handleHintText}
-            </Text>
-            {hasOverflowInviteDot ? (
-              <View className="h-2 w-2 rounded-full bg-red-500" />
-            ) : hasActiveListDot ? (
-              <View
-                style={{ backgroundColor: colors.primary }}
-                className="h-2 w-2 rounded-full"
-              />
-            ) : null}
-          </View>
-        </Pressable>
+          <Text
+            style={{
+              color: colors.mutedForeground,
+              textShadowColor: isDark ? 'rgba(0, 0, 0, 0.55)' : 'rgba(255, 255, 255, 0.85)',
+              textShadowOffset: { width: 0, height: 1 },
+              textShadowRadius: 3,
+            }}
+            className="text-[10px] leading-4"
+            numberOfLines={1}
+          >
+            Swipe up for more
+          </Text>
+        </Animated.View>
 
-        {/* Primary 5 Tabs Row */}
+        {/* Minimal frameless floating grab bar (6px above the raised Scanner FAB) */}
+        <GestureDetector gesture={handlePanGesture}>
+          <Pressable
+            onPress={() => setTrayExpanded(!isExpanded)}
+            accessibilityRole="button"
+            accessibilityLabel={isExpanded ? 'Collapse more features' : 'Expand more features'}
+            hitSlop={{ top: 14, bottom: 4, left: 22, right: 22 }}
+            style={{ paddingHorizontal: 10, paddingTop: 9, paddingBottom: 0, overflow: 'visible' }}
+            className="items-center justify-center active:opacity-80"
+          >
+            <Animated.View
+              style={[
+                animatedBarLiftStyle,
+                {
+                  position: 'relative',
+                  width: 36,
+                  height: 4,
+                  overflow: 'visible',
+                },
+              ]}
+            >
+              <Animated.View
+                style={[
+                  animatedBarOpacityStyle,
+                  {
+                    width: 36,
+                    height: 4,
+                    borderRadius: 999,
+                    backgroundColor: colors.mutedForeground,
+                  },
+                ]}
+              />
+              {hasOverflowInviteDot ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -8,
+                    right: -9,
+                    width: 7,
+                    height: 7,
+                    borderRadius: 999,
+                    backgroundColor: '#ef4444',
+                  }}
+                />
+              ) : hasActiveListDot ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -8,
+                    right: -9,
+                    width: 7,
+                    height: 7,
+                    borderRadius: 999,
+                    backgroundColor: colors.primary,
+                  }}
+                />
+              ) : null}
+            </Animated.View>
+          </Pressable>
+        </GestureDetector>
+      </View>
+
+      {/* Original Slim Bottom Navbar + Inline Swipe-Up Overflow Tray */}
+      <GestureDetector gesture={navbarPanGesture}>
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderTopColor: colors.border,
+            paddingBottom: Math.max(insets.bottom, 6),
+          }}
+          className="border-t"
+        >
+          {/* Primary 5 Tabs Row */}
         <View className="flex-row items-end px-1 pb-1">
           {primaryRoutes.map((route) => {
             if (!PRIMARY_TAB_SET.has(route.name)) return null;
@@ -381,7 +547,8 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
             </View>
           </View>
         </Animated.View>
-      </View>
-    </GestureDetector>
+        </View>
+      </GestureDetector>
+    </View>
   );
 }
