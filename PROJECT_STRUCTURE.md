@@ -12,6 +12,8 @@ price-checker/
 ├── components/           # UI primitives, shared form inputs, and feature-scoped UI
 │   ├── ui/               # React Native Reusables design-system primitives
 │   ├── auth/             # Auth modals and OAuth branding
+│   ├── navigation/       # Expandable swipe-up bottom tab bar
+│   ├── notes/            # Lists & Notes workspace, editor, checklists, collab, QR & backup UI
 │   ├── scanner/          # Barcode camera overlays, controls, and scan result dialogs
 │   ├── products/         # Product cards, comparison dialogs, and manual entry forms
 │   ├── stores/           # Store list UI, filters, and vendor CRUD dialogs
@@ -19,11 +21,11 @@ price-checker/
 │   ├── settings/         # Account card, theme customization, app updates, and user management UI
 │   └── updates/          # Global EAS OTA update modal (prompt, progress, restart, error)
 ├── context/              # Global React Context providers (state + side effects)
-├── hooks/                # Reusable stateful React hooks (camera, keyboard, API lookups)
-├── lib/                  # Pure stateless helpers (filtering, pricing, roles, theme, cn)
-├── services/             # External third-party API integrations (Open Food Facts)
+├── hooks/                # Reusable stateful React hooks (camera, keyboard, sync, API lookups)
+├── lib/                  # Pure stateless helpers (filtering, pricing, notes, roles, theme, cn)
+├── services/             # External API, storage, and local persistence/backup wrappers
 ├── utils/                # Infrastructure singletons (Supabase client)
-├── constants/            # Static lookup tables and parsers (product units)
+├── constants/            # Static lookup tables, color presets, tab registry, and parsers
 ├── data/                 # Core TypeScript domain types and legacy seed/mock datasets
 ├── supabase/             # SQL migrations, RLS policies, RPCs, and Edge Functions
 │   └── functions/        # Deno Edge Functions (notification dispatcher)
@@ -52,12 +54,18 @@ app/
 ├── +not-found.tsx              # Fallback 404 route
 ├── auth/
 │   └── callback.tsx            # OAuth redirect landing screen (redirects to /(tabs))
+├── notes/
+│   ├── share/
+│   │   └── [token].tsx         # Deep-link landing route for Snapshot Share links (SHR-XXXXXX)
+│   └── collab/
+│       └── [token].tsx         # Deep-link landing route for Live Collab Invite links (INV-XXXXXX)
 └── (tabs)/
-    ├── _layout.tsx             # 5-tab bottom bar (Cart, Products, Scanner FAB, Stores, Settings)
+    ├── _layout.tsx             # Expandable swipe-up bottom tab bar (5 primary tabs + hidden overflow routes)
     ├── cart.tsx                # Shopping cart screen
     ├── products.tsx            # Tracked products catalog screen
-    ├── index.tsx               # Center tab: live barcode scanner screen
+    ├── index.tsx               # Center tab: live barcode & Lists/Notes QR scanner screen
     ├── stores.tsx              # Stores/vendors directory screen
+    ├── notes.tsx               # Overflow route (href: null): Google Keep-inspired Lists & Notes workspace
     └── settings/
         ├── _layout.tsx         # Nested Stack for Settings sub-pages
         ├── index.tsx           # Account overview, Administration entry, preferences, sign-out
@@ -75,19 +83,22 @@ GestureHandlerRootView
      └─ AlertDialogProvider          # Global showAlert / showConfirm modals
          └─ AuthProvider             # Consumes useAlertDialog
              └─ NotificationsProvider # Consumes useAuth & useAlertDialog (push + Realtime)
-                 └─ ProductsProvider # Consumes useAuth (guards writes & deletes)
-                     └─ CartProvider # Consumes useProducts + renders store/pack picker Dialog
-                         └─ AppUpdateProvider # Consumes useAppTheme + wraps expo-updates lifecycle
-                             ├─ ThemedStatusBar
-                             ├─ Stack ((tabs), auth/callback)
-                             ├─ AuthPromptDialog   # Global guest / pending / banned prompt
-                             ├─ AppUpdateDialog    # Global OTA update prompt, progress & restart modal
-                             └─ PortalHost         # Required by @rn-primitives portals (inherits theme vars())
+                 └─ NotesProvider    # Consumes useAuth & useNotifications (offline-first Lists & Notes + Realtime/Presence)
+                     └─ ProductsProvider # Consumes useAuth (guards writes & deletes)
+                         └─ CartProvider # Consumes useProducts + renders store/pack picker Dialog
+                             └─ AppUpdateProvider # Consumes useAppTheme + wraps expo-updates lifecycle
+                                 ├─ ThemedStatusBar
+                                 ├─ Stack ((tabs), auth/callback, notes/share/[token], notes/collab/[token])
+                                 ├─ AuthPromptDialog   # Global guest / pending / banned prompt
+                                 ├─ AppUpdateDialog    # Global OTA update prompt, progress & restart modal
+                                 └─ PortalHost         # Required by @rn-primitives portals (inherits theme vars())
 ```
 
-### Tab Bar Conventions (`app/(tabs)/_layout.tsx`)
-- Tabs in order: `cart`, `products`, `index` (elevated circular Scanner FAB), `stores`, `settings`.
-- Badges use `options={{ tabBarBadge: count > 0 ? count : undefined }}` (used on `cart` via `useCart().totalItemsCount` and on `settings` via `useNotifications().pendingUsersCount` for managers).
+### Tab Bar Conventions (`app/(tabs)/_layout.tsx` & `components/navigation/expandable-tab-bar.tsx`)
+- Primary 5 tabs in order: `cart`, `products`, `index` (elevated circular Scanner FAB), `stores`, `settings`. All 5 existing tab headers remain untouched.
+- Overflow destinations (starting with `notes` → **Lists & Notes**) are registered in `constants/tab-destinations.ts` and mounted in `app/(tabs)/_layout.tsx` with `options={{ href: null }}`.
+- `ExpandableTabBar` renders a stacked, centered pull handle (`w-10 h-1` bar above `"Swipe up for more"` with `mb-5` clearance above the raised Scanner FAB) and expands via `Gesture.Pan()` + Reanimated v4 into a matching 5-column overflow tray at identical `24px` icon / `11px` label scale with a transparent active background and live `pendingInvitesCount` badge.
+- Primary tab badges use `options={{ tabBarBadge: count > 0 ? count : undefined }}` (`cart` via `useCart().totalItemsCount`, `settings` via `useNotifications().pendingUsersCount` for managers).
 - Screens inside `app/` act as **thin orchestrators**: they own local UI state (search query, selected filter, open dialog state), pull data from contexts/hooks, and delegate rendering to `components/<feature>/`.
 
 ---
@@ -125,6 +136,8 @@ Every feature tab/domain has its own folder and follows a consistent **Screen De
 | Folder | Files | Responsibilities & Reuse Notes |
 | :--- | :--- | :--- |
 | `components/auth/` | `auth-prompt-dialog.tsx`, `google-icon.tsx` | Global modal for guest sign-in, pending-approval refresh, and banned account notices (mounted once in `app/_layout.tsx`). |
+| `components/navigation/` | `expandable-tab-bar.tsx` | Gesture-driven swipe-up bottom tab bar preserving the 5 primary tabs and revealing extensible 5-column overflow destinations from `constants/tab-destinations.ts`. |
+| `components/notes/` | `notes-header.tsx`, `notes-filter-bar.tsx`, `notes-sidebar-drawer.tsx`, `pending-invites-view.tsx`, `note-card.tsx`, `notes-masonry-list.tsx`, `notes-fab.tsx`, `note-editor-dialog.tsx`, `note-rich-text-editor.tsx`, `note-checklist-editor.tsx`, `note-color-picker.tsx`, `note-presence-bar.tsx`, `note-qr-code.tsx`, `collaborators-dialog.tsx`, `label-manager-dialog.tsx`, `share-note-dialog.tsx`, `import-by-code-dialog.tsx`, `shared-note-import-dialog.tsx`, `collab-invite-join-dialog.tsx`, `backup-import-export-dialog.tsx` | Complete Google Keep-inspired Lists & Notes workspace: offline WebView WYSIWYG editor, Keep checklist with 3-line drag grip, List-view `ReanimatedSwipeable` Delete/Leave, sidebar drawer, pending invites inbox, live presence, exact-email & `INV-` collaboration, `SHR-` snapshot sharing, remote code import, SVG QR rendering, and JSON backup tools. `shared-note-import-dialog` and `collab-invite-join-dialog` are reused across Notes, Main Scanner (`app/(tabs)/index.tsx`), and deep-link routes (`app/notes/*`). |
 | `components/scanner/` | `viewfinder-overlay.tsx`, `camera-controls.tsx`, `focus-indicator.tsx`, `exposure-slider.tsx`, `manual-focus-control.tsx`, `scanned-product-dialog.tsx`, `add-product-form.tsx`, `add-vendor-price-form.tsx` | Camera chrome + post-scan dialog. `add-vendor-price-form` is also reused inside `components/products/product-detail-dialog.tsx`. (`exposure-slider` & `manual-focus-control` are standalone modular controls available alongside `hooks/use-camera-focus-exposure.ts`.) |
 | `components/products/` | `product-card.tsx`, `product-detail-dialog.tsx`, `manual-add-product-dialog.tsx`, `product-dialog-header.tsx`, `product-store-prices-section.tsx` | Product catalog list & price comparison UI. `product-dialog-header` and `product-store-prices-section` are shared between `product-detail-dialog` and `scanned-product-dialog`. |
 | `components/stores/` | `stores-header.tsx`, `stores-filter-bar.tsx`, `vendor-card.tsx`, `vendor-form-dialog.tsx`, `delete-vendor-dialog.tsx` | Complete screen decomposition for `app/(tabs)/stores.tsx`. |
@@ -143,7 +156,8 @@ Each context exports `<Domain>Provider` and a strict `use<Domain>()` hook that t
 | `context/theme-context.tsx` | `useAppTheme()` | Persisted `ThemePreferences` (`mode`, `presetId`, `customHex`, `surfaceStyle`) via `AsyncStorage`, NativeWind `setColorScheme()` sync, root `vars()` injection above `PortalHost`, `expo-system-ui` root background sync, dynamic `navTheme`, and resolved hex `colors` (`primary`, `primaryForeground`, `brandText`, surfaces) for JS props. |
 | `context/alert-dialog-context.tsx` | `useAlertDialog()` | Imperative global `showAlert()` and `showConfirm()` dialogs (supports async `onConfirm` with loading spinner). |
 | `context/auth-context.tsx` | `useAuth()` | Supabase Google OAuth (`expo-web-browser` + PKCE + variant redirect URI), session restoration, `get_my_access` RPC check + deleted-user validation, role hierarchy constants (`UserRole`, `ROLE_RANK`, `ROLE_OPTIONS`, `formatRoleLabel`), derived permissions (`isAuthenticated`, `isApproved`, `isBanned`, `canEdit`, `canDeleteProduct`, `canDeleteVendor`, `canManageUsers`), `requireAuth()`, `signInWithGoogle()`, `signOut()`, `handleAccountRevoked()`, `registerBeforeSignOut()`. |
-| `context/notifications-context.tsx` | `useNotifications()` | Push token registration/cleanup for all signed-in non-banned users (`upsert_my_push_token` / `delete_my_push_token`), per-device new-user push alert toggle, live `pendingUsersCount` + Supabase Realtime updates for managers and personal account lifecycle events (`approved`, `role_changed`, `unapproved`, `banned`, `unbanned`, `deleted`), plus notification tap deep-linking. |
+| `context/notifications-context.tsx` | `useNotifications()` | Push token registration/cleanup for all signed-in non-banned users (`upsert_my_push_token` / `delete_my_push_token`), per-device new-user push alert toggle, live `pendingUsersCount` + Supabase Realtime updates for managers, personal account lifecycle events (`approved`, `role_changed`, `unapproved`, `banned`, `unbanned`, `deleted`), `lastNoteInviteEventAt` for incoming list collab invites, plus notification tap deep-linking. |
+| `context/notes-context.tsx` | `useNotes()` | Offline-first Lists & Notes state with 0ms `AsyncStorage` persistence, account-scoped isolation (`guest` vs `userId`), automatic guest→approved-user adoption, 30-day Trash expiration purge, Note/Label CRUD, approved-only Supabase sync/Realtime/Presence delegation (`useNotesSync`), collaboration & share RPC wrappers, and offline JSON backup import. |
 | `context/products-context.tsx` | `useProducts()` | Supabase fetch & CRUD for `vendors` (including logo upload/cleanup via Storage), `products`, and `product_prices`; local state sync; auth & role assertions (`assertAuthenticated`, `canDeleteProduct`, `canDeleteVendor`). |
 | `context/cart-context.tsx` | `useCart()` | In-memory shopping cart (`items`, `selectedVendorId`, qty/weight conversion helpers, pack-size resolution, `totalAmount`, `totalItemsCount`) + global store-picker / pack-option prompt dialog. |
 | `context/app-update-context.tsx` | `useAppUpdate()` | `expo-updates` OTA lifecycle (`useUpdates()`, throttled foreground checks, session dismissal memory, manual check, download progress, themed `reloadAsync()`), plus build/update metadata for Settings and `__DEV__` preview delegation. |
@@ -158,12 +172,12 @@ Strict separation of concerns across supporting folders:
 
 | Folder | What Belongs Here | Current Files |
 | :--- | :--- | :--- |
-| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`, `use-vendor-logo-picker.ts`, `use-app-update-preview.ts` |
-| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `app-update-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts` (`cn`) |
-| `services/` | External HTTP/third-party API & storage wrappers with response normalization and caching | `openFoodFacts.ts` (Open Food Facts v3 lookup + in-memory `Map` cache), `vendor-logo-storage.ts` (Supabase `vendor-logos` Storage upload & best-effort cleanup), `app-update-size.ts` (`u.expo.dev` `assetRequestHeaders` + authenticated `HEAD` OTA asset size estimator + in-memory cache) |
+| `hooks/` | Stateful React hooks encapsulating device APIs, animations, subscriptions, or async lifecycles | `use-keyboard-dialog-offset.ts`, `use-product-lookup.ts`, `use-off-product-image.ts`, `use-barcode-scanner.ts`, `use-camera-focus-exposure.ts`, `use-push-notifications.ts`, `use-vendor-logo-picker.ts`, `use-app-update-preview.ts`, `use-notes-sync.ts` |
+| `lib/` | Pure, stateless TypeScript helpers (no React hooks, no Supabase calls): sorting, filtering, formatting, badge styling, permission checks, theming | `product-pricing.ts`, `user-helpers.ts`, `vendor-helpers.ts`, `notification-helpers.ts`, `app-update-helpers.ts`, `notes-helpers.ts`, `theme.ts`, `theme-helpers.ts`, `utils.ts` (`cn`) |
+| `services/` | External HTTP/third-party API, storage, and local persistence/backup wrappers | `openFoodFacts.ts` (Open Food Facts v3 lookup + in-memory `Map` cache), `vendor-logo-storage.ts` (Supabase `vendor-logos` Storage upload & best-effort cleanup), `app-update-size.ts` (`u.expo.dev` `assetRequestHeaders` + authenticated `HEAD` OTA asset size estimator + in-memory cache), `notes-local-storage.ts` (swappable `AsyncStorage` local store + outbox/tombstones), `notes-backup.ts` (`expo-file-system` v57 `File`/`Paths` + `expo-sharing` + `expo-document-picker` JSON backup export/import) |
 | `utils/` | Core app infrastructure singletons | `supabase.ts` (`supabase` client with `AsyncStorage`, PKCE, and `AppState` token auto-refresh) |
-| `constants/` | Static option lists, enums, lookup maps, and parsers | `product-units.ts` (`PRODUCT_UNITS`, `PRODUCT_UNIT_SECTIONS`, `parseOpenFoodFactsQuantity`), `themes.ts` (`THEME_PRESETS`, `THEME_MODE_OPTIONS`, `SURFACE_STYLE_OPTIONS`, `DEFAULT_THEME_PREFERENCES`) |
-| `data/` | Shared core domain types and legacy mock/seed arrays | `mock-products.ts` (`Product`, `VendorPrice`), `mock-vendors.ts` (`Vendor`, `VendorCategory`, `VENDOR_CATEGORIES`) |
+| `constants/` | Static option lists, enums, lookup maps, and parsers | `product-units.ts` (`PRODUCT_UNITS`, `PRODUCT_UNIT_SECTIONS`, `parseOpenFoodFactsQuantity`), `themes.ts` (`THEME_PRESETS`, `THEME_MODE_OPTIONS`, `SURFACE_STYLE_OPTIONS`, `DEFAULT_THEME_PREFERENCES`), `note-colors.ts` (10 dual-calibrated note color presets), `tab-destinations.ts` (primary + swipe-up overflow tab registry) |
+| `data/` | Shared core domain types and legacy mock/seed arrays | `mock-products.ts` (`Product`, `VendorPrice`), `mock-vendors.ts` (`Vendor`, `VendorCategory`, `VENDOR_CATEGORIES`), `notes-types.ts` (Lists & Notes domain, collaboration, sync outbox, and JSON backup types) |
 
 ---
 
@@ -173,12 +187,14 @@ Backend SQL scripts and Edge Functions live in `supabase/`:
 - `supabase/user_roles_and_approval.sql` — role hierarchy, approval status, and admin user management RPCs
 - `supabase/notifications.sql` — push token storage, unified notification events, Realtime policies, and signup / account-lifecycle / deletion triggers
 - `supabase/vendor_logos.sql` — `public.vendors.logo_url` column + URL format check, public `vendor-logos` Storage bucket (2 MB, JPEG/PNG/WebP), and `storage.objects` RLS policies (`public.is_approved_user()`)
-- `supabase/functions/dispatch-notification/index.ts` — Database Webhook handler sending Gmail SMTP emails (with manager BCC on role/moderation changes) & Expo Push notifications
+- `supabase/notes.sql` — Lists & Notes tables (`user_note_labels`, `user_notes`, `note_collaborators`, `note_shares`, `note_collab_invites`), approved-only RLS with recursion-safe helpers, owner-trash & role-escalation triggers, label-cleanup trigger, `SHR-`/`INV-` token generator, collaboration & share RPCs, `supabase_realtime` registration, `'note_collaborator_invited'` event constraint extension, and safely guarded daily `pg_cron` 30-day trash purge
+- `supabase/functions/dispatch-notification/index.ts` — Database Webhook handler sending Gmail SMTP emails (with manager BCC on role/moderation changes) & Expo Push notifications (including `'note_collaborator_invited'` on Android `'list-invites'` channel)
 
 ### Database Tables & Storage
 - **Catalog:** `public.vendors`, `public.products`, `public.product_prices`
+- **Lists & Notes:** `public.user_note_labels`, `public.user_notes`, `public.note_collaborators`, `public.note_shares` (`SHR-XXXXXX`), `public.note_collab_invites` (`INV-XXXXXX`)
 - **Access Control:** `public.approved_users` (`email`, `role`, `status`, `note`, `updated_at`, `updated_by`) joined against `auth.users` on `lower(email)`.
-- **Notifications:** `public.user_push_tokens` (per-device Expo Push Tokens) and `public.notification_events` (`'new_user_signup'`, `'user_approved'`, `'user_role_changed'`, `'user_unapproved'`, `'user_banned'`, `'user_unbanned'`, `'user_deleted'` events with `previous_role` and `metadata`).
+- **Notifications:** `public.user_push_tokens` (per-device Expo Push Tokens) and `public.notification_events` (`'new_user_signup'`, `'user_approved'`, `'user_role_changed'`, `'user_unapproved'`, `'user_banned'`, `'user_unbanned'`, `'user_deleted'`, `'note_collaborator_invited'` events with `previous_role` and `metadata`).
 - **Storage:** Public `vendor-logos` bucket (`<vendorId>/<timestamp>.<ext>`) for cache-busted store logos and storefront photos.
 
 ### Role & Permission Model
@@ -203,6 +219,10 @@ Backend SQL scripts and Edge Functions live in `supabase/`:
 - `public.is_user_manager()` — RLS helper for approved `owner`/`developer`/`admin` accounts
 - `public.count_pending_users()` — Single source of truth for pending user count (Edge Function + tab badge)
 - `public.upsert_my_push_token(...)`, `public.delete_my_push_token(...)`, `public.set_my_push_enabled(...)` — Per-device push token lifecycle RPCs
+- `public.is_note_owner(...)`, `public.is_accepted_collaborator(...)`, `public.can_edit_shared_note(...)` — Recursion-safe RLS helpers for collaborative Lists & Notes
+- `public.invite_note_collaborator_by_email(...)`, `public.list_my_pending_note_invites()`, `public.respond_to_note_invite(...)`, `public.list_my_note_members()` — Exact-email collaboration invite, pending inbox, accept/decline, and batch member-profile RPCs
+- `public.create_note_share(...)`, `public.get_shared_note(...)`, `public.create_note_collab_invite(...)`, `public.get_note_collab_invite_preview(...)`, `public.accept_note_collab_invite(...)` — Tokenized (`SHR-XXXXXX` / `INV-XXXXXX`) Snapshot Copy and Live Collab Invite RPCs
+- `public.purge_expired_trashed_notes()` & `public.purge_my_expired_trashed_notes()` — 30-day Trash auto-purge RPCs (scheduled daily via `pg_cron` + per-user sync fallback)
 
 ---
 

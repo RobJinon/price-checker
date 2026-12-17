@@ -342,7 +342,7 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
                     </View>
                     <Text
                       style={{ color: tintColor }}
-                      className="mt-1 px-0.5 text-center text-[11px] font-semibold leading-tight"
+                      className="mt-1 px-0.5 text-center text-[11px] leading-tight"
                       numberOfLines={2}
                     >
                       {destination.label}
