@@ -1065,14 +1065,44 @@
       function stripHtmlToLines(html) {
         const tmp = document.createElement('div');
         tmp.innerHTML = html || '';
-        return (tmp.innerText || tmp.textContent || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const BLOCK_TAGS = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'TR', 'PRE']);
+        const lines = [];
+        let current = '';
+
+        function flush() {
+          const trimmed = current.replace(/\u00a0/g, ' ').trim();
+          if (trimmed) lines.push(trimmed);
+          current = '';
+        }
+
+        function walk(node) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const parts = (node.nodeValue || '').split(/\r?\n/);
+            parts.forEach((part, idx) => {
+              if (idx > 0) flush();
+              current += part;
+            });
+            return;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          if (node.tagName === 'BR') {
+            flush();
+            return;
+          }
+          const isBlock = BLOCK_TAGS.has(node.tagName);
+          if (isBlock) flush();
+          for (const child of node.childNodes) walk(child);
+          if (isBlock) flush();
+        }
+
+        for (const child of tmp.childNodes) walk(child);
+        flush();
+        return lines;
       }
 
       function plainTextOfNote(note) {
         if (note.mode === 'checklist') return note.items.map((i) => i.text).join(' ');
-        const tmp = document.createElement('div');
-        tmp.innerHTML = note.textHtml || '';
-        return tmp.textContent || '';
+        return stripHtmlToLines(note.textHtml).join(' ');
       }
 
       function markMutation() {

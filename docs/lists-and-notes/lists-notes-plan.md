@@ -98,7 +98,7 @@ export type PendingNoteInvite = {
 - **Enter** creates & focuses the next unchecked item; **Backspace** on an empty item removes it and focuses the previous item; **+ List item** appends below unchecked items.
 - **Checking an item** moves it into a collapsible **"N Checked items"** section at the bottom with strikethrough; unchecking moves it back up.
 - **Drag-to-Reorder Handle:** A clean **3-horizontal-lines drag grip icon** sits beside each unchecked checkbox (no up/down arrows) for smooth vertical drag-to-reorder + quick menu actions (**Uncheck all** / **Delete checked items**).
-- **Text ↔ Checklist toggle:** Text → Checklist splits non-empty lines into unchecked items; Checklist → Text merges items into text lines (prompting if checked items exist).
+- **Text ↔ Checklist toggle:** Text → Checklist splits every line/block (`<div>`, `<p>`, `<br>`, and embedded `\n` newlines, ignoring empty lines) into its own separate unchecked checklist item while preserving inline text within each line; Checklist → Text merges items into separate text lines (prompting if checked items exist).
 
 ### 3.4 Feed, Search, Grid/List, Swipe-to-Delete, Confirmations, Sidebar Drawer, Archive & Trash
 - **Header:** Mix B [ScreenHeader](../../components/screen-header.tsx) with left hamburger button (carrying a red count badge when invites are pending) + swipe-from-left-edge drawer support, manual Sync button, Grid/List toggle (2-column Masonry vs. single-column List), and Sort popover (`Default`, `Date modified`, `Date created`).
