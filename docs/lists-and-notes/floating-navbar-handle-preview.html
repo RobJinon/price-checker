@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minimal Floating Handle + Interval Hint — Interactive Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Standalone dark studio theme tokens (for viewing in VS Code / browsers outside Antigravity) */
+    :root {
+      color-scheme: dark;
+      --background: #0f1115;
+      --card: #161920;
+      --secondary: #1f242d;
+      --border: #2a303c;
+      --card-border: #2a303c;
+      --foreground: #f3f4f6;
+      --muted-foreground: #9ca3af;
+      --primary: #10b981;
+      --primary-foreground: #ffffff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --code-foreground: #93c5fd;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .phone-shell {
+      --sim-bg: #f8fafc;
+      --sim-card: #ffffff;
+      --sim-secondary: #f1f5f9;
+      --sim-border: #e2e8f0;
+      --sim-fg: #0f172a;
+      --sim-muted: #64748b;
+      --sim-primary: #10b981;
+      --sim-primary-fg: #ffffff;
+      --sim-primary-soft: rgba(16, 185, 129, 0.14);
+      --sim-brand-text: #059669;
+      --sim-note-mint-bg: #d1fae5;
+      --sim-note-mint-bd: #6ee7b7;
+      --sim-note-dusk-bg: #ede9fe;
+      --sim-note-dusk-bd: #c4b5fd;
+      --sim-note-peach-bg: #ffedd5;
+      --sim-note-peach-bd: #fdba74;
+    }
+
+    .phone-shell[data-mode="dark"] {
+      --sim-bg: #0a0a0c;
+      --sim-card: #16161b;
+      --sim-secondary: #1e1e26;
+      --sim-border: #2a2a33;
+      --sim-fg: #f4f4f6;
+      --sim-muted: #9ca3af;
+      --sim-primary: #10b981;
+      --sim-primary-fg: #ffffff;
+      --sim-primary-soft: rgba(16, 185, 129, 0.18);
+      --sim-brand-text: #34d399;
+      --sim-note-mint-bg: #153328;
+      --sim-note-mint-bd: #245c47;
+      --sim-note-dusk-bg: #291f3d;
+      --sim-note-dusk-bd: #4b3870;
+      --sim-note-peach-bg: #3b2615;
+      --sim-note-peach-bd: #6e4522;
+    }
+
+    .phone-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .phone-scroll::-webkit-scrollbar-track { background: transparent; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.3); border-radius: 99px; }
+
+    .inline-tray {
+      overflow: hidden;
+      transition: max-height 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+
+    .hint-label-wrap {
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .hint-label-wrap.is-peeking {
+      opacity: 1;
+      transform: translateY(0px);
+    }
+
+    .floating-bar-pill {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+      opacity: 0.65;
+    }
+    .floating-bar-pill.is-peeking {
+      transform: translateY(-2px);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="mx-auto max-w-6xl space-y-5">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+      <div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+          Navigation Bar • Minimal Floating Bar + Periodic Hint
+        </div>
+        <h1 class="mt-0.5 text-xl font-bold text-[var(--foreground)]">
+          Clean Floating Bar with Animated Interval Hint
+        </h1>
+        <p class="mt-1 text-xs text-[var(--muted-foreground)]">
+          At rest, only the minimal floating bar sits above the raised Scanner FAB. Every interval, <strong>"Swipe up for more"</strong> gently animates in and fades back out — with no tab-name clutter.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 text-xs">
+          <button id="btn-mode-dark" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Dark</button>
+          <button id="btn-mode-light" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Light</button>
+        </div>
+        <button id="btn-toggle-badge" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:opacity-85">
+          Badge State: None
+        </button>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[400px_1fr]">
+      <!-- LEFT: Interactive Phone Simulator -->
+      <div class="mx-auto w-full max-w-[390px]">
+        <div
+          id="phone-shell"
+          class="phone-shell relative flex h-[760px] w-full flex-col overflow-hidden rounded-[36px] border-[6px] border-[#1f242d] shadow-2xl"
+          data-mode="dark"
+          style="background: var(--sim-bg); color: var(--sim-fg);"
+        >
+          <!-- Status Bar -->
+          <div class="z-10 flex shrink-0 items-center justify-between px-6 pb-1.5 pt-3 text-[11px] font-semibold" style="color: var(--sim-muted);">
+            <span>15:02</span>
+            <div class="h-4 w-20 rounded-full bg-black/40"></div>
+            <span>5G • 84%</span>
+          </div>
+
+          <!-- Active Screen Content -->
+          <div id="sim-screen" class="relative flex flex-1 flex-col overflow-hidden"></div>
+
+          <!-- Bottom Navbar -->
+          <div id="sim-navbar-slot" class="relative z-30 shrink-0"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Controls & Interval Preview -->
+      <div class="space-y-4">
+        <!-- Interval Animation Controls -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-[var(--foreground)]">Hint Animation Cadence</h2>
+              <p class="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                Watch the phone on the left — the hint peeks in for ~2.2s, then fades away cleanly to leave just the bar.
+              </p>
+            </div>
+            <span id="peek-status-pill" class="shrink-0 rounded-full bg-[var(--secondary)] px-2.5 py-1 font-mono text-[11px] text-[var(--muted-foreground)]">
+              Resting
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-[var(--muted-foreground)]">Interval:</span>
+            <button data-interval="5000" type="button" class="int-btn rounded-lg border px-2.5 py-1 text-xs font-medium transition">5s (Demo)</button>
+            <button data-interval="8000" type="button" class="int-btn rounded-lg border px-2.5 py-1 text-xs font-medium transition">8s</button>
+            <button data-interval="12000" type="button" class="int-btn rounded-lg border px-2.5 py-1 text-xs font-medium transition">12s</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-[var(--muted-foreground)]">Gap above Scanner:</span>
+            <button data-gap="6" type="button" class="gap-btn rounded-lg border px-2.5 py-1 text-xs font-medium transition">6px</button>
+            <button data-gap="9" type="button" class="gap-btn rounded-lg border px-2.5 py-1 text-xs font-medium transition">9px (Default)</button>
+            <button data-gap="12" type="button" class="gap-btn rounded-lg border px-2.5 py-1 text-xs font-medium transition">12px</button>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button id="btn-trigger-peek" type="button" class="rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-foreground)] transition hover:opacity-90">
+              Replay Hint Animation Now
+            </button>
+            <button id="btn-toggle-expand" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)]">
+              Expand Inline "More Features"
+            </button>
+          </div>
+        </div>
+
+        <!-- Screen Clearance Switcher -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-[var(--foreground)]">Inspect Across Every Screen</h2>
+            <p class="mt-0.5 text-xs text-[var(--muted-foreground)]">
+              Notice how ultra-clean the floating bar looks on every tab when the text is hidden at rest.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button data-preview-tab="notes" type="button" class="tab-jump-btn rounded-xl border px-3 py-1.5 text-xs font-medium transition">Lists &amp; Notes (+ FAB)</button>
+            <button data-preview-tab="index" type="button" class="tab-jump-btn rounded-xl border px-3 py-1.5 text-xs font-medium transition">Scanner</button>
+            <button data-preview-tab="cart" type="button" class="tab-jump-btn rounded-xl border px-3 py-1.5 text-xs font-medium transition">Cart (Total Footer)</button>
+            <button data-preview-tab="products" type="button" class="tab-jump-btn rounded-xl border px-3 py-1.5 text-xs font-medium transition">Products</button>
+          </div>
+        </div>
+
+        <!-- Final Spec Summary -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5 text-xs text-[var(--muted-foreground)]">
+          <h2 class="text-sm font-bold text-[var(--foreground)]">What's Included</h2>
+          <ul class="list-disc pl-4 space-y-1.5">
+            <li><span class="text-[var(--foreground)] font-medium">Original Slim Navbar:</span> Exact original compact 5-tab bar height with the raised circular Scanner FAB (<code class="text-[var(--code-foreground)]">-mt-5</code>).</li>
+            <li><span class="text-[var(--foreground)] font-medium">Minimal Floating Bar Only (At Rest):</span> Just the centered grab bar floating cleanly above the Scanner FAB — no permanent <span class="text-[var(--foreground)]">"Lists &amp; Notes •"</span> tab prefix and no permanent label text.</li>
+            <li><span class="text-[var(--foreground)] font-medium">Animated Interval Hint:</span> On a gentle periodic interval while collapsed, <span class="text-[var(--foreground)]">"Swipe up for more"</span> smoothly fades &amp; slides up above the bar for ~2.2s with a subtle lift, then fades cleanly away. Pauses automatically while the drawer is open.</li>
+            <li><span class="text-[var(--foreground)] font-medium">Existing Inline Drawer Retained:</span> Swiping up (on the bar or navbar) or tapping the bar expands the inline <span class="text-[var(--foreground)]">More Features</span> tray right inside the bottom bar; tapping/swiping down collapses it.</li>
+            <li><span class="text-[var(--foreground)] font-medium">Subtle Status Dot:</span> If there's a pending invite (red dot) or an active list waiting while on another tab (primary dot), a tiny dot sits unobtrusively next to the floating bar.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mode: 'dark',
+      tab: 'notes',
+      expanded: false,
+      badgeState: 'none',
+      intervalMs: 5000,
+      barGapPx: 9,
+      isPeeking: false,
+      peekCycleTimer: null,
+      peekHideTimer: null,
+    };
+
+    function navIconSvg(name, size = 21) {
+      if (name === 'cart') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>`;
+      if (name === 'products') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`;
+      if (name === 'index') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/></svg>`;
+      if (name === 'stores') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>`;
+      if (name === 'settings') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>`;
+    }
+
+    function applyPeekDomState() {
+      const labelEl = document.getElementById('floating-hint-label');
+      const barEl = document.getElementById('floating-bar-pill');
+      const statusEl = document.getElementById('peek-status-pill');
+      const active = state.isPeeking && !state.expanded;
+
+      if (labelEl) labelEl.classList.toggle('is-peeking', active);
+      if (barEl) barEl.classList.toggle('is-peeking', active);
+      if (statusEl) {
+        statusEl.textContent = state.expanded
+          ? 'Expanded'
+          : active
+            ? 'Showing hint'
+            : 'Resting (bar only)';
+        statusEl.style.color = active ? 'var(--primary)' : 'var(--muted-foreground)';
+      }
+    }
+
+    function triggerPeekAnimation() {
+      if (state.expanded) return;
+      if (state.peekHideTimer) clearTimeout(state.peekHideTimer);
+      state.isPeeking = true;
+      applyPeekDomState();
+
+      state.peekHideTimer = setTimeout(() => {
+        state.isPeeking = false;
+        applyPeekDomState();
+      }, 2200);
+    }
+
+    function restartPeekInterval() {
+      if (state.peekCycleTimer) clearInterval(state.peekCycleTimer);
+      state.peekCycleTimer = setInterval(() => {
+        if (!state.expanded) triggerPeekAnimation();
+      }, state.intervalMs);
+    }
+
+    function renderDot() {
+      if (state.expanded) return '';
+      if (state.badgeState === 'invite') {
+        return `<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"></span>`;
+      }
+      if (state.badgeState === 'active-list' && state.tab !== 'notes') {
+        return `<span class="h-1.5 w-1.5 shrink-0 rounded-full" style="background: var(--sim-primary);"></span>`;
+      }
+      return '';
+    }
+
+    function renderScreen() {
+      const el = document.getElementById('sim-screen');
+
+      if (state.tab === 'notes') {
+        el.innerHTML = `
+          <div class="border-b px-4 py-2.5" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sim-brand-text);">Lists &amp; Notes • 6 items</div>
+            <div class="text-base font-bold">All Lists &amp; Notes</div>
+          </div>
+          <div class="phone-scroll flex-1 overflow-y-auto p-3.5 pb-20">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="space-y-2.5">
+                <div class="rounded-2xl border p-3" style="background: var(--sim-note-mint-bg); border-color: var(--sim-note-mint-bd);">
+                  <div class="text-xs font-bold">Weekly Grocery Run</div>
+                  <div class="mt-1.5 space-y-1 text-[11px]">
+                    <div>☐ Dairy &amp; Eggs</div>
+                    <div class="pl-3 opacity-85">☐ Fresh milk 2L</div>
+                    <div class="pl-3 opacity-85">☐ Eggs (12)</div>
+                  </div>
+                </div>
+                <div class="rounded-2xl border p-3" style="background: var(--sim-card); border-color: var(--sim-border);">
+                  <div class="text-xs font-bold">Hardware Parts</div>
+                  <div class="mt-1 text-[11px] opacity-80">- 11-speed chain<br/>- Resin brake pads<br/>- Mineral oil</div>
+                </div>
+                <div class="rounded-2xl border p-3" style="background: var(--sim-note-peach-bg); border-color: var(--sim-note-peach-bd);">
+                  <div class="text-xs font-bold">Crispy Sisig Recipe</div>
+                  <div class="mt-1 text-[11px] opacity-85">Simmer pork mask with bay leaves &amp; peppercorns...</div>
+                </div>
+              </div>
+              <div class="space-y-2.5">
+                <div class="rounded-2xl border p-3" style="background: var(--sim-note-dusk-bg); border-color: var(--sim-note-dusk-bd);">
+                  <div class="text-xs font-bold">Saturday BBQ Prep</div>
+                  <div class="mt-1.5 space-y-1 text-[11px]">
+                    <div>☐ Pork belly 2kg</div>
+                    <div>☐ Charcoal</div>
+                    <div>☐ Ice bags</div>
+                  </div>
+                </div>
+                <div class="rounded-2xl border p-3" style="background: var(--sim-card); border-color: var(--sim-border);">
+                  <div class="text-xs font-bold">Home Restock</div>
+                  <div class="mt-1 text-[11px] opacity-80">Dish soap, laundry detergent, paper towels</div>
+                </div>
+                <div class="rounded-2xl border p-3" style="background: var(--sim-note-mint-bg); border-color: var(--sim-note-mint-bd);">
+                  <div class="text-xs font-bold">Weekend Errands</div>
+                  <div class="mt-1 text-[11px] opacity-80">Pick up parcel, refill water jugs</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="absolute bottom-5 right-4 z-10 flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-bold text-white shadow-lg" style="background: var(--sim-primary);">
+            +
+          </div>
+        `;
+        return;
+      }
+
+      if (state.tab === 'index') {
+        el.innerHTML = `
+          <div class="border-b px-4 py-2.5" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sim-brand-text);">Barcode &amp; QR Scanner</div>
+            <div class="text-base font-bold">Scanner</div>
+          </div>
+          <div class="flex flex-1 flex-col items-center justify-center px-5 pb-16">
+            <div class="flex h-60 w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed" style="border-color: var(--sim-primary); background: var(--sim-secondary);">
+              <div style="color: var(--sim-brand-text);">${navIconSvg('index', 40)}</div>
+              <div class="mt-2 text-xs font-semibold">Live Camera Viewfinder</div>
+              <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">Clean resting bar, hint peeks on interval</div>
+            </div>
+            <div class="mt-4 flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px]" style="background: var(--sim-card); border-color: var(--sim-border); color: var(--sim-muted);">
+              <span>1x</span><span>•</span><span>Flash</span><span>•</span><span>Flip</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.tab === 'cart') {
+        el.innerHTML = `
+          <div class="border-b px-4 py-2.5" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sim-brand-text);">Shopping Cart • 3 units</div>
+            <div class="text-base font-bold">Cart</div>
+          </div>
+          <div class="phone-scroll flex-1 space-y-2.5 overflow-y-auto p-4">
+            <div class="rounded-2xl border p-3 text-xs" style="background: var(--sim-card); border-color: var(--sim-border);">
+              <div class="font-bold">Fresh Milk 2L</div>
+              <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">₱165.00 × 1</div>
+            </div>
+            <div class="rounded-2xl border p-3 text-xs" style="background: var(--sim-card); border-color: var(--sim-border);">
+              <div class="font-bold">Free-range Eggs (12)</div>
+              <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">₱142.00 × 1</div>
+            </div>
+            <div class="rounded-2xl border p-3 text-xs" style="background: var(--sim-card); border-color: var(--sim-border);">
+              <div class="font-bold">Sourdough Loaf</div>
+              <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">₱180.00 × 1</div>
+            </div>
+          </div>
+          <div class="border-t px-4 pb-8 pt-3" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-[11px]" style="color: var(--sim-muted);">Estimated Total (3 units)</div>
+                <div class="font-mono text-xl font-bold" style="color: var(--sim-brand-text);">₱487.00</div>
+              </div>
+              <div class="rounded-full px-3 py-1 text-xs font-semibold" style="background: var(--sim-secondary);">Supermart</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      el.innerHTML = `
+        <div class="border-b px-4 py-2.5" style="background: var(--sim-card); border-color: var(--sim-border);">
+          <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sim-brand-text);">Catalog • 42 items</div>
+          <div class="text-base font-bold">Products</div>
+        </div>
+        <div class="phone-scroll flex-1 space-y-2.5 overflow-y-auto p-3.5 pb-14">
+          ${['Fresh Milk 2L', 'Free-range Eggs (12)', 'Sourdough Loaf', 'Jasmine Rice 5kg', 'Extra Virgin Olive Oil', 'Greek Yogurt 500g']
+            .map(
+              (name, i) => `
+                <div class="flex items-center justify-between rounded-2xl border p-3" style="background: var(--sim-card); border-color: var(--sim-border);">
+                  <div>
+                    <div class="text-xs font-bold">${name}</div>
+                    <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">Tracked across 4 stores</div>
+                  </div>
+                  <div class="font-mono text-xs font-bold" style="color: var(--sim-brand-text);">₱${(95 + i * 48).toFixed(2)}</div>
+                </div>
+              `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    function renderNavbar() {
+      const slot = document.getElementById('sim-navbar-slot');
+      const items = [
+        { id: 'cart', label: 'Cart', badge: 3 },
+        { id: 'products', label: 'Products' },
+        { id: 'index', label: 'Scanner', fab: true },
+        { id: 'stores', label: 'Stores' },
+        { id: 'settings', label: 'Settings' },
+      ];
+
+      const isNotesFocused = state.tab === 'notes';
+      const notesTint = isNotesFocused ? 'var(--sim-primary)' : 'var(--sim-muted)';
+
+      const primaryRow = `
+        <div class="flex items-end px-1 pb-2 pt-1">
+          ${items
+            .map((it) => {
+              const focused = state.tab === it.id;
+              const tint = focused ? 'var(--sim-primary)' : 'var(--sim-muted)';
+              if (it.fab) {
+                return `
+                  <button type="button" data-go-tab="${it.id}" class="flex flex-1 flex-col items-center justify-end active:opacity-75">
+                    <div class="-mt-5 flex h-16 w-16 items-center justify-center rounded-full border-4 shadow-lg" style="border-color: var(--sim-card); background: ${focused ? 'var(--sim-primary)' : 'var(--sim-secondary)'}; color: ${focused ? '#fff' : 'var(--sim-muted)'};">
+                      ${navIconSvg('index', 30)}
+                    </div>
+                    <span class="mt-1 text-[10px] font-semibold" style="color: ${tint};">${it.label}</span>
+                  </button>
+                `;
+              }
+              return `
+                <button type="button" data-go-tab="${it.id}" class="flex flex-1 flex-col items-center justify-end py-0.5 active:opacity-75">
+                  <div class="relative" style="color: ${tint};">
+                    ${navIconSvg(it.id, 21)}
+                    ${
+                      it.badge
+                        ? `<span class="absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">${it.badge}</span>`
+                        : ''
+                    }
+                  </div>
+                  <span class="mt-1 text-[10px] font-semibold" style="color: ${tint};">${it.label}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+
+      const inlineTrayHtml = `
+        <div
+          class="inline-tray"
+          style="
+            max-height: ${state.expanded ? '130px' : '0px'};
+            opacity: ${state.expanded ? '1' : '0'};
+            border-top: ${state.expanded ? '1px solid var(--sim-border)' : '0px solid transparent'};
+          "
+        >
+          <div class="px-1 pb-2.5 pt-2.5">
+            <div class="mb-1.5 flex items-center justify-between px-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--sim-muted);">More Features</span>
+              <span class="text-[10px]" style="color: var(--sim-muted);">Swipe down to close</span>
+            </div>
+            <div class="flex items-start">
+              <button type="button" data-go-tab="notes" class="flex w-[20%] flex-col items-center justify-center py-1.5 active:opacity-75">
+                <div class="relative" style="color: ${notesTint};">
+                  ${navIconSvg('notes', 22)}
+                  ${
+                    state.badgeState === 'invite'
+                      ? `<span class="absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">1</span>`
+                      : state.badgeState === 'active-list' && !isNotesFocused
+                        ? `<span class="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full border-2" style="background: var(--sim-primary); border-color: var(--sim-card);"></span>`
+                        : ''
+                  }
+                </div>
+                <span class="mt-1 text-center text-[10px] leading-tight" style="color: ${notesTint};">Lists &amp; Notes</span>
+                ${
+                  state.badgeState === 'active-list' && !isNotesFocused
+                    ? `<span class="mt-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">Open</span>`
+                    : ''
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      slot.innerHTML = `
+        <div id="navbar-swipe-surface" class="relative border-t" style="background: var(--sim-card); border-color: var(--sim-border);">
+          <div class="pointer-events-none absolute inset-x-0 flex flex-col items-center" style="bottom: 100%; margin-bottom: ${16 + state.barGapPx}px;">
+            <div id="floating-hint-label" class="hint-label-wrap mb-1 px-2 leading-none">
+              <span class="text-[10px] font-medium leading-none" style="color: var(--sim-muted); text-shadow: 0 1px 4px rgba(0,0,0,0.35);">
+                Swipe up for more
+              </span>
+            </div>
+            <button
+              id="nav-handle-btn"
+              type="button"
+              class="pointer-events-auto flex items-center gap-1.5 px-4 py-0 transition active:opacity-75"
+              title="Swipe up or tap for More Features"
+            >
+              <div id="floating-bar-pill" class="floating-bar-pill h-1 w-9 rounded-full shadow-sm" style="background: var(--sim-muted);"></div>
+              ${renderDot()}
+            </button>
+          </div>
+
+          ${primaryRow}
+          ${inlineTrayHtml}
+        </div>
+      `;
+
+      document.getElementById('nav-handle-btn').addEventListener('click', () => {
+        state.expanded = !state.expanded;
+        if (state.expanded) state.isPeeking = false;
+        renderAll();
+      });
+
+      const surface = document.getElementById('navbar-swipe-surface');
+      let startY = null;
+      surface.addEventListener('pointerdown', (e) => { startY = e.clientY; });
+      surface.addEventListener('pointerup', (e) => {
+        if (startY === null) return;
+        const dy = e.clientY - startY;
+        startY = null;
+        if (dy < -18 && !state.expanded) {
+          state.expanded = true;
+          state.isPeeking = false;
+          renderAll();
+        } else if (dy > 18 && state.expanded) {
+          state.expanded = false;
+          renderAll();
+        }
+      });
+
+      slot.querySelectorAll('[data-go-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.tab = btn.getAttribute('data-go-tab');
+          state.expanded = false;
+          renderAll();
+        });
+      });
+
+      applyPeekDomState();
+    }
+
+    function renderControls() {
+      document.getElementById('phone-shell').setAttribute('data-mode', state.mode);
+      const setToggle = (id, active) => {
+        const el = document.getElementById(id);
+        el.style.background = active ? 'var(--primary)' : 'transparent';
+        el.style.color = active ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      };
+      setToggle('btn-mode-dark', state.mode === 'dark');
+      setToggle('btn-mode-light', state.mode === 'light');
+
+      const badgeLabel = {
+        none: 'None',
+        'active-list': 'Active List',
+        invite: 'Pending Invite',
+      }[state.badgeState];
+      document.getElementById('btn-toggle-badge').textContent = `Badge State: ${badgeLabel}`;
+
+      document.querySelectorAll('.int-btn').forEach((btn) => {
+        const active = Number(btn.getAttribute('data-interval')) === state.intervalMs;
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.background = active ? 'var(--primary)' : 'var(--secondary)';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+
+      document.querySelectorAll('.gap-btn').forEach((btn) => {
+        const active = Number(btn.getAttribute('data-gap')) === state.barGapPx;
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.background = active ? 'var(--primary)' : 'var(--secondary)';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+
+      document.querySelectorAll('.tab-jump-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-preview-tab') === state.tab;
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.background = active ? 'var(--primary)' : 'var(--secondary)';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      });
+
+      document.getElementById('btn-toggle-expand').textContent = state.expanded
+        ? 'Collapse Inline "More Features"'
+        : 'Expand Inline "More Features"';
+    }
+
+    function renderAll() {
+      renderControls();
+      renderScreen();
+      renderNavbar();
+    }
+
+    document.getElementById('btn-mode-dark').addEventListener('click', () => { state.mode = 'dark'; renderAll(); });
+    document.getElementById('btn-mode-light').addEventListener('click', () => { state.mode = 'light'; renderAll(); });
+    document.getElementById('btn-toggle-badge').addEventListener('click', () => {
+      const order = ['none', 'active-list', 'invite'];
+      state.badgeState = order[(order.indexOf(state.badgeState) + 1) % order.length];
+      renderAll();
+    });
+    document.getElementById('btn-trigger-peek').addEventListener('click', () => {
+      if (state.expanded) {
+        state.expanded = false;
+        renderAll();
+      }
+      triggerPeekAnimation();
+    });
+    document.getElementById('btn-toggle-expand').addEventListener('click', () => {
+      state.expanded = !state.expanded;
+      if (state.expanded) state.isPeeking = false;
+      renderAll();
+    });
+
+    document.querySelectorAll('.int-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.intervalMs = Number(btn.getAttribute('data-interval'));
+        restartPeekInterval();
+        renderControls();
+        triggerPeekAnimation();
+      });
+    });
+
+    document.querySelectorAll('.gap-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.barGapPx = Number(btn.getAttribute('data-gap'));
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.tab-jump-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tab = btn.getAttribute('data-preview-tab');
+        state.expanded = false;
+        renderAll();
+      });
+    });
+
+    renderAll();
+    setTimeout(triggerPeekAnimation, 900);
+    restartPeekInterval();
+  </script>
+</body>
+</html>
