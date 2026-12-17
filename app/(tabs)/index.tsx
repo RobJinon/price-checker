@@ -1,6 +1,6 @@
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { type Href, useFocusEffect, useRouter } from 'expo-router';
 import { ScanBarcode } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import {
@@ -19,6 +19,8 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleIcon } from '@/components/auth/google-icon';
+import { CollabInviteJoinDialog } from '@/components/notes/collab-invite-join-dialog';
+import { SharedNoteImportDialog } from '@/components/notes/shared-note-import-dialog';
 import { CameraControls } from '@/components/scanner/camera-controls';
 import { FocusIndicator } from '@/components/scanner/focus-indicator';
 import {
@@ -32,6 +34,8 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/context/auth-context';
 import { useProducts } from '@/context/products-context';
+import { ParsedNotesLink } from '@/data/notes-types';
+import { parseListsNotesLinkOrCode } from '@/lib/notes-helpers';
 
 const ZOOM_LEVELS = [
   { label: '1.5x', value: 0.2 },
@@ -57,6 +61,7 @@ export default function ScannerScreen() {
   );
   const [scanBoxLayout, setScanBoxLayout] = useState<LayoutRectangle | null>(null);
   const [scannedDetails, setScannedDetails] = useState<ScannedDetails | null>(null);
+  const [scannedNotesLink, setScannedNotesLink] = useState<ParsedNotesLink>(null);
 
   const flipOpacity = useSharedValue(1);
   const flipScale = useSharedValue(1);
@@ -123,6 +128,14 @@ export default function ScannerScreen() {
         barcodeCenterY <= scanBoxLayout.y + scanBoxLayout.height;
 
       if (!isInsideBox) return;
+    }
+
+    // Intercept Lists & Notes Share Copy & Live Collab Invite QRs before product lookup
+    const parsedNotesLink = parseListsNotesLinkOrCode(result.data);
+    if (parsedNotesLink) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setScannedNotesLink(parsedNotesLink);
+      return;
     }
 
     const matchedProduct = findProductByBarcode(result.data);
@@ -244,7 +257,9 @@ export default function ScannerScreen() {
                   'datamatrix',
                 ],
               }}
-              onBarcodeScanned={scannedDetails ? undefined : handleBarcodeScanned}
+              onBarcodeScanned={
+                scannedDetails || scannedNotesLink ? undefined : handleBarcodeScanned
+              }
             />
           </Animated.View>
         )}
@@ -272,6 +287,32 @@ export default function ScannerScreen() {
         onProductCreated={(product) =>
           setScannedDetails((prev) => (prev ? { ...prev, product } : null))
         }
+      />
+
+      <SharedNoteImportDialog
+        token={scannedNotesLink?.kind === 'share' ? scannedNotesLink.token : null}
+        sourceLabel="Main Scanner QR"
+        onClose={() => setScannedNotesLink(null)}
+        onImported={(note) => {
+          setScannedNotesLink(null);
+          router.push({
+            pathname: '/(tabs)/notes',
+            params: { noteId: note.id },
+          } as unknown as Href);
+        }}
+      />
+
+      <CollabInviteJoinDialog
+        token={scannedNotesLink?.kind === 'collab' ? scannedNotesLink.token : null}
+        sourceLabel="Main Scanner QR"
+        onClose={() => setScannedNotesLink(null)}
+        onJoined={(noteId) => {
+          setScannedNotesLink(null);
+          router.push({
+            pathname: '/(tabs)/notes',
+            params: { view: 'shared', noteId },
+          } as unknown as Href);
+        }}
       />
     </SafeAreaView>
   );

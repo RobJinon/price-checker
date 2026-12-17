@@ -5,7 +5,10 @@ import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BackupImportExportDialog } from '@/components/notes/backup-import-export-dialog';
+import { CollabInviteJoinDialog } from '@/components/notes/collab-invite-join-dialog';
 import { CollaboratorsDialog } from '@/components/notes/collaborators-dialog';
+import { ImportByCodeDialog } from '@/components/notes/import-by-code-dialog';
 import { LabelManagerDialog } from '@/components/notes/label-manager-dialog';
 import { NoteEditorDialog } from '@/components/notes/note-editor-dialog';
 import { NotePresenceBar } from '@/components/notes/note-presence-bar';
@@ -15,10 +18,12 @@ import { NotesHeader } from '@/components/notes/notes-header';
 import { NotesMasonryList } from '@/components/notes/notes-masonry-list';
 import { NotesSidebarDrawer } from '@/components/notes/notes-sidebar-drawer';
 import { PendingInvitesView } from '@/components/notes/pending-invites-view';
+import { ShareNoteDialog } from '@/components/notes/share-note-dialog';
+import { SharedNoteImportDialog } from '@/components/notes/shared-note-import-dialog';
 import { useAlertDialog } from '@/context/alert-dialog-context';
 import { useAuth } from '@/context/auth-context';
 import { useNotes } from '@/context/notes-context';
-import { NoteItem, NoteMode, NotesNavView } from '@/data/notes-types';
+import { NoteItem, NoteMode, NotesNavView, ParsedNotesLink } from '@/data/notes-types';
 import {
   filterNotes,
   isNoteCollaborative,
@@ -66,6 +71,10 @@ export default function NotesScreen() {
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [isEditingNewNote, setIsEditingNewNote] = useState(false);
   const [collaboratorsNoteId, setCollaboratorsNoteId] = useState<string | null>(null);
+  const [shareNoteId, setShareNoteId] = useState<string | null>(null);
+  const [importByCodeOpen, setImportByCodeOpen] = useState(false);
+  const [backupDialogOpen, setBackupDialogOpen] = useState(false);
+  const [pendingCodeLink, setPendingCodeLink] = useState<ParsedNotesLink>(null);
 
   const editingNote = useMemo(
     () => (editingNoteId ? notes.find((n) => n.id === editingNoteId) ?? null : null),
@@ -75,6 +84,11 @@ export default function NotesScreen() {
   const collaboratorsNote = useMemo(
     () => (collaboratorsNoteId ? notes.find((n) => n.id === collaboratorsNoteId) ?? null : null),
     [collaboratorsNoteId, notes]
+  );
+
+  const shareNote = useMemo(
+    () => (shareNoteId ? notes.find((n) => n.id === shareNoteId) ?? null : null),
+    [shareNoteId, notes]
   );
 
   // Deep-link handling from push notifications (/(tabs)/notes?view=invites)
@@ -295,37 +309,21 @@ export default function NotesScreen() {
     [canSyncCloud, openAuthPrompt]
   );
 
-  const handleOpenShareCopy = useCallback(
-    (note: NoteItem) => {
-      if (!canSyncCloud) {
-        openAuthPrompt('generate cloud share links and QR codes');
-        return;
-      }
-      showAlert({
-        title: 'Share Copy',
-        description: `Snapshot Share Link, short code, and QR sharing for "${note.title.trim() || 'Untitled'}" arrives in Step 8.`,
-      });
-    },
-    [canSyncCloud, openAuthPrompt, showAlert]
-  );
+  const handleOpenShareCopy = useCallback((note: NoteItem) => {
+    setShareNoteId(note.id);
+  }, []);
 
   const handleOpenScannerQr = useCallback(() => {
     router.push('/(tabs)');
   }, [router]);
 
   const handleOpenImportByCode = useCallback(() => {
-    showAlert({
-      title: 'Import / Join by Link or Code',
-      description: 'Remote link and short-code import dialog arrives in Step 8.',
-    });
-  }, [showAlert]);
+    setImportByCodeOpen(true);
+  }, []);
 
   const handleOpenBackupTools = useCallback(() => {
-    showAlert({
-      title: 'Export & Import Backup',
-      description: 'Portable JSON backup export & import tools arrive in Step 8.',
-    });
-  }, [showAlert]);
+    setBackupDialogOpen(true);
+  }, []);
 
   // Swipe from left edge to open Google Keep-style sidebar drawer
   const leftEdgeSwipeGesture = useMemo(
@@ -482,6 +480,49 @@ export default function NotesScreen() {
               setIsEditingNewNote(false);
             }
           }}
+        />
+
+        <ShareNoteDialog
+          note={shareNote}
+          open={Boolean(shareNote)}
+          onClose={() => setShareNoteId(null)}
+        />
+
+        <ImportByCodeDialog
+          open={importByCodeOpen}
+          onClose={() => setImportByCodeOpen(false)}
+          onResolved={(parsed) => setPendingCodeLink(parsed)}
+        />
+
+        <SharedNoteImportDialog
+          token={pendingCodeLink?.kind === 'share' ? pendingCodeLink.token : null}
+          sourceLabel="Link / Code"
+          onClose={() => setPendingCodeLink(null)}
+          onImported={(imported) => {
+            setPendingCodeLink(null);
+            setNavView('all');
+            setQuickLabelId('all');
+            setIsEditingNewNote(false);
+            setEditingNoteId(imported.id);
+          }}
+        />
+
+        <CollabInviteJoinDialog
+          token={pendingCodeLink?.kind === 'collab' ? pendingCodeLink.token : null}
+          sourceLabel="Link / Code"
+          onClose={() => setPendingCodeLink(null)}
+          onJoined={(joinedNoteId) => {
+            setPendingCodeLink(null);
+            setNavView('shared');
+            setQuickLabelId('all');
+            setIsEditingNewNote(false);
+            setEditingNoteId(joinedNoteId);
+          }}
+        />
+
+        <BackupImportExportDialog
+          open={backupDialogOpen}
+          onClose={() => setBackupDialogOpen(false)}
         />
 
         <LabelManagerDialog
