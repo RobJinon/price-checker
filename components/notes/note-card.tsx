@@ -217,7 +217,11 @@ export function NoteCard({
             ) : null}
 
             {visibleUnchecked.map((item) => (
-              <View key={item.id} className="flex-row items-start gap-2">
+              <View
+                key={item.id}
+                style={{ paddingLeft: (item.indent ?? 0) === 1 ? 16 : 0 }}
+                className="flex-row items-start gap-2"
+              >
                 <Pressable
                   disabled={!editable}
                   onPress={(e) => {

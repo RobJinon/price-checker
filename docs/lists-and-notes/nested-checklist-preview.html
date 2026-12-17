@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nested Checklists — Interactive Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Standalone dark studio theme tokens (for viewing in VS Code / browsers outside Antigravity) */
+    :root {
+      color-scheme: dark;
+      --background: #0f1115;
+      --card: #161920;
+      --secondary: #1f242d;
+      --border: #2a303c;
+      --card-border: #2a303c;
+      --foreground: #f3f4f6;
+      --muted-foreground: #9ca3af;
+      --primary: #10b981;
+      --primary-foreground: #ffffff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --code-foreground: #93c5fd;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .phone-shell {
+      --sim-bg: #f8fafc;
+      --sim-card: #ffffff;
+      --sim-secondary: #f1f5f9;
+      --sim-border: #e2e8f0;
+      --sim-fg: #0f172a;
+      --sim-muted: #64748b;
+      --sim-primary: #10b981;
+      --sim-primary-fg: #ffffff;
+      --sim-primary-soft: rgba(16, 185, 129, 0.14);
+      --sim-brand-text: #059669;
+      --sim-note-bg: #d1fae5;
+      --sim-note-bd: #6ee7b7;
+    }
+
+    .phone-shell[data-mode="dark"] {
+      --sim-bg: #0a0a0c;
+      --sim-card: #16161b;
+      --sim-secondary: #1e1e26;
+      --sim-border: #2a2a33;
+      --sim-fg: #f4f4f6;
+      --sim-muted: #9ca3af;
+      --sim-primary: #10b981;
+      --sim-primary-fg: #ffffff;
+      --sim-primary-soft: rgba(16, 185, 129, 0.18);
+      --sim-brand-text: #34d399;
+      --sim-note-bg: #153328;
+      --sim-note-bd: #245c47;
+    }
+
+    .phone-scroll::-webkit-scrollbar,
+    .thin-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .phone-scroll::-webkit-scrollbar-track,
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .phone-scroll::-webkit-scrollbar-thumb,
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(128, 128, 128, 0.3);
+      border-radius: 99px;
+    }
+
+    .drag-handle {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .checklist-row {
+      transition: padding-left 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .checklist-row.is-dragging {
+      position: relative;
+      z-index: 30;
+      transition: padding-left 0.12s ease;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+    }
+    .checklist-row.is-dragging-child {
+      position: relative;
+      z-index: 29;
+      transition: padding-left 0.12s ease;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="mx-auto max-w-6xl space-y-5">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+      <div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+          Lists &amp; Notes • Nested Checklists Preview
+        </div>
+        <h1 class="mt-0.5 text-xl font-bold text-[var(--foreground)]">
+          Google Keep-Style Nested Checklists
+        </h1>
+        <p class="mt-1 text-xs text-[var(--muted-foreground)]">
+          Grab any item's <strong>≡</strong> handle: drag <strong>right / left</strong> to nest or unindent under the item above, or drag <strong>up / down</strong> to move a parent together with all its children.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 text-xs">
+          <button id="btn-mode-dark" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Dark</button>
+          <button id="btn-mode-light" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Light</button>
+        </div>
+        <div class="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 text-xs">
+          <button id="btn-view-editor" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Editor</button>
+          <button id="btn-view-card" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Note Card</button>
+          <button id="btn-view-text" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Text Mode</button>
+        </div>
+        <button id="btn-reset" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:opacity-85">
+          Reset List
+        </button>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[400px_1fr]">
+      <!-- LEFT: Interactive Phone Simulator -->
+      <div class="mx-auto w-full max-w-[390px]">
+        <div
+          id="phone-shell"
+          class="phone-shell relative flex h-[760px] w-full flex-col overflow-hidden rounded-[36px] border-[6px] border-[#1f242d] shadow-2xl"
+          data-mode="dark"
+          style="background: var(--sim-note-bg); color: var(--sim-fg);"
+        >
+          <!-- Status Bar -->
+          <div class="flex shrink-0 items-center justify-between px-6 pb-1.5 pt-3 text-[11px] font-semibold" style="color: var(--sim-muted);">
+            <span>14:09</span>
+            <div class="h-4 w-20 rounded-full bg-black/40"></div>
+            <span>5G • 89%</span>
+          </div>
+
+          <!-- Active Phone Content -->
+          <div id="sim-body" class="flex flex-1 flex-col overflow-hidden"></div>
+
+          <!-- Drag Status Floating Pill -->
+          <div id="drag-status-slot" class="pointer-events-none absolute inset-x-0 top-12 z-40 flex justify-center px-4"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Interactive Demos & Rules -->
+      <div class="space-y-4">
+        <!-- Quick Try-It Buttons -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-[var(--foreground)]">Interactive Gestures to Try</h2>
+            <p class="mt-0.5 text-xs text-[var(--muted-foreground)]">
+              Drag the <strong>≡</strong> handles directly inside the phone on the left, or click a demo action below to see each rule in motion.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button id="demo-indent" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <div class="text-xs font-semibold text-[var(--foreground)]">→ Nest an Item Right</div>
+              <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Indents "Sourdough loaf" under the section above it.</div>
+            </button>
+
+            <button id="demo-move-parent" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <div class="text-xs font-semibold text-[var(--foreground)]">↕ Move Parent + Children</div>
+              <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Moves "Dairy &amp; Eggs" (plus its 2 nested items) to the bottom together.</div>
+            </button>
+
+            <button id="demo-check-parent" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <div class="text-xs font-semibold text-[var(--foreground)]">☑ Check Parent Group</div>
+              <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Checks "Produce" and cascades to its nested sub-items together.</div>
+            </button>
+
+            <button id="demo-roundtrip" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <div class="text-xs font-semibold text-[var(--foreground)]">⇄ Preview Text Mode Export</div>
+              <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Shows how nested items convert to 2-space indented bullets and back.</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Behavior Specification -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <h2 class="text-sm font-bold text-[var(--foreground)]">Exact Google Keep Behavior Rules</h2>
+
+          <div class="space-y-2 text-xs text-[var(--muted-foreground)]">
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">1. Horizontal Drag to Nest / Unindent</div>
+              <ul class="list-disc pl-4 space-y-1">
+                <li>Drag an item's <span class="text-[var(--foreground)] font-medium">≡</span> handle <span class="text-[var(--foreground)]">right (&ge; 28px)</span> to nest it (<code class="text-[var(--code-foreground)]">indent: 1</code>) under the top-level item above it.</li>
+                <li>Drag <span class="text-[var(--foreground)]">left (&le; -28px)</span> to promote it back to top-level (<code class="text-[var(--code-foreground)]">indent: 0</code>).</li>
+                <li><span class="text-[var(--foreground)]">Guards:</span> Row 0 can never be nested; a parent that currently has children cannot be nested a second level deep (1-level hierarchy, matching Google Keep).</li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">2. Vertical Drag — Parent &amp; Children Move Together</div>
+              <ul class="list-disc pl-4 space-y-1">
+                <li>Dragging a <span class="text-[var(--foreground)] font-medium">parent item</span> automatically <span class="text-[var(--foreground)]">hides its nested children while dragging</span> (showing a compact <code class="text-[var(--code-foreground)]">+N nested</code> badge on the lifted row) so it glides cleanly as a single row, then restores all children right beneath it on drop.</li>
+                <li>Dragging a <span class="text-[var(--foreground)] font-medium">child item</span> moves just that sub-item — you can re-home it under a different parent, or drag it to Row 0 where it auto-unindents.</li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">3. Checking, Keyboard &amp; Zero-Migration Sync</div>
+              <ul class="list-disc pl-4 space-y-1">
+                <li>Checking/unchecking a <span class="text-[var(--foreground)]">parent</span> cascades to its nested children together; checking a single <span class="text-[var(--foreground)]">child</span> checks only that child (unchecking puts it right back under its parent).</li>
+                <li>Pressing <span class="text-[var(--foreground)]">Enter</span> on a child inserts another nested sibling; <span class="text-[var(--foreground)]">Backspace</span> on an empty child unindents first; deleting a parent promotes its children instead of wiping them.</li>
+                <li><code class="text-[var(--code-foreground)]">ChecklistItem.indent?: 0 | 1</code> is <span class="text-[var(--foreground)]">already in the schema &amp; Supabase sync</span> — zero SQL migrations needed!</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Event Log -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Live Drag &amp; Nesting Log</h2>
+            <span id="log-count" class="text-xs text-[var(--muted-foreground)]">Ready</span>
+          </div>
+          <div id="event-log" class="thin-scroll mt-2 max-h-24 space-y-1 overflow-y-auto font-mono text-xs text-[var(--muted-foreground)]">
+            <div>Grab any ≡ handle in the phone simulator to drag right/left or up/down.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function makeInitialItems() {
+      return [
+        { id: 'p-dairy', text: 'Dairy & Eggs', checked: false, indent: 0 },
+        { id: 'c-milk', text: 'Fresh milk 2L', checked: false, indent: 1 },
+        { id: 'c-eggs', text: 'Free-range eggs (12)', checked: false, indent: 1 },
+        { id: 'p-produce', text: 'Produce', checked: false, indent: 0 },
+        { id: 'c-bananas', text: 'Bananas 1kg', checked: false, indent: 1 },
+        { id: 'c-calamansi', text: 'Calamansi 500g', checked: false, indent: 1 },
+        { id: 'p-bread', text: 'Sourdough loaf', checked: false, indent: 0 },
+        { id: 'p-coffee', text: 'Coffee beans (medium roast)', checked: false, indent: 0 },
+        { id: 'c-butter', text: 'Unsalted butter', checked: true, indent: 1 },
+      ];
+    }
+
+    const state = {
+      mode: 'dark',
+      view: 'editor',
+      items: makeInitialItems(),
+      checkedCollapsed: false,
+      drag: null,
+      logs: [],
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function logEvent(msg) {
+      const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      state.logs.unshift(`[${t}] ${msg}`);
+      if (state.logs.length > 25) state.logs.pop();
+      document.getElementById('log-count').textContent = `${state.logs.length} event${state.logs.length === 1 ? '' : 's'}`;
+      document.getElementById('event-log').innerHTML = state.logs
+        .map((line) => `<div class="truncate">${escapeHtml(line)}</div>`)
+        .join('');
+    }
+
+    function partition(items) {
+      const unchecked = items.filter((i) => !i.checked);
+      const checked = items.filter((i) => i.checked);
+      return { unchecked, checked };
+    }
+
+    function getGroupIndicesInList(list, index) {
+      const item = list[index];
+      if (!item) return [index];
+      const indices = [index];
+      if ((item.indent || 0) === 0) {
+        let j = index + 1;
+        while (j < list.length && (list[j].indent || 0) === 1) {
+          indices.push(j);
+          j += 1;
+        }
+      }
+      return indices;
+    }
+
+    function hasChildrenInUnchecked(unchecked, index) {
+      return (unchecked[index]?.indent || 0) === 0 && (unchecked[index + 1]?.indent || 0) === 1;
+    }
+
+    function normalizeUncheckedFirstRow(items) {
+      let seenUnchecked = false;
+      return items.map((item) => {
+        if (!item.checked) {
+          if (!seenUnchecked) {
+            seenUnchecked = true;
+            if ((item.indent || 0) === 1) return { ...item, indent: 0 };
+          }
+        }
+        return item;
+      });
+    }
+
+    function setItemIndent(itemId, nextIndent) {
+      const { unchecked, checked } = partition(state.items);
+      const idx = unchecked.findIndex((i) => i.id === itemId);
+      if (idx < 0) return false;
+      const item = unchecked[idx];
+      if ((item.indent || 0) === nextIndent) return false;
+
+      if (nextIndent === 1) {
+        if (idx === 0) return false;
+        if (hasChildrenInUnchecked(unchecked, idx)) return false;
+      }
+
+      const nextUnchecked = unchecked.map((it, i) => (i === idx ? { ...it, indent: nextIndent } : it));
+      state.items = normalizeUncheckedFirstRow([...nextUnchecked, ...checked]);
+      logEvent(`${nextIndent === 1 ? 'Nested →' : '← Unindented'} "${item.text}"`);
+      return true;
+    }
+
+    function moveBlockInUnchecked(fromStartIdx, direction) {
+      const { unchecked, checked } = partition(state.items);
+      const groupIndices = getGroupIndicesInList(unchecked, fromStartIdx);
+      const groupStart = groupIndices[0];
+      const groupLen = groupIndices.length;
+      const isParentBlock = (unchecked[groupStart].indent || 0) === 0 && groupLen > 1;
+
+      if (direction < 0) {
+        if (groupStart === 0) return -1;
+        let targetInsertIdx = groupStart - 1;
+        if (isParentBlock) {
+          while (targetInsertIdx > 0 && (unchecked[targetInsertIdx].indent || 0) === 1) {
+            targetInsertIdx -= 1;
+          }
+        }
+        const nextUnchecked = [...unchecked];
+        const block = nextUnchecked.splice(groupStart, groupLen);
+        nextUnchecked.splice(targetInsertIdx, 0, ...block);
+        state.items = normalizeUncheckedFirstRow([...nextUnchecked, ...checked]);
+        return targetInsertIdx;
+      } else {
+        const groupEnd = groupStart + groupLen - 1;
+        if (groupEnd >= unchecked.length - 1) return -1;
+        let nextSiblingEnd = groupEnd + 1;
+        if (isParentBlock) {
+          while (nextSiblingEnd + 1 < unchecked.length && (unchecked[nextSiblingEnd + 1].indent || 0) === 1) {
+            nextSiblingEnd += 1;
+          }
+        }
+        const nextUnchecked = [...unchecked];
+        const block = nextUnchecked.splice(groupStart, groupLen);
+        const insertAt = nextSiblingEnd - groupLen + 1;
+        nextUnchecked.splice(insertAt, 0, ...block);
+        state.items = normalizeUncheckedFirstRow([...nextUnchecked, ...checked]);
+        return insertAt;
+      }
+    }
+
+    function toggleCheckItem(itemId) {
+      const idx = state.items.findIndex((i) => i.id === itemId);
+      if (idx < 0) return;
+      const target = state.items[idx];
+      const nextChecked = !target.checked;
+
+      const idsToToggle = new Set([target.id]);
+      if ((target.indent || 0) === 0) {
+        for (let j = idx + 1; j < state.items.length; j += 1) {
+          const candidate = state.items[j];
+          if ((candidate.indent || 0) === 0) break;
+          if (candidate.checked === target.checked) {
+            idsToToggle.add(candidate.id);
+          }
+        }
+      }
+
+      state.items = normalizeUncheckedFirstRow(
+        state.items.map((it) => (idsToToggle.has(it.id) ? { ...it, checked: nextChecked } : it))
+      );
+
+      if (idsToToggle.size > 1) {
+        logEvent(`${nextChecked ? 'Checked' : 'Unchecked'} "${target.text}" + ${idsToToggle.size - 1} nested child(ren)`);
+      } else {
+        logEvent(`${nextChecked ? 'Checked' : 'Unchecked'} "${target.text}"`);
+      }
+      renderAll();
+    }
+
+    function deleteItem(itemId) {
+      const idx = state.items.findIndex((i) => i.id === itemId);
+      if (idx < 0) return;
+      const target = state.items[idx];
+      const next = [...state.items];
+      if ((target.indent || 0) === 0) {
+        let j = idx + 1;
+        while (j < next.length && (next[j].indent || 0) === 1) {
+          next[j] = { ...next[j], indent: 0 };
+          j += 1;
+        }
+      }
+      next.splice(idx, 1);
+      state.items = normalizeUncheckedFirstRow(next);
+      logEvent(`Deleted "${target.text}" (promoted any sub-items safely)`);
+      renderAll();
+    }
+
+    function renderDragStatus() {
+      const slot = document.getElementById('drag-status-slot');
+      if (!state.drag) {
+        slot.innerHTML = '';
+        return;
+      }
+      const d = state.drag;
+      const count = d.groupIds.size;
+      const text =
+        d.mode === 'horizontal'
+          ? 'Drag right to nest • Drag left to unindent'
+          : count > 1
+            ? `Moving parent + ${count - 1} nested item${count - 1 === 1 ? '' : 's'} together`
+            : 'Drag up/down to reorder • Right to nest';
+      slot.innerHTML = `
+        <div class="rounded-full border px-3 py-1 text-[11px] font-medium shadow-lg" style="background: var(--sim-card); border-color: var(--sim-primary); color: var(--sim-fg);">
+          ${escapeHtml(text)}
+        </div>
+      `;
+    }
+
+    function renderEditorView(body) {
+      const { unchecked, checked } = partition(state.items);
+
+      body.innerHTML = `
+        <div class="flex shrink-0 items-center justify-between border-b px-3.5 py-2" style="border-color: var(--sim-note-bd);">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold">←</span>
+            <span class="text-xs font-semibold" style="color: var(--sim-brand-text);">Nested Checklist Editor</span>
+          </div>
+          <span class="rounded-lg px-2 py-0.5 text-[10px]" style="background: rgba(128,128,128,0.16); color: var(--sim-muted);">Drag ≡</span>
+        </div>
+
+        <div class="phone-scroll flex-1 overflow-y-auto px-3.5 py-3.5">
+          <div class="mb-3 text-lg font-bold" style="color: var(--sim-fg);">Weekly Grocery Run</div>
+
+          <div id="unchecked-list" class="space-y-1">
+            ${unchecked
+              .map((item, idx) => {
+                const isChild = (item.indent || 0) === 1;
+                const isGroupLeader = state.drag && state.drag.id === item.id;
+                const isFollowingChild = state.drag && !isGroupLeader && state.drag.groupIds.has(item.id);
+                if (isFollowingChild) {
+                  return '';
+                }
+                const childCount = hasChildrenInUnchecked(unchecked, idx)
+                  ? getGroupIndicesInList(unchecked, idx).length - 1
+                  : 0;
+                const dx = isGroupLeader
+                  ? state.drag.mode === 'horizontal'
+                    ? Math.max(-36, Math.min(36, state.drag.dx))
+                    : 0
+                  : 0;
+                const dy = isGroupLeader && state.drag.mode === 'vertical' ? state.drag.dy : 0;
+                const basePad = isChild ? 30 : 4;
+
+                return `
+                  <div
+                    data-row-id="${item.id}"
+                    data-row-idx="${idx}"
+                    class="checklist-row relative flex items-center gap-2 rounded-xl py-1.5 pr-1.5 ${
+                      isGroupLeader ? 'is-dragging' : ''
+                    }"
+                    style="
+                      padding-left: ${basePad}px;
+                      background: ${isGroupLeader ? 'var(--sim-card)' : 'transparent'};
+                      border: 1px solid ${isGroupLeader ? 'var(--sim-primary)' : 'transparent'};
+                      transform: translate(${dx}px, ${dy}px) scale(${isGroupLeader ? 1.02 : 1});
+                    "
+                  >
+                    ${
+                      isChild
+                        ? `<div class="pointer-events-none absolute bottom-1 top-1 left-3.5 w-0.5 rounded-full" style="background: var(--sim-note-bd); opacity: 0.7;"></div>`
+                        : ''
+                    }
+
+                    <div
+                      data-handle-id="${item.id}"
+                      class="drag-handle flex h-8 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-white/10"
+                      style="color: var(--sim-muted);"
+                      title="Drag right/left to nest/unindent, up/down to reorder"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-toggle-id="${item.id}"
+                      class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border-2 transition active:opacity-70"
+                      style="border-color: var(--sim-muted);"
+                    ></button>
+
+                    <div class="min-w-0 flex-1 text-xs ${childCount > 0 ? 'font-semibold' : ''}" style="color: var(--sim-fg);">
+                      ${escapeHtml(item.text)}
+                      ${
+                        childCount > 0
+                          ? `<span class="ml-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-medium" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">${
+                              isGroupLeader
+                                ? `+${childCount} nested`
+                                : `${childCount} sub`
+                            }</span>`
+                          : ''
+                      }
+                    </div>
+
+                    <button
+                      type="button"
+                      data-del-id="${item.id}"
+                      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs opacity-60 hover:opacity-100"
+                      style="color: var(--sim-muted);"
+                    >✕</button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <button
+            id="btn-add-item"
+            type="button"
+            class="mt-2 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition active:opacity-75"
+            style="color: var(--sim-brand-text);"
+          >
+            <span>＋</span>
+            <span>List item</span>
+          </button>
+
+          ${
+            checked.length > 0
+              ? `
+                <div class="mt-4 border-t pt-3" style="border-color: var(--sim-note-bd);">
+                  <button id="btn-toggle-checked" type="button" class="flex items-center gap-1.5 px-1 text-xs font-medium" style="color: var(--sim-muted);">
+                    <span>${state.checkedCollapsed ? '▸' : '▾'}</span>
+                    <span>${checked.length} Checked item${checked.length === 1 ? '' : 's'}</span>
+                  </button>
+                  ${
+                    !state.checkedCollapsed
+                      ? `<div class="mt-2 space-y-1">
+                          ${checked
+                            .map((item) => {
+                              const isChild = (item.indent || 0) === 1;
+                              return `
+                                <div class="flex items-center gap-2 rounded-xl py-1 pr-1.5 opacity-65" style="padding-left: ${isChild ? 30 : 8}px;">
+                                  <button
+                                    type="button"
+                                    data-toggle-id="${item.id}"
+                                    class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded text-[10px] font-bold text-white"
+                                    style="background: var(--sim-primary);"
+                                  >✓</button>
+                                  <span class="flex-1 text-xs line-through" style="color: var(--sim-muted);">${escapeHtml(item.text)}</span>
+                                </div>
+                              `;
+                            })
+                            .join('')}
+                        </div>`
+                      : ''
+                  }
+                </div>
+              `
+              : ''
+          }
+        </div>
+
+        <div class="flex shrink-0 items-center justify-between border-t px-4 py-2.5" style="background: var(--sim-card); border-color: var(--sim-border);">
+          <span class="text-[11px]" style="color: var(--sim-muted);">Drag ≡ right/left to nest • up/down to move</span>
+          <span class="rounded-lg px-2.5 py-1 text-xs font-semibold text-white" style="background: var(--sim-primary);">Done</span>
+        </div>
+      `;
+
+      body.querySelectorAll('[data-toggle-id]').forEach((btn) => {
+        btn.addEventListener('click', () => toggleCheckItem(btn.getAttribute('data-toggle-id')));
+      });
+      body.querySelectorAll('[data-del-id]').forEach((btn) => {
+        btn.addEventListener('click', () => deleteItem(btn.getAttribute('data-del-id')));
+      });
+      const toggleCheckedBtn = document.getElementById('btn-toggle-checked');
+      if (toggleCheckedBtn) {
+        toggleCheckedBtn.addEventListener('click', () => {
+          state.checkedCollapsed = !state.checkedCollapsed;
+          renderAll();
+        });
+      }
+      document.getElementById('btn-add-item').addEventListener('click', () => {
+        const id = 'item-' + Date.now();
+        const { unchecked, checked: ch } = partition(state.items);
+        const lastIndent = unchecked.length > 0 ? unchecked[unchecked.length - 1].indent || 0 : 0;
+        const newItem = {
+          id,
+          text: lastIndent === 1 ? 'New nested sub-item' : 'New list item',
+          checked: false,
+          indent: lastIndent,
+        };
+        state.items = [...unchecked, newItem, ...ch];
+        logEvent(`Added "${newItem.text}" (indent: ${lastIndent})`);
+        renderAll();
+      });
+
+      body.querySelectorAll('[data-handle-id]').forEach((handle) => {
+        handle.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const id = handle.getAttribute('data-handle-id');
+          const { unchecked: curUnchecked } = partition(state.items);
+          const idx = curUnchecked.findIndex((i) => i.id === id);
+          if (idx < 0) return;
+
+          const groupIndices = getGroupIndicesInList(curUnchecked, idx);
+          const groupIds = new Set(groupIndices.map((gi) => curUnchecked[gi].id));
+
+          state.drag = {
+            id,
+            groupIds,
+            startX: e.clientX,
+            startY: e.clientY,
+            anchorY: e.clientY,
+            dx: 0,
+            dy: 0,
+            mode: 'undecided',
+            startIndent: curUnchecked[idx].indent || 0,
+            lastIndentChangeX: e.clientX,
+          };
+          renderAll();
+        });
+      });
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.drag) return;
+      const d = state.drag;
+      const totalDx = e.clientX - d.startX;
+      const totalDy = e.clientY - d.anchorY;
+      d.dx = totalDx;
+      d.dy = totalDy;
+
+      if (d.mode === 'undecided') {
+        if (Math.abs(totalDx) > 10 || Math.abs(totalDy) > 10) {
+          d.mode = Math.abs(totalDx) > Math.abs(totalDy) * 1.15 ? 'horizontal' : 'vertical';
+        }
+      }
+
+      if (d.mode === 'horizontal') {
+        const stepDx = e.clientX - d.lastIndentChangeX;
+        if (stepDx >= 28) {
+          if (setItemIndent(d.id, 1)) {
+            d.lastIndentChangeX = e.clientX;
+            d.startX = e.clientX;
+            d.dx = 0;
+          }
+        } else if (stepDx <= -28) {
+          if (setItemIndent(d.id, 0)) {
+            d.lastIndentChangeX = e.clientX;
+            d.startX = e.clientX;
+            d.dx = 0;
+          }
+        }
+        renderAll();
+        return;
+      }
+
+      if (d.mode === 'vertical') {
+        const ROW_STEP = 38;
+        if (totalDy <= -ROW_STEP) {
+          const { unchecked } = partition(state.items);
+          const curIdx = unchecked.findIndex((i) => i.id === d.id);
+          const nextIdx = moveBlockInUnchecked(curIdx, -1);
+          if (nextIdx >= 0) {
+            d.anchorY = e.clientY;
+            d.dy = 0;
+            const movedItem = state.items.find((i) => i.id === d.id);
+            logEvent(
+              d.groupIds.size > 1
+                ? `Moved "${movedItem.text}" + ${d.groupIds.size - 1} child(ren) UP`
+                : `Moved "${movedItem.text}" UP`
+            );
+          }
+        } else if (totalDy >= ROW_STEP) {
+          const { unchecked } = partition(state.items);
+          const curIdx = unchecked.findIndex((i) => i.id === d.id);
+          const nextIdx = moveBlockInUnchecked(curIdx, 1);
+          if (nextIdx >= 0) {
+            d.anchorY = e.clientY;
+            d.dy = 0;
+            const movedItem = state.items.find((i) => i.id === d.id);
+            logEvent(
+              d.groupIds.size > 1
+                ? `Moved "${movedItem.text}" + ${d.groupIds.size - 1} child(ren) DOWN`
+                : `Moved "${movedItem.text}" DOWN`
+            );
+          }
+        }
+        renderAll();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!state.drag) return;
+      state.drag = null;
+      renderAll();
+    });
+
+    function renderCardView(body) {
+      const { unchecked, checked } = partition(state.items);
+      body.innerHTML = `
+        <div class="flex shrink-0 items-center justify-between border-b px-4 py-2.5" style="background: var(--sim-card); border-color: var(--sim-border);">
+          <div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sim-brand-text);">Lists &amp; Notes Feed</div>
+            <div class="text-sm font-bold">Note Card Preview</div>
+          </div>
+          <span class="rounded-lg px-2 py-0.5 text-[10px]" style="background: var(--sim-secondary); color: var(--sim-muted);">Indented Preview</span>
+        </div>
+
+        <div class="flex-1 p-4" style="background: var(--sim-bg);">
+          <div class="rounded-2xl border p-3.5" style="background: var(--sim-note-bg); border-color: var(--sim-note-bd);">
+            <div class="text-sm font-bold" style="color: var(--sim-fg);">Weekly Grocery Run</div>
+            <div class="mt-2.5 space-y-1.5">
+              ${unchecked
+                .slice(0, 7)
+                .map((it) => {
+                  const isChild = (it.indent || 0) === 1;
+                  return `
+                    <div class="flex items-center gap-2" style="padding-left: ${isChild ? 18 : 0}px;">
+                      <span class="inline-block h-3.5 w-3.5 shrink-0 rounded border" style="border-color: var(--sim-muted);"></span>
+                      <span class="truncate text-xs ${!isChild ? 'font-medium' : ''}" style="color: var(--sim-fg);">${escapeHtml(it.text)}</span>
+                    </div>
+                  `;
+                })
+                .join('')}
+              ${
+                checked.length > 0
+                  ? `<div class="pt-1 text-[11px]" style="color: var(--sim-muted);">✓ ${checked.length} checked item${checked.length === 1 ? '' : 's'}</div>`
+                  : ''
+              }
+            </div>
+          </div>
+          <p class="mt-3 text-center text-[11px]" style="color: var(--sim-muted);">
+            Nested sub-items appear visibly indented right on the main feed card!
+          </p>
+        </div>
+      `;
+    }
+
+    function renderTextModeView(body) {
+      const lines = state.items.map((it) => `${(it.indent || 0) === 1 ? '  - ' : '- '}${it.text}`);
+      body.innerHTML = `
+        <div class="flex shrink-0 items-center justify-between border-b px-4 py-2.5" style="border-color: var(--sim-note-bd);">
+          <span class="text-xs font-semibold" style="color: var(--sim-brand-text);">Text Mode Round-Trip Preview</span>
+          <span class="rounded-lg px-2 py-0.5 text-[10px]" style="background: rgba(128,128,128,0.16); color: var(--sim-muted);">Lossless</span>
+        </div>
+
+        <div class="flex-1 p-4">
+          <div class="mb-2 text-lg font-bold">Weekly Grocery Run</div>
+          <pre class="whitespace-pre-wrap rounded-xl border p-3 font-mono text-xs leading-6" style="background: var(--sim-card); border-color: var(--sim-border); color: var(--sim-fg);">${escapeHtml(lines.join('\n'))}</pre>
+          <p class="mt-3 text-[11px] leading-5" style="color: var(--sim-muted);">
+            Top-level items export as <code>- Item</code> and nested children export as <code>  - Sub-item</code> (2 spaces). Switching back to Checkbox Mode restores the exact parent/child hierarchy!
+          </p>
+        </div>
+      `;
+    }
+
+    function renderControls() {
+      document.getElementById('phone-shell').setAttribute('data-mode', state.mode);
+      const setBtn = (id, active) => {
+        const el = document.getElementById(id);
+        el.style.background = active ? 'var(--primary)' : 'transparent';
+        el.style.color = active ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      };
+      setBtn('btn-mode-dark', state.mode === 'dark');
+      setBtn('btn-mode-light', state.mode === 'light');
+      setBtn('btn-view-editor', state.view === 'editor');
+      setBtn('btn-view-card', state.view === 'card');
+      setBtn('btn-view-text', state.view === 'text');
+    }
+
+    function renderAll() {
+      renderControls();
+      const body = document.getElementById('sim-body');
+      if (state.view === 'card') renderCardView(body);
+      else if (state.view === 'text') renderTextModeView(body);
+      else renderEditorView(body);
+      renderDragStatus();
+    }
+
+    document.getElementById('btn-mode-dark').addEventListener('click', () => { state.mode = 'dark'; renderAll(); });
+    document.getElementById('btn-mode-light').addEventListener('click', () => { state.mode = 'light'; renderAll(); });
+    document.getElementById('btn-view-editor').addEventListener('click', () => { state.view = 'editor'; renderAll(); });
+    document.getElementById('btn-view-card').addEventListener('click', () => { state.view = 'card'; renderAll(); });
+    document.getElementById('btn-view-text').addEventListener('click', () => { state.view = 'text'; renderAll(); });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.items = makeInitialItems();
+      state.view = 'editor';
+      state.drag = null;
+      logEvent('Reset checklist to initial nested sample');
+      renderAll();
+    });
+
+    document.getElementById('demo-indent').addEventListener('click', () => {
+      state.view = 'editor';
+      const bread = state.items.find((i) => i.id === 'p-bread');
+      if (bread) {
+        setItemIndent('p-bread', (bread.indent || 0) === 1 ? 0 : 1);
+      }
+      renderAll();
+    });
+
+    document.getElementById('demo-move-parent').addEventListener('click', () => {
+      state.view = 'editor';
+      const { unchecked } = partition(state.items);
+      const idx = unchecked.findIndex((i) => i.id === 'p-dairy');
+      if (idx >= 0) {
+        const res = moveBlockInUnchecked(idx, idx === 0 ? 1 : -1);
+        if (res >= 0) logEvent('Moved "Dairy & Eggs" + 2 children together as one block');
+      }
+      renderAll();
+    });
+
+    document.getElementById('demo-check-parent').addEventListener('click', () => {
+      state.view = 'editor';
+      toggleCheckItem('p-produce');
+    });
+
+    document.getElementById('demo-roundtrip').addEventListener('click', () => {
+      state.view = state.view === 'text' ? 'editor' : 'text';
+      logEvent(`Switched preview → ${state.view === 'text' ? 'Text Mode (indented bullets)' : 'Checkbox Editor'}`);
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
