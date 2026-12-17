@@ -1,32 +1,412 @@
-import { ClipboardList } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ScreenHeader } from '@/components/screen-header';
-import { Text } from '@/components/ui/text';
+import { LabelManagerDialog } from '@/components/notes/label-manager-dialog';
+import { NotesFab } from '@/components/notes/notes-fab';
+import { NotesFilterBar } from '@/components/notes/notes-filter-bar';
+import { NotesHeader } from '@/components/notes/notes-header';
+import { NotesMasonryList } from '@/components/notes/notes-masonry-list';
+import { NotesSidebarDrawer } from '@/components/notes/notes-sidebar-drawer';
+import { PendingInvitesView } from '@/components/notes/pending-invites-view';
+import { useAlertDialog } from '@/context/alert-dialog-context';
+import { useAuth } from '@/context/auth-context';
 import { useNotes } from '@/context/notes-context';
+import { NoteItem, NoteMode, NotesNavView } from '@/data/notes-types';
+import {
+  filterNotes,
+  isNoteCollaborative,
+  isNoteOwner,
+  sortNotes,
+} from '@/lib/notes-helpers';
 
-/**
- * Step 4 route stub so the swipe-up Lists & Notes destination is immediately navigable.
- * Replaced with the full Google Keep-inspired workspace in Step 5.
- */
 export default function NotesScreen() {
-  const { notes, pendingInvitesCount } = useNotes();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ view?: string; noteId?: string }>();
+  const { openAuthPrompt } = useAuth();
+  const { showAlert, showConfirm } = useAlertDialog();
+  const {
+    notes,
+    labels,
+    pendingInvites,
+    pendingInvitesCount,
+    preferences,
+    isOnline,
+    isSyncing,
+    canSyncCloud,
+    pendingOpsCount,
+    lastSyncedAt,
+    setLayout,
+    setSortBy,
+    createNote,
+    toggleNotePin,
+    moveNoteToTrash,
+    restoreNoteFromTrash,
+    deleteNoteForever,
+    emptyTrash,
+    toggleChecklistItemById,
+    syncNow,
+    refreshPendingInvites,
+    leaveSharedNote,
+    respondToPendingInvite,
+  } = useNotes();
+
+  const [navView, setNavView] = useState<NotesNavView>('all');
+  const [quickLabelId, setQuickLabelId] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [labelManagerOpen, setLabelManagerOpen] = useState(false);
+  const [focusCreateLabel, setFocusCreateLabel] = useState(false);
+  const [, setEditingNoteId] = useState<string | null>(null);
+
+  // Deep-link handling from push notifications (/(tabs)/notes?view=invites)
+  useEffect(() => {
+    if (params.view === 'invites') {
+      setNavView('invites');
+      setQuickLabelId('all');
+      void refreshPendingInvites();
+    } else if (params.view === 'shared') {
+      setNavView('shared');
+      setQuickLabelId('all');
+    }
+    if (typeof params.noteId === 'string' && params.noteId.trim()) {
+      setEditingNoteId(params.noteId.trim());
+    }
+  }, [params.view, params.noteId, refreshPendingInvites]);
+
+  const activeLabel = useMemo(() => {
+    if (!navView.startsWith('label:')) return null;
+    const id = navView.slice(6);
+    return labels.find((l) => l.id === id) ?? null;
+  }, [navView, labels]);
+
+  const filteredAndSortedNotes = useMemo(() => {
+    const filtered = filterNotes(notes, {
+      navView,
+      quickLabelId,
+      searchQuery,
+      labels,
+    });
+    return sortNotes(filtered, preferences.sortBy);
+  }, [notes, navView, quickLabelId, searchQuery, labels, preferences.sortBy]);
+
+  const hasSharedNotes = useMemo(
+    () => notes.some((n) => n.status === 'active' && isNoteCollaborative(n)),
+    [notes]
+  );
+
+  const trashedCount = useMemo(
+    () => notes.filter((n) => n.status === 'trashed').length,
+    [notes]
+  );
+
+  const headerMeta = useMemo(() => {
+    if (navView === 'invites') {
+      return {
+        eyebrow: `Collaboration • ${pendingInvitesCount} pending`,
+        title: 'Pending Invites',
+      };
+    }
+    if (navView === 'shared') {
+      return {
+        eyebrow: `Live Collab • ${filteredAndSortedNotes.length} items`,
+        title: 'Shared & Live Collab',
+      };
+    }
+    if (navView === 'archive') {
+      return {
+        eyebrow: `Archive • ${filteredAndSortedNotes.length} items`,
+        title: 'Archived Notes',
+      };
+    }
+    if (navView === 'trash') {
+      return {
+        eyebrow: `Trash • ${trashedCount} items`,
+        title: 'Trash',
+      };
+    }
+    if (activeLabel) {
+      return {
+        eyebrow: `Label • ${filteredAndSortedNotes.length} items`,
+        title: activeLabel.name,
+      };
+    }
+    return {
+      eyebrow: `Lists & Notes • ${filteredAndSortedNotes.length} items`,
+      title: 'All Lists & Notes',
+    };
+  }, [navView, pendingInvitesCount, filteredAndSortedNotes.length, trashedCount, activeLabel]);
+
+  const handleManualSync = useCallback(() => {
+    if (!canSyncCloud) {
+      openAuthPrompt('sync & share your lists across devices');
+      return;
+    }
+    void syncNow();
+  }, [canSyncCloud, openAuthPrompt, syncNow]);
+
+  const handleRequestDeleteOrLeave = useCallback(
+    (note: NoteItem) => {
+      const displayTitle = note.title.trim() ? `"${note.title.trim()}"` : 'this note';
+
+      if (!isNoteOwner(note)) {
+        showConfirm({
+          title: 'Leave shared note?',
+          description: `You will lose access to ${displayTitle} owned by ${note.ownerName} unless they invite you again.`,
+          confirmLabel: 'Leave',
+          destructive: true,
+          onConfirm: async () => {
+            try {
+              await leaveSharedNote(note.id);
+              void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            } catch (error) {
+              showAlert({
+                title: 'Could Not Leave Note',
+                description:
+                  error instanceof Error ? error.message : 'Please try again when online.',
+                destructive: true,
+              });
+            }
+          },
+        });
+        return;
+      }
+
+      if (note.status === 'trashed') {
+        showConfirm({
+          title: 'Delete permanently?',
+          description: `${displayTitle} will be permanently deleted and cannot be recovered.`,
+          confirmLabel: 'Delete forever',
+          destructive: true,
+          onConfirm: () => {
+            deleteNoteForever(note.id);
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          },
+        });
+        return;
+      }
+
+      const collabWarning = isNoteCollaborative(note)
+        ? ' This note is shared with collaborators — moving it to Trash removes it for everyone and deletes it after 30 days.'
+        : ' You can restore it from Trash within 30 days.';
+
+      showConfirm({
+        title: 'Move to Trash?',
+        description: `Move ${displayTitle} to Trash?${collabWarning}`,
+        confirmLabel: 'Move to Trash',
+        destructive: true,
+        onConfirm: () => {
+          moveNoteToTrash(note.id);
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        },
+      });
+    },
+    [deleteNoteForever, leaveSharedNote, moveNoteToTrash, showAlert, showConfirm]
+  );
+
+  const handleEmptyTrash = useCallback(() => {
+    if (trashedCount === 0) return;
+    showConfirm({
+      title: 'Empty Trash?',
+      description: `Permanently delete ${trashedCount} trashed note${trashedCount === 1 ? '' : 's'}? This action cannot be undone.`,
+      confirmLabel: 'Empty Trash',
+      destructive: true,
+      onConfirm: () => {
+        emptyTrash();
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      },
+    });
+  }, [emptyTrash, showConfirm, trashedCount]);
+
+  const handleCreateNote = useCallback(
+    (mode: NoteMode) => {
+      const preLabels = navView.startsWith('label:')
+        ? [navView.slice(6)]
+        : quickLabelId !== 'all' && quickLabelId !== 'shared'
+          ? [quickLabelId]
+          : [];
+      const created = createNote(mode, {
+        title: mode === 'checklist' ? 'New Checklist' : 'New Note',
+        labelIds: preLabels,
+      });
+      setEditingNoteId(created.id);
+      if (navView === 'archive' || navView === 'trash' || navView === 'invites') {
+        setNavView('all');
+      }
+      showAlert({
+        title: 'Created Locally',
+        description:
+          'Your new list was created! Full rich-text & checklist editing arrives next in Step 6.',
+      });
+    },
+    [createNote, navView, quickLabelId, showAlert]
+  );
+
+  const handleOpenNote = useCallback(
+    (note: NoteItem) => {
+      setEditingNoteId(note.id);
+      showAlert({
+        title: note.title.trim() || 'Untitled',
+        description:
+          'Full Note Editor (WYSIWYG rich text, drag-to-reorder checklist, colors, labels & collaborators) arrives next in Step 6.',
+      });
+    },
+    [showAlert]
+  );
+
+  const handleOpenScannerQr = useCallback(() => {
+    router.push('/(tabs)');
+  }, [router]);
+
+  const handleOpenImportByCode = useCallback(() => {
+    showAlert({
+      title: 'Import / Join by Link or Code',
+      description: 'Remote link and short-code import dialog arrives in Step 8.',
+    });
+  }, [showAlert]);
+
+  const handleOpenBackupTools = useCallback(() => {
+    showAlert({
+      title: 'Export & Import Backup',
+      description: 'Portable JSON backup export & import tools arrive in Step 8.',
+    });
+  }, [showAlert]);
+
+  // Swipe from left edge to open Google Keep-style sidebar drawer
+  const leftEdgeSwipeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .activeOffsetX(20)
+        .failOffsetY([-20, 20])
+        .onEnd((event) => {
+          if (event.translationX > 48 || event.velocityX > 400) {
+            void Haptics.selectionAsync();
+            setDrawerOpen(true);
+          }
+        }),
+    []
+  );
+
+  const showFab = navView !== 'trash' && navView !== 'archive' && navView !== 'invites';
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
-      <ScreenHeader
-        eyebrow={`Lists & Notes • ${notes.length} items`}
-        title="All Lists & Notes"
-        icon={ClipboardList}
-      />
-      <View className="flex-1 items-center justify-center px-6">
-        <Text className="text-center text-base text-foreground">Lists & Notes Ready</Text>
-        <Text className="mt-1.5 text-center text-xs text-muted-foreground">
-          {pendingInvitesCount > 0
-            ? `${pendingInvitesCount} pending collaboration invite(s) detected.`
-            : 'Full Lists & Notes feed, sidebar drawer, and editor arrive in Steps 5–8.'}
-        </Text>
+      <View className="relative flex-1">
+        <NotesHeader
+          eyebrow={headerMeta.eyebrow}
+          title={headerMeta.title}
+          pendingInvitesCount={pendingInvitesCount}
+          layout={preferences.layout}
+          sortBy={preferences.sortBy}
+          canSyncCloud={canSyncCloud}
+          isOnline={isOnline}
+          isSyncing={isSyncing}
+          pendingOpsCount={pendingOpsCount}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onManualSync={handleManualSync}
+          onToggleLayout={() =>
+            setLayout(preferences.layout === 'grid' ? 'list' : 'grid')
+          }
+          onSelectSort={setSortBy}
+        />
+
+        <NotesFilterBar
+          navView={navView}
+          searchQuery={searchQuery}
+          quickLabelId={quickLabelId}
+          labels={labels}
+          hasSharedNotes={hasSharedNotes}
+          trashedCount={trashedCount}
+          canSyncCloud={canSyncCloud}
+          pendingInvitesCount={pendingInvitesCount}
+          onChangeSearch={setSearchQuery}
+          onSelectQuickLabel={setQuickLabelId}
+          onOpenAuthPrompt={() => openAuthPrompt('sync & share your lists across devices')}
+          onOpenPendingInvites={() => setNavView('invites')}
+          onEmptyTrash={handleEmptyTrash}
+        />
+
+        {navView === 'invites' ? (
+          <PendingInvitesView
+            invites={pendingInvites}
+            canSyncCloud={canSyncCloud}
+            isRefreshing={isSyncing}
+            onRefresh={() => void refreshPendingInvites()}
+            onRespond={respondToPendingInvite}
+            onOpenImportByCode={handleOpenImportByCode}
+            onOpenScannerQr={handleOpenScannerQr}
+            onOpenAuthPrompt={() => openAuthPrompt('accept live collaboration invites')}
+          />
+        ) : (
+          <NotesMasonryList
+            notes={filteredAndSortedNotes}
+            labels={labels}
+            layout={preferences.layout}
+            navView={navView}
+            searchQuery={searchQuery}
+            canSyncCloud={canSyncCloud}
+            isSyncing={isSyncing}
+            onRefresh={handleManualSync}
+            onOpenNote={handleOpenNote}
+            onTogglePin={(note) => toggleNotePin(note.id)}
+            onToggleCheckItem={toggleChecklistItemById}
+            onRequestDeleteOrLeave={handleRequestDeleteOrLeave}
+            onRestoreNote={(note) => {
+              restoreNoteFromTrash(note.id);
+              void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            }}
+          />
+        )}
+
+        {/* Thin Left-Edge Swipe Handle to Open Sidebar Drawer */}
+        <GestureDetector gesture={leftEdgeSwipeGesture}>
+          <View
+            pointerEvents="box-only"
+            className="absolute bottom-0 left-0 top-16 w-4"
+          />
+        </GestureDetector>
+
+        <NotesFab visible={showFab} onCreateNote={handleCreateNote} />
+
+        <NotesSidebarDrawer
+          open={drawerOpen}
+          navView={navView}
+          notes={notes}
+          labels={labels}
+          pendingInvitesCount={pendingInvitesCount}
+          canSyncCloud={canSyncCloud}
+          isOnline={isOnline}
+          isSyncing={isSyncing}
+          pendingOpsCount={pendingOpsCount}
+          lastSyncedAt={lastSyncedAt}
+          onClose={() => setDrawerOpen(false)}
+          onSelectView={(nextView) => {
+            setNavView(nextView);
+            setQuickLabelId('all');
+          }}
+          onOpenLabelManager={(focusCreate) => {
+            setFocusCreateLabel(Boolean(focusCreate));
+            setLabelManagerOpen(true);
+          }}
+          onOpenImportByCode={handleOpenImportByCode}
+          onOpenScannerQr={handleOpenScannerQr}
+          onOpenBackupTools={handleOpenBackupTools}
+          onManualSync={handleManualSync}
+        />
+
+        <LabelManagerDialog
+          open={labelManagerOpen}
+          autoFocusCreate={focusCreateLabel}
+          onClose={() => setLabelManagerOpen(false)}
+          onLabelDeleted={(deletedId) => {
+            if (navView === `label:${deletedId}`) setNavView('all');
+            if (quickLabelId === deletedId) setQuickLabelId('all');
+          }}
+        />
       </View>
     </SafeAreaView>
   );
