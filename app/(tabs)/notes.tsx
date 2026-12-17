@@ -10,6 +10,7 @@ import { CollabInviteJoinDialog } from '@/components/notes/collab-invite-join-di
 import { CollaboratorsDialog } from '@/components/notes/collaborators-dialog';
 import { ImportByCodeDialog } from '@/components/notes/import-by-code-dialog';
 import { LabelManagerDialog } from '@/components/notes/label-manager-dialog';
+import { NoteActionsSheet } from '@/components/notes/note-actions-sheet';
 import { NoteEditorDialog } from '@/components/notes/note-editor-dialog';
 import { NotePresenceBar } from '@/components/notes/note-presence-bar';
 import { NotesFab } from '@/components/notes/notes-fab';
@@ -57,6 +58,8 @@ export default function NotesScreen() {
     createNote,
     toggleNotePin,
     toggleNoteArchive,
+    toggleNoteLabel,
+    setNoteColor,
     moveNoteToTrash,
     restoreNoteFromTrash,
     deleteNoteForever,
@@ -76,6 +79,7 @@ export default function NotesScreen() {
   const [focusCreateLabel, setFocusCreateLabel] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [isEditingNewNote, setIsEditingNewNote] = useState(false);
+  const [actionSheetNoteId, setActionSheetNoteId] = useState<string | null>(null);
   const [collaboratorsNoteId, setCollaboratorsNoteId] = useState<string | null>(null);
   const [shareNoteId, setShareNoteId] = useState<string | null>(null);
   const [importByCodeOpen, setImportByCodeOpen] = useState(false);
@@ -131,6 +135,11 @@ export default function NotesScreen() {
   const editingNote = useMemo(
     () => (editingNoteId ? notes.find((n) => n.id === editingNoteId) ?? null : null),
     [editingNoteId, notes]
+  );
+
+  const actionSheetNote = useMemo(
+    () => (actionSheetNoteId ? notes.find((n) => n.id === actionSheetNoteId) ?? null : null),
+    [actionSheetNoteId, notes]
   );
 
   const collaboratorsNote = useMemo(
@@ -379,6 +388,69 @@ export default function NotesScreen() {
     setEditingNoteId(note.id);
   }, []);
 
+  const handleLongPressNote = useCallback((note: NoteItem) => {
+    setActionSheetNoteId(note.id);
+  }, []);
+
+  const handleTogglePinWithUndo = useCallback(
+    (note: NoteItem) => {
+      const wasPinned = note.isPinned;
+      const wasArchived = note.status === 'archived';
+      toggleNotePin(note.id);
+      showToast(
+        wasPinned
+          ? 'Note unpinned'
+          : wasArchived
+            ? 'Note pinned & unarchived'
+            : 'Note pinned',
+        {
+          actionLabel: 'Undo',
+          onAction: () => {
+            if (!wasPinned && wasArchived) {
+              toggleNoteArchive(note.id);
+            } else {
+              toggleNotePin(note.id);
+            }
+          },
+        }
+      );
+    },
+    [showToast, toggleNoteArchive, toggleNotePin]
+  );
+
+  const handleToggleArchiveWithUndo = useCallback(
+    (note: NoteItem) => {
+      const wasArchived = note.status === 'archived';
+      const wasPinned = note.isPinned;
+      toggleNoteArchive(note.id);
+      showToast(wasArchived ? 'Note unarchived' : 'Note archived', {
+        tone: 'success',
+        actionLabel: 'Undo',
+        onAction: () => {
+          if (!wasArchived && wasPinned) {
+            toggleNotePin(note.id);
+          } else {
+            toggleNoteArchive(note.id);
+          }
+        },
+      });
+    },
+    [showToast, toggleNoteArchive, toggleNotePin]
+  );
+
+  const handleRestoreNoteWithUndo = useCallback(
+    (note: NoteItem) => {
+      restoreNoteFromTrash(note.id);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast('Note restored', {
+        tone: 'success',
+        actionLabel: 'Undo',
+        onAction: () => moveNoteToTrash(note.id),
+      });
+    },
+    [moveNoteToTrash, restoreNoteFromTrash, showToast]
+  );
+
   const handleCloseEditor = useCallback(
     (closedNoteId: string, wasEmptyNewNote: boolean) => {
       setEditingNoteId(null);
@@ -497,41 +569,14 @@ export default function NotesScreen() {
             searchQuery={searchQuery}
             canSyncCloud={canSyncCloud}
             isSyncing={isSyncing}
+            selectedNoteId={actionSheetNoteId}
             onRefresh={handleManualSync}
             onOpenNote={handleOpenNote}
-            onTogglePin={(note) => {
-              const wasPinned = note.isPinned;
-              const wasArchived = note.status === 'archived';
-              toggleNotePin(note.id);
-              showToast(
-                wasPinned
-                  ? 'Note unpinned'
-                  : wasArchived
-                    ? 'Note pinned & unarchived'
-                    : 'Note pinned',
-                {
-                  actionLabel: 'Undo',
-                  onAction: () => {
-                    if (!wasPinned && wasArchived) {
-                      toggleNoteArchive(note.id);
-                    } else {
-                      toggleNotePin(note.id);
-                    }
-                  },
-                }
-              );
-            }}
+            onLongPressNote={handleLongPressNote}
+            onTogglePin={handleTogglePinWithUndo}
             onToggleCheckItem={toggleChecklistItemById}
             onRequestDeleteOrLeave={handleRequestDeleteOrLeave}
-            onRestoreNote={(note) => {
-              restoreNoteFromTrash(note.id);
-              void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              showToast('Note restored', {
-                tone: 'success',
-                actionLabel: 'Undo',
-                onAction: () => moveNoteToTrash(note.id),
-              });
-            }}
+            onRestoreNote={handleRestoreNoteWithUndo}
           />
         )}
 
@@ -569,6 +614,25 @@ export default function NotesScreen() {
           onOpenScannerQr={handleOpenScannerQr}
           onOpenBackupTools={handleOpenBackupTools}
           onManualSync={handleManualSync}
+        />
+
+        <NoteActionsSheet
+          note={actionSheetNote}
+          labels={labels}
+          canSyncCloud={canSyncCloud}
+          onClose={() => setActionSheetNoteId(null)}
+          onSelectColor={setNoteColor}
+          onToggleLabel={toggleNoteLabel}
+          onOpenLabelManager={(focusCreate) => {
+            setFocusCreateLabel(Boolean(focusCreate));
+            setLabelManagerOpen(true);
+          }}
+          onTogglePin={handleTogglePinWithUndo}
+          onOpenCollaborators={handleOpenCollaborators}
+          onOpenShareCopy={handleOpenShareCopy}
+          onToggleArchive={handleToggleArchiveWithUndo}
+          onRestore={handleRestoreNoteWithUndo}
+          onRequestDeleteOrLeave={handleRequestDeleteOrLeave}
         />
 
         <NoteEditorDialog

@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Note Hold Actions Sheet — Interactive Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Standalone dark studio theme tokens (for viewing in VS Code / browsers outside Antigravity) */
+    :root {
+      color-scheme: dark;
+      --background: #0f1115;
+      --card: #161920;
+      --secondary: #1f242d;
+      --border: #2a303c;
+      --card-border: #2a303c;
+      --foreground: #f3f4f6;
+      --muted-foreground: #9ca3af;
+      --primary: #10b981;
+      --primary-foreground: #ffffff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --code-foreground: #93c5fd;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Phone Simulator Scoped App Themes (Light & Dark matching constants/note-colors.ts) */
+    .phone-shell {
+      --sim-bg: #f8fafc;
+      --sim-card: #ffffff;
+      --sim-secondary: #f1f5f9;
+      --sim-border: #e2e8f0;
+      --sim-fg: #0f172a;
+      --sim-muted: #64748b;
+      --sim-primary: #10b981;
+      --sim-primary-fg: #ffffff;
+      --sim-primary-soft: rgba(16, 185, 129, 0.14);
+      --sim-brand-text: #059669;
+      --sim-overlay: rgba(15, 23, 42, 0.48);
+      --sim-destructive: #ef4444;
+      --sim-destructive-soft: rgba(239, 68, 68, 0.12);
+    }
+
+    .phone-shell[data-mode="dark"] {
+      --sim-bg: #0a0a0c;
+      --sim-card: #16161b;
+      --sim-secondary: #1e1e26;
+      --sim-border: #2a2a33;
+      --sim-fg: #f4f4f6;
+      --sim-muted: #9ca3af;
+      --sim-primary: #10b981;
+      --sim-primary-fg: #ffffff;
+      --sim-primary-soft: rgba(16, 185, 129, 0.18);
+      --sim-brand-text: #34d399;
+      --sim-overlay: rgba(0, 0, 0, 0.65);
+      --sim-destructive: #f87171;
+      --sim-destructive-soft: rgba(239, 68, 68, 0.16);
+    }
+
+    .phone-scroll::-webkit-scrollbar,
+    .thin-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .phone-scroll::-webkit-scrollbar-track,
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .phone-scroll::-webkit-scrollbar-thumb,
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(128, 128, 128, 0.3);
+      border-radius: 99px;
+    }
+
+    @keyframes sheetSlideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    @keyframes fadeInOverlay {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes toastDrop {
+      from { opacity: 0; transform: translateY(-14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-sheet-up {
+      animation: sheetSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .animate-overlay {
+      animation: fadeInOverlay 0.16s ease-out forwards;
+    }
+    .animate-toast {
+      animation: toastDrop 0.18s ease-out forwards;
+    }
+
+    .note-card-interactive {
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .note-card-holding {
+      transform: scale(0.97);
+    }
+    .note-card-selected {
+      box-shadow: 0 0 0 2px var(--sim-primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="mx-auto max-w-6xl space-y-5">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+      <div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+          Lists &amp; Notes • Interactive UX Preview
+        </div>
+        <h1 class="mt-0.5 text-xl font-bold text-[var(--foreground)]">
+          Press-and-Hold Note Bottom Action Sheet
+        </h1>
+        <p class="mt-1 text-xs text-[var(--muted-foreground)]">
+          Press &amp; hold (320ms) or right-click any note card in the phone below — or use the scenario triggers on the right.
+        </p>
+      </div>
+
+      <!-- Simulator Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 text-xs">
+          <button id="btn-mode-dark" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Dark</button>
+          <button id="btn-mode-light" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Light</button>
+        </div>
+        <div class="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 text-xs">
+          <button id="btn-layout-grid" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Grid</button>
+          <button id="btn-layout-list" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">List</button>
+        </div>
+        <button id="btn-reset" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:opacity-85">
+          Reset Demo
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Two-Column Grid -->
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[400px_1fr]">
+      <!-- LEFT: Interactive Mobile Phone Simulator -->
+      <div class="mx-auto w-full max-w-[390px]">
+        <div
+          id="phone-shell"
+          class="phone-shell relative flex h-[760px] w-full flex-col overflow-hidden rounded-[36px] border-[6px] border-[#1f242d] shadow-2xl"
+          data-mode="dark"
+          style="background: var(--sim-bg); color: var(--sim-fg);"
+        >
+          <!-- Status Bar -->
+          <div class="flex shrink-0 items-center justify-between px-6 pb-1.5 pt-3 text-[11px] font-semibold" style="color: var(--sim-muted);">
+            <span>11:32</span>
+            <div class="h-4 w-20 rounded-full bg-black/40"></div>
+            <span>5G • 94%</span>
+          </div>
+
+          <!-- App Header -->
+          <div class="flex shrink-0 items-center justify-between border-b px-4 py-2.5" style="border-color: var(--sim-border); background: var(--sim-card);">
+            <div class="flex items-center gap-2.5">
+              <div class="flex h-9 w-9 items-center justify-center rounded-xl" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="14" y2="17"/></svg>
+              </div>
+              <div>
+                <div id="sim-eyebrow" class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sim-brand-text);">
+                  Lists &amp; Notes • 4 items
+                </div>
+                <div id="sim-title" class="text-sm font-bold leading-tight">All Lists &amp; Notes</div>
+              </div>
+            </div>
+            <span class="rounded-lg px-2 py-1 text-[10px] font-medium" style="background: var(--sim-secondary); color: var(--sim-muted);">
+              Hold card
+            </span>
+          </div>
+
+          <!-- View Switcher Tabs (Active / Archive / Trash) -->
+          <div class="flex shrink-0 items-center gap-1.5 border-b px-3.5 py-2" style="border-color: var(--sim-border);">
+            <button data-nav="all" class="sim-nav-btn rounded-full px-3 py-1 text-xs font-medium transition">All Notes</button>
+            <button data-nav="archive" class="sim-nav-btn rounded-full px-3 py-1 text-xs font-medium transition">Archive</button>
+            <button data-nav="trash" class="sim-nav-btn rounded-full px-3 py-1 text-xs font-medium transition">Trash</button>
+          </div>
+
+          <!-- Notes Feed -->
+          <div id="sim-feed" class="phone-scroll flex-1 overflow-y-auto px-3.5 pb-16 pt-3"></div>
+
+          <!-- Floating Swipeable Toast Layer -->
+          <div id="sim-toast-slot" class="pointer-events-none absolute inset-x-0 top-10 z-40 flex justify-center px-3.5"></div>
+
+          <!-- Bottom Action Sheet Portal Layer -->
+          <div id="sim-sheet-slot" class="pointer-events-none absolute inset-0 z-30"></div>
+
+          <!-- Sub-Dialog / Confirmation Modal Layer -->
+          <div id="sim-modal-slot" class="pointer-events-none absolute inset-0 z-50"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Scenario Triggers & Design Spec -->
+      <div class="space-y-4">
+        <!-- Quick Scenario Launchers -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-[var(--foreground)]">Try Each Note State</h2>
+            <p class="mt-0.5 text-xs text-[var(--muted-foreground)]">
+              Click any scenario to immediately open its Bottom Action Sheet, or press-and-hold directly on the cards inside the phone.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button data-trigger="grocery" class="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <span class="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full border border-[#245c47] bg-[#153328]"></span>
+              <div>
+                <div class="text-xs font-semibold text-[var(--foreground)]">Active Owned Note</div>
+                <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Full 10 colors, personal labels, Pin, Collab, Share, Archive &amp; Move to Trash.</div>
+              </div>
+            </button>
+
+            <button data-trigger="party" class="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <span class="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full border border-[#4b3870] bg-[#291f3d]"></span>
+              <div>
+                <div class="text-xs font-semibold text-[var(--foreground)]">Shared Note (Editor)</div>
+                <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Can recolor &amp; label; destructive action switches to "Leave shared note".</div>
+              </div>
+            </button>
+
+            <button data-trigger="recipe" class="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <span class="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full border border-[#6e4522] bg-[#3b2615]"></span>
+              <div>
+                <div class="text-xs font-semibold text-[var(--foreground)]">Shared Note (View-Only)</div>
+                <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Color strip shows view-only lock; personal Labels, Pin, Archive, Share &amp; Leave stay active.</div>
+              </div>
+            </button>
+
+            <button data-trigger="archived-note" class="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <span class="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full border border-[#26536b] bg-[#152d3a]"></span>
+              <div>
+                <div class="text-xs font-semibold text-[var(--foreground)]">Archived Note</div>
+                <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Shows "Unarchive"; pinning or trashing supports Undo straight back to Archive.</div>
+              </div>
+            </button>
+
+            <button data-trigger="trashed-note" class="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)] sm:col-span-2">
+              <span class="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full border border-[#6b2c2c] bg-[#3b1d1d]"></span>
+              <div>
+                <div class="text-xs font-semibold text-[var(--foreground)]">Trashed Note (Read-Only)</div>
+                <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Compact sheet with 30-day countdown, Restore (with Undo), and Delete forever confirmation.</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Design Highlights & Implementation Spec -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <h2 class="text-sm font-bold text-[var(--foreground)]">Sheet Layout &amp; Interactions</h2>
+
+          <div class="space-y-2.5 text-xs text-[var(--muted-foreground)]">
+            <div class="flex items-start gap-2.5">
+              <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--secondary)] font-mono text-[11px] font-bold text-[var(--foreground)]">1</span>
+              <div>
+                <span class="font-semibold text-[var(--foreground)]">Live 1-Tap Color Swatches:</span>
+                Horizontal strip of all 10 dual-calibrated note colors right inside the sheet — tapping updates the card tint immediately behind the dimmed overlay without opening a second modal.
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--secondary)] font-mono text-[11px] font-bold text-[var(--foreground)]">2</span>
+              <div>
+                <span class="font-semibold text-[var(--foreground)]">Instant Personal Label Toggles:</span>
+                Scrollable pill chips for all your labels with a <span class="text-[var(--foreground)] font-medium">Manage</span> shortcut to open the Label Manager. Changes apply immediately and sync locally/to Supabase.
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--secondary)] font-mono text-[11px] font-bold text-[var(--foreground)]">3</span>
+              <div>
+                <span class="font-semibold text-[var(--foreground)]">Core Quick Actions:</span>
+                <span class="text-[var(--foreground)] font-medium">Pin / Unpin</span>, <span class="text-[var(--foreground)] font-medium">Collaborators</span> (with live count badge), <span class="text-[var(--foreground)] font-medium">Share a copy</span>, <span class="text-[var(--foreground)] font-medium">Archive / Unarchive</span>, and destructive <span class="text-[var(--foreground)] font-medium">Move to Trash</span> / <span class="text-[var(--foreground)] font-medium">Leave shared note</span>.
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--secondary)] font-mono text-[11px] font-bold text-[var(--foreground)]">4</span>
+              <div>
+                <span class="font-semibold text-[var(--foreground)]">React Native Layering &amp; Polish:</span>
+                Built via <code class="text-[var(--code-foreground)]">@rn-primitives/portal</code> + Android <code class="text-[var(--code-foreground)]">BackHandler</code> + swipe-down handle dismissal so Collaborators, Share, Label Manager, and destructive Confirm Dialogs always stack cleanly on top.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Event Log -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Interaction Log</h2>
+            <span id="log-count" class="text-xs text-[var(--muted-foreground)]">Ready</span>
+          </div>
+          <div id="event-log" class="thin-scroll mt-2 max-h-28 space-y-1 overflow-y-auto font-mono text-xs text-[var(--muted-foreground)]">
+            <div>Hold any note card for 320ms (or click a scenario above) to test the Bottom Action Sheet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NOTE_COLORS = [
+      { id: 'default', name: 'Default', light: { bg: '#ffffff', border: '#e5e7eb' }, dark: { bg: '#171717', border: '#2e2e2e' } },
+      { id: 'coral',   name: 'Coral',   light: { bg: '#fee2e2', border: '#fca5a5' }, dark: { bg: '#3b1d1d', border: '#6b2c2c' } },
+      { id: 'peach',   name: 'Peach',   light: { bg: '#ffedd5', border: '#fdba74' }, dark: { bg: '#3b2615', border: '#6e4522' } },
+      { id: 'sand',    name: 'Sand',    light: { bg: '#fef3c7', border: '#fcd34d' }, dark: { bg: '#382f15', border: '#665423' } },
+      { id: 'mint',    name: 'Mint',    light: { bg: '#d1fae5', border: '#6ee7b7' }, dark: { bg: '#153328', border: '#245c47' } },
+      { id: 'sage',    name: 'Sage',    light: { bg: '#e0f2fe', border: '#7dd3fc' }, dark: { bg: '#152d3a', border: '#26536b' } },
+      { id: 'fog',     name: 'Fog',     light: { bg: '#e0e7ff', border: '#a5b4fc' }, dark: { bg: '#1e223d', border: '#384073' } },
+      { id: 'dusk',    name: 'Dusk',    light: { bg: '#ede9fe', border: '#c4b5fd' }, dark: { bg: '#291f3d', border: '#4b3870' } },
+      { id: 'blossom', name: 'Blossom', light: { bg: '#fce7f3', border: '#f9a8d4' }, dark: { bg: '#3b1c2d', border: '#6b2f51' } },
+      { id: 'clay',    name: 'Clay',    light: { bg: '#f1f5f9', border: '#cbd5e1' }, dark: { bg: '#242933', border: '#3f4756' } },
+    ];
+
+    const INITIAL_LABELS = [
+      { id: 'lbl-grocery', name: 'Groceries' },
+      { id: 'lbl-recipe', name: 'Recipes' },
+      { id: 'lbl-parts', name: 'Parts List' },
+      { id: 'lbl-weekend', name: 'Weekend' },
+    ];
+
+    function makeInitialNotes() {
+      return [
+        {
+          id: 'grocery',
+          title: 'Weekly Grocery Run',
+          mode: 'checklist',
+          items: [
+            { text: 'Fresh milk 2L', checked: false },
+            { text: 'Free-range eggs (12)', checked: false },
+            { text: 'Sourdough loaf', checked: false },
+            { text: 'Calamansi 500g', checked: true },
+          ],
+          color: 'mint',
+          isPinned: true,
+          status: 'active',
+          myRole: 'owner',
+          ownerName: 'You',
+          collabCount: 2,
+          labelIds: ['lbl-grocery'],
+        },
+        {
+          id: 'party',
+          title: 'Saturday BBQ Prep',
+          mode: 'checklist',
+          items: [
+            { text: 'Pork belly 2kg', checked: false },
+            { text: 'Charcoal & tongs', checked: false },
+            { text: 'Ice cubes 3 bags', checked: false },
+          ],
+          color: 'dusk',
+          isPinned: false,
+          status: 'active',
+          myRole: 'editor',
+          ownerName: 'Alex Rivera',
+          collabCount: 3,
+          labelIds: ['lbl-weekend'],
+        },
+        {
+          id: 'recipe',
+          title: 'Crispy Sisig Recipe',
+          mode: 'text',
+          preview: 'Boil pork mask with bay leaves & peppercorn until tender, grill until crisp, dice finely...',
+          color: 'peach',
+          isPinned: false,
+          status: 'active',
+          myRole: 'viewer',
+          ownerName: 'Chef Mia',
+          collabCount: 2,
+          labelIds: ['lbl-recipe'],
+        },
+        {
+          id: 'parts',
+          title: 'Bike Maintenance Parts',
+          mode: 'text',
+          preview: '- 11-speed chain\n- Hydraulic mineral oil\n- Brake pads (resin)',
+          color: 'default',
+          isPinned: false,
+          status: 'active',
+          myRole: 'owner',
+          ownerName: 'You',
+          collabCount: 0,
+          labelIds: ['lbl-parts'],
+        },
+        {
+          id: 'archived-note',
+          title: 'March Pantry Restock',
+          mode: 'checklist',
+          items: [
+            { text: 'Jasmine rice 10kg', checked: true },
+            { text: 'Olive oil 1L', checked: true },
+          ],
+          color: 'sage',
+          isPinned: false,
+          status: 'archived',
+          myRole: 'owner',
+          ownerName: 'You',
+          collabCount: 0,
+          labelIds: ['lbl-grocery'],
+        },
+        {
+          id: 'trashed-note',
+          title: 'Old Hardware Store Quote',
+          mode: 'text',
+          preview: 'PVC pipes 3/4" x 4pcs, Teflon tape, elbow joints',
+          color: 'coral',
+          isPinned: false,
+          status: 'trashed',
+          daysLeft: 29,
+          myRole: 'owner',
+          ownerName: 'You',
+          collabCount: 0,
+          labelIds: ['lbl-parts'],
+        },
+      ];
+    }
+
+    const state = {
+      mode: 'dark',
+      layout: 'grid',
+      navView: 'all',
+      labels: INITIAL_LABELS.map((l) => ({ ...l })),
+      notes: makeInitialNotes(),
+      sheetNoteId: null,
+      modal: null,
+      toast: null,
+      toastTimer: null,
+      logs: [],
+    };
+
+    function logEvent(text) {
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      state.logs.unshift(`[${time}] ${text}`);
+      if (state.logs.length > 25) state.logs.pop();
+      const logEl = document.getElementById('event-log');
+      const countEl = document.getElementById('log-count');
+      countEl.textContent = `${state.logs.length} action${state.logs.length === 1 ? '' : 's'}`;
+      logEl.innerHTML = state.logs
+        .map((line) => `<div class="truncate">${escapeHtml(line)}</div>`)
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getSurface(colorId) {
+      const preset = NOTE_COLORS.find((c) => c.id === colorId) || NOTE_COLORS[0];
+      return state.mode === 'dark' ? preset.dark : preset.light;
+    }
+
+    function showToast(message, opts = {}) {
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toast = {
+        id: Date.now(),
+        message,
+        tone: opts.tone || 'default',
+        actionLabel: opts.actionLabel || null,
+        onAction: opts.onAction || null,
+      };
+      renderToast();
+      state.toastTimer = setTimeout(() => {
+        state.toast = null;
+        renderToast();
+      }, opts.actionLabel ? 4000 : 2400);
+    }
+
+    function dismissToast() {
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toast = null;
+      renderToast();
+    }
+
+    function renderToast() {
+      const slot = document.getElementById('sim-toast-slot');
+      if (!state.toast) {
+        slot.innerHTML = '';
+        return;
+      }
+      const t = state.toast;
+      const borderColor = t.tone === 'destructive' ? 'rgba(239,68,68,0.45)' : 'var(--sim-border)';
+      const dotColor = t.tone === 'destructive' ? '#ef4444' : t.tone === 'success' ? '#10b981' : 'var(--sim-brand-text)';
+      slot.innerHTML = `
+        <div
+          id="active-toast-banner"
+          class="animate-toast pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-xl cursor-pointer"
+          style="background: var(--sim-card); border-color: ${borderColor};"
+          title="Click or swipe to dismiss"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="h-2 w-2 shrink-0 rounded-full" style="background: ${dotColor};"></span>
+            <span class="truncate text-xs font-medium" style="color: var(--sim-fg);">${escapeHtml(t.message)}</span>
+          </div>
+          ${
+            t.actionLabel
+              ? `<button id="toast-undo-btn" type="button" class="shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">${escapeHtml(t.actionLabel)}</button>`
+              : ''
+          }
+        </div>
+      `;
+      const banner = document.getElementById('active-toast-banner');
+      banner.addEventListener('click', (e) => {
+        if (e.target.closest('#toast-undo-btn')) return;
+        dismissToast();
+      });
+      const undoBtn = document.getElementById('toast-undo-btn');
+      if (undoBtn && t.onAction) {
+        undoBtn.addEventListener('click', () => {
+          const fn = t.onAction;
+          dismissToast();
+          fn();
+        });
+      }
+    }
+
+    function renderCardHtml(note) {
+      const surf = getSurface(note.color);
+      const isSelected = state.sheetNoteId === note.id;
+      const labels = note.labelIds
+        .map((id) => state.labels.find((l) => l.id === id))
+        .filter(Boolean);
+      const unchecked = note.mode === 'checklist' ? note.items.filter((i) => !i.checked) : [];
+      const checkedCount = note.mode === 'checklist' ? note.items.filter((i) => i.checked).length : 0;
+
+      const bodyHtml =
+        note.mode === 'checklist'
+          ? `<div class="mt-2 space-y-1">
+              ${unchecked
+                .slice(0, 3)
+                .map(
+                  (it) => `<div class="flex items-center gap-1.5 text-[11px]" style="color: var(--sim-fg);">
+                    <span class="inline-block h-3 w-3 shrink-0 rounded border" style="border-color: var(--sim-muted);"></span>
+                    <span class="truncate">${escapeHtml(it.text)}</span>
+                  </div>`
+                )
+                .join('')}
+              ${checkedCount > 0 ? `<div class="text-[10px]" style="color: var(--sim-muted);">✓ ${checkedCount} checked</div>` : ''}
+            </div>`
+          : `<p class="mt-1.5 line-clamp-3 whitespace-pre-line text-[11px] leading-4" style="color: var(--sim-fg); opacity: 0.9;">${escapeHtml(note.preview || '')}</p>`;
+
+      return `
+        <div
+          data-note-id="${note.id}"
+          class="note-card-interactive relative cursor-pointer overflow-hidden rounded-2xl border p-3 ${isSelected ? 'note-card-selected' : ''}"
+          style="background: ${surf.bg}; border-color: ${isSelected ? 'var(--sim-primary)' : surf.border};"
+        >
+          <div class="flex items-start justify-between gap-1.5">
+            <div class="text-xs font-bold leading-snug" style="color: var(--sim-fg);">${escapeHtml(note.title || 'Untitled')}</div>
+            ${
+              note.status !== 'trashed'
+                ? `<span class="shrink-0 text-[11px]" style="color: ${note.isPinned ? 'var(--sim-brand-text)' : 'var(--sim-muted)'};">${note.isPinned ? '📌' : ''}</span>`
+                : ''
+            }
+          </div>
+          ${
+            note.myRole !== 'owner'
+              ? `<div class="mt-1 flex flex-wrap items-center gap-1">
+                  <span class="rounded px-1.5 py-0.5 text-[9px]" style="background: rgba(128,128,128,0.16); color: var(--sim-muted);">Shared by ${escapeHtml(note.ownerName)}</span>
+                  ${note.myRole === 'viewer' ? `<span class="rounded px-1.5 py-0.5 text-[9px]" style="background: rgba(128,128,128,0.16); color: var(--sim-muted);">👁 View only</span>` : ''}
+                </div>`
+              : ''
+          }
+          ${bodyHtml}
+          ${
+            labels.length > 0 || note.collabCount > 0
+              ? `<div class="mt-2.5 flex flex-wrap items-center justify-between gap-1">
+                  <div class="flex flex-wrap gap-1">
+                    ${labels
+                      .map(
+                        (lbl) => `<span class="rounded-full border px-2 py-0.5 text-[9px]" style="border-color: ${surf.border}; background: rgba(128,128,128,0.1); color: var(--sim-fg);">${escapeHtml(lbl.name)}</span>`
+                      )
+                      .join('')}
+                  </div>
+                  ${
+                    note.collabCount > 0
+                      ? `<span class="rounded-full px-1.5 py-0.5 text-[9px] font-semibold" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">👥 ${note.collabCount}</span>`
+                      : ''
+                  }
+                </div>`
+              : ''
+          }
+          ${
+            note.status === 'trashed'
+              ? `<div class="mt-2 border-t pt-1.5 text-[10px]" style="border-color: ${surf.border}; color: var(--sim-destructive);">Deletes in ${note.daysLeft || 30}d</div>`
+              : ''
+          }
+        </div>
+      `;
+    }
+
+    function attachHoldListeners() {
+      const cards = document.querySelectorAll('[data-note-id]');
+      cards.forEach((card) => {
+        const noteId = card.getAttribute('data-note-id');
+        let timer = null;
+        let held = false;
+
+        const clearHold = () => {
+          if (timer) {
+            clearTimeout(timer);
+            timer = null;
+          }
+          card.classList.remove('note-card-holding');
+        };
+
+        card.addEventListener('pointerdown', (e) => {
+          if (e.button === 2) return;
+          held = false;
+          card.classList.add('note-card-holding');
+          timer = setTimeout(() => {
+            held = true;
+            card.classList.remove('note-card-holding');
+            openActionSheet(noteId);
+          }, 320);
+        });
+        card.addEventListener('pointerup', () => {
+          clearHold();
+          if (!held) {
+            const note = state.notes.find((n) => n.id === noteId);
+            if (note) {
+              showToast(`Tapped "${note.title}" — hold to open actions`);
+              logEvent(`Short tap on "${note.title}" (would open editor)`);
+            }
+          }
+        });
+        card.addEventListener('pointerleave', clearHold);
+        card.addEventListener('pointercancel', clearHold);
+        card.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          clearHold();
+          openActionSheet(noteId);
+        });
+      });
+    }
+
+    function renderFeed() {
+      const feed = document.getElementById('sim-feed');
+      const filtered = state.notes.filter((n) => {
+        if (state.navView === 'archive') return n.status === 'archived';
+        if (state.navView === 'trash') return n.status === 'trashed';
+        return n.status === 'active';
+      });
+
+      const eyebrow = document.getElementById('sim-eyebrow');
+      const title = document.getElementById('sim-title');
+      if (state.navView === 'archive') {
+        eyebrow.textContent = `Archive • ${filtered.length} items`;
+        title.textContent = 'Archived Notes';
+      } else if (state.navView === 'trash') {
+        eyebrow.textContent = `Trash • ${filtered.length} items`;
+        title.textContent = 'Trash';
+      } else {
+        eyebrow.textContent = `Lists & Notes • ${filtered.length} items`;
+        title.textContent = 'All Lists & Notes';
+      }
+
+      document.querySelectorAll('.sim-nav-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-nav') === state.navView;
+        btn.style.background = active ? 'var(--sim-primary)' : 'var(--sim-secondary)';
+        btn.style.color = active ? 'var(--sim-primary-fg)' : 'var(--sim-muted)';
+      });
+
+      if (filtered.length === 0) {
+        feed.innerHTML = `
+          <div class="flex h-64 flex-col items-center justify-center text-center">
+            <div class="text-xs font-semibold" style="color: var(--sim-fg);">No notes in ${state.navView}</div>
+            <div class="mt-1 text-[11px]" style="color: var(--sim-muted);">Switch tabs or click Reset Demo above.</div>
+          </div>
+        `;
+        return;
+      }
+
+      const pinned = state.navView === 'all' ? filtered.filter((n) => n.isPinned) : [];
+      const others = state.navView === 'all' ? filtered.filter((n) => !n.isPinned) : filtered;
+
+      const renderGroup = (list) => {
+        if (state.layout === 'list') {
+          return `<div class="space-y-2">${list.map(renderCardHtml).join('')}</div>`;
+        }
+        const left = list.filter((_, idx) => idx % 2 === 0);
+        const right = list.filter((_, idx) => idx % 2 === 1);
+        return `
+          <div class="grid grid-cols-2 items-start gap-2">
+            <div class="space-y-2">${left.map(renderCardHtml).join('')}</div>
+            <div class="space-y-2">${right.map(renderCardHtml).join('')}</div>
+          </div>
+        `;
+      };
+
+      let html = '';
+      if (pinned.length > 0) {
+        html += `<div class="mb-3 space-y-1.5"><div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--sim-muted);">Pinned</div>${renderGroup(pinned)}</div>`;
+      }
+      if (others.length > 0) {
+        html += `<div class="space-y-1.5">${pinned.length > 0 ? `<div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--sim-muted);">Others</div>` : ''}${renderGroup(others)}</div>`;
+      }
+      feed.innerHTML = html;
+      attachHoldListeners();
+    }
+
+    function openActionSheet(noteId) {
+      const note = state.notes.find((n) => n.id === noteId);
+      if (!note) return;
+      const targetNav = note.status === 'archived' ? 'archive' : note.status === 'trashed' ? 'trash' : 'all';
+      if (state.navView !== targetNav) state.navView = targetNav;
+      state.sheetNoteId = noteId;
+      logEvent(`Opened Bottom Action Sheet for "${note.title}" (${note.status}, ${note.myRole})`);
+      renderAll();
+    }
+
+    function closeActionSheet() {
+      state.sheetNoteId = null;
+      renderAll();
+    }
+
+    function renderActionSheet() {
+      const slot = document.getElementById('sim-sheet-slot');
+      const note = state.notes.find((n) => n.id === state.sheetNoteId);
+      if (!note) {
+        slot.innerHTML = '';
+        return;
+      }
+
+      const surf = getSurface(note.color);
+      const isTrashed = note.status === 'trashed';
+      const isArchived = note.status === 'archived';
+      const isOwner = note.myRole === 'owner';
+      const canEdit = note.myRole !== 'viewer' && !isTrashed;
+
+      const subtitleParts = [];
+      if (isTrashed) {
+        subtitleParts.push(`In Trash • Deletes in ${note.daysLeft || 30}d`);
+      } else {
+        if (isArchived) subtitleParts.push('Archived');
+        if (!isOwner) subtitleParts.push(`Shared by ${note.ownerName}${note.myRole === 'viewer' ? ' (View only)' : ''}`);
+        else subtitleParts.push(note.mode === 'checklist' ? `Checklist • ${note.items.length} items` : 'Note');
+      }
+
+      const colorSection = !isTrashed
+        ? `
+          <div class="border-b px-4 py-2.5" style="border-color: var(--sim-border);">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--sim-muted);">Color</span>
+              ${
+                !canEdit
+                  ? `<span class="text-[10px]" style="color: var(--sim-muted);">Owner / editor only</span>`
+                  : `<span class="text-[10px]" style="color: var(--sim-muted);">${escapeHtml((NOTE_COLORS.find((c) => c.id === note.color) || NOTE_COLORS[0]).name)}</span>`
+              }
+            </div>
+            <div class="thin-scroll flex items-center gap-2 overflow-x-auto pb-1 ${!canEdit ? 'opacity-45 pointer-events-none' : ''}">
+              ${NOTE_COLORS.map((c) => {
+                const cSurf = state.mode === 'dark' ? c.dark : c.light;
+                const active = note.color === c.id;
+                return `
+                  <button
+                    type="button"
+                    data-pick-color="${c.id}"
+                    title="${c.name}"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition hover:scale-105"
+                    style="background: ${cSurf.bg}; border-color: ${active ? 'var(--sim-primary)' : cSurf.border};"
+                  >
+                    ${active ? `<span class="text-[11px] font-bold" style="color: var(--sim-brand-text);">✓</span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `
+        : '';
+
+      const labelsSection = !isTrashed
+        ? `
+          <div class="border-b px-4 py-2.5" style="border-color: var(--sim-border);">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--sim-muted);">Labels</span>
+              <button type="button" id="sheet-manage-labels" class="text-[11px] font-semibold" style="color: var(--sim-brand-text);">+ Manage</button>
+            </div>
+            <div class="thin-scroll flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              ${state.labels
+                .map((lbl) => {
+                  const selected = note.labelIds.includes(lbl.id);
+                  return `
+                    <button
+                      type="button"
+                      data-toggle-label="${lbl.id}"
+                      class="flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition"
+                      style="
+                        background: ${selected ? 'var(--sim-primary-soft)' : 'var(--sim-secondary)'};
+                        border-color: ${selected ? 'var(--sim-primary)' : 'var(--sim-border)'};
+                        color: ${selected ? 'var(--sim-brand-text)' : 'var(--sim-fg)'};
+                      "
+                    >
+                      ${selected ? '<span>✓</span>' : ''}
+                      <span>${escapeHtml(lbl.name)}</span>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `
+        : '';
+
+      const actionsHtml = isTrashed
+        ? `
+          <div class="p-2 space-y-1">
+            <button data-action="restore" type="button" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition hover:opacity-85" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Restore note</span>
+            </button>
+            <button data-action="delete" type="button" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition hover:opacity-85" style="color: var(--sim-destructive);">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              <span>Delete forever</span>
+            </button>
+          </div>
+        `
+        : `
+          <div class="p-2 space-y-0.5">
+            <button data-action="pin" type="button" class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-medium transition hover:bg-white/5" style="color: var(--sim-fg);">
+              <span class="flex items-center gap-3">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="${note.isPinned ? 'currentColor' : 'none'}" stroke="${note.isPinned ? 'var(--sim-brand-text)' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: ${note.isPinned ? 'var(--sim-brand-text)' : 'var(--sim-muted)'};"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                <span>${note.isPinned ? 'Unpin note' : 'Pin note'}</span>
+              </span>
+              ${note.isPinned ? `<span class="text-[10px]" style="color: var(--sim-brand-text);">Pinned</span>` : ''}
+            </button>
+
+            <button data-action="collaborators" type="button" class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-medium transition hover:bg-white/5" style="color: var(--sim-fg);">
+              <span class="flex items-center gap-3">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--sim-muted);"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                <span>Collaborators</span>
+              </span>
+              ${
+                note.collabCount > 0
+                  ? `<span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">${note.collabCount}</span>`
+                  : ''
+              }
+            </button>
+
+            <button data-action="share" type="button" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition hover:bg-white/5" style="color: var(--sim-fg);">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--sim-muted);"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <span>Share a copy</span>
+            </button>
+
+            <button data-action="archive" type="button" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition hover:bg-white/5" style="color: var(--sim-fg);">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: ${isArchived ? 'var(--sim-brand-text)' : 'var(--sim-muted)'};"><rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>
+              <span>${isArchived ? 'Unarchive' : 'Archive'}</span>
+            </button>
+
+            <div class="my-1.5 border-t" style="border-color: var(--sim-border);"></div>
+
+            <button data-action="delete" type="button" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition hover:bg-red-500/10" style="color: var(--sim-destructive);">
+              ${
+                isOwner
+                  ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Move to Trash</span>`
+                  : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Leave shared note</span>`
+              }
+            </button>
+          </div>
+        `;
+
+      slot.innerHTML = `
+        <div id="sheet-backdrop" class="animate-overlay pointer-events-auto absolute inset-0 flex flex-col justify-end" style="background: var(--sim-overlay);">
+          <div id="sheet-panel" class="animate-sheet-up max-h-[82%] overflow-y-auto rounded-t-3xl border-t pb-4 shadow-2xl" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <!-- Drag Handle -->
+            <div id="sheet-handle" class="flex cursor-pointer justify-center pb-1.5 pt-2.5" title="Tap handle to close">
+              <div class="h-1 w-10 rounded-full" style="background: var(--sim-border);"></div>
+            </div>
+
+            <!-- Note Context Header -->
+            <div class="flex items-center justify-between gap-2.5 border-b px-4 pb-3 pt-1" style="border-color: var(--sim-border);">
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span class="h-4 w-4 shrink-0 rounded-full border-2" style="background: ${surf.bg}; border-color: ${surf.border};"></span>
+                <div class="min-w-0">
+                  <div class="truncate text-sm font-bold" style="color: var(--sim-fg);">${escapeHtml(note.title || 'Untitled')}</div>
+                  <div class="truncate text-[11px]" style="color: var(--sim-muted);">${escapeHtml(subtitleParts.join(' • '))}</div>
+                </div>
+              </div>
+              <button id="sheet-close-btn" type="button" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs" style="background: var(--sim-secondary); color: var(--sim-muted);">✕</button>
+            </div>
+
+            ${colorSection}
+            ${labelsSection}
+            ${actionsHtml}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('sheet-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'sheet-backdrop') closeActionSheet();
+      });
+      document.getElementById('sheet-close-btn').addEventListener('click', closeActionSheet);
+      document.getElementById('sheet-handle').addEventListener('click', closeActionSheet);
+
+      slot.querySelectorAll('[data-pick-color]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const colorId = btn.getAttribute('data-pick-color');
+          note.color = colorId;
+          logEvent(`Changed "${note.title}" color → ${colorId}`);
+          renderAll();
+        });
+      });
+
+      slot.querySelectorAll('[data-toggle-label]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const lblId = btn.getAttribute('data-toggle-label');
+          const lbl = state.labels.find((l) => l.id === lblId);
+          const has = note.labelIds.includes(lblId);
+          note.labelIds = has ? note.labelIds.filter((id) => id !== lblId) : [...note.labelIds, lblId];
+          logEvent(`${has ? 'Removed' : 'Added'} label "${lbl?.name}" on "${note.title}"`);
+          renderAll();
+        });
+      });
+
+      const manageBtn = document.getElementById('sheet-manage-labels');
+      if (manageBtn) {
+        manageBtn.addEventListener('click', () => {
+          closeActionSheet();
+          openModal({
+            kind: 'info',
+            title: 'Label Manager',
+            description: 'Opens LabelManagerDialog to create, rename, or delete custom labels.',
+            confirmLabel: 'Done',
+          });
+          logEvent('Opened Label Manager from action sheet');
+        });
+      }
+
+      slot.querySelectorAll('[data-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.getAttribute('data-action');
+          handleSheetAction(note, act);
+        });
+      });
+    }
+
+    function handleSheetAction(note, action) {
+      closeActionSheet();
+
+      if (action === 'pin') {
+        const wasPinned = note.isPinned;
+        const wasArchived = note.status === 'archived';
+        note.isPinned = !wasPinned;
+        if (note.isPinned && wasArchived) note.status = 'active';
+        logEvent(`${note.isPinned ? 'Pinned' : 'Unpinned'} "${note.title}"`);
+        showToast(
+          wasPinned ? 'Note unpinned' : wasArchived ? 'Note pinned & unarchived' : 'Note pinned',
+          {
+            actionLabel: 'Undo',
+            onAction: () => {
+              note.isPinned = wasPinned;
+              if (wasArchived) note.status = 'archived';
+              logEvent(`Undid pin on "${note.title}"`);
+              renderAll();
+            },
+          }
+        );
+        renderAll();
+        return;
+      }
+
+      if (action === 'archive') {
+        const wasArchived = note.status === 'archived';
+        const wasPinned = note.isPinned;
+        note.status = wasArchived ? 'active' : 'archived';
+        if (!wasArchived) note.isPinned = false;
+        logEvent(`${wasArchived ? 'Unarchived' : 'Archived'} "${note.title}"`);
+        showToast(wasArchived ? 'Note unarchived' : 'Note archived', {
+          tone: 'success',
+          actionLabel: 'Undo',
+          onAction: () => {
+            note.status = wasArchived ? 'archived' : 'active';
+            note.isPinned = wasPinned;
+            logEvent(`Undid archive on "${note.title}"`);
+            renderAll();
+          },
+        });
+        renderAll();
+        return;
+      }
+
+      if (action === 'collaborators') {
+        logEvent(`Opened CollaboratorsDialog for "${note.title}"`);
+        openModal({
+          kind: 'info',
+          title: 'Collaborators',
+          description: `Opens CollaboratorsDialog for "${note.title}" (exact email invite, INV-XXXXXX short code & QR, roles, and active members).`,
+          confirmLabel: 'Close',
+        });
+        return;
+      }
+
+      if (action === 'share') {
+        logEvent(`Opened ShareNoteDialog for "${note.title}"`);
+        openModal({
+          kind: 'info',
+          title: 'Share a Copy',
+          description: `Opens ShareNoteDialog for "${note.title}" (generates a read-only SHR-XXXXXX link, short code, and scannable QR).`,
+          confirmLabel: 'Close',
+        });
+        return;
+      }
+
+      if (action === 'restore') {
+        note.status = 'active';
+        logEvent(`Restored "${note.title}" from Trash`);
+        showToast('Note restored', {
+          tone: 'success',
+          actionLabel: 'Undo',
+          onAction: () => {
+            note.status = 'trashed';
+            logEvent(`Undid restore on "${note.title}"`);
+            renderAll();
+          },
+        });
+        renderAll();
+        return;
+      }
+
+      if (action === 'delete') {
+        if (note.myRole !== 'owner') {
+          openModal({
+            kind: 'confirm',
+            title: 'Leave shared note?',
+            description: `You will lose access to "${note.title}" owned by ${note.ownerName} unless they invite you again.`,
+            confirmLabel: 'Leave',
+            destructive: true,
+            onConfirm: () => {
+              state.notes = state.notes.filter((n) => n.id !== note.id);
+              logEvent(`Left shared note "${note.title}"`);
+              showToast('Left shared note', { tone: 'destructive' });
+              renderAll();
+            },
+          });
+          return;
+        }
+
+        if (note.status === 'trashed') {
+          openModal({
+            kind: 'confirm',
+            title: 'Delete permanently?',
+            description: `"${note.title}" will be permanently deleted and cannot be recovered.`,
+            confirmLabel: 'Delete forever',
+            destructive: true,
+            onConfirm: () => {
+              state.notes = state.notes.filter((n) => n.id !== note.id);
+              logEvent(`Permanently deleted "${note.title}"`);
+              showToast('Deleted permanently', { tone: 'destructive' });
+              renderAll();
+            },
+          });
+          return;
+        }
+
+        const wasArchived = note.status === 'archived';
+        const wasPinned = note.isPinned;
+        openModal({
+          kind: 'confirm',
+          title: 'Move to Trash?',
+          description: `Move "${note.title}" to Trash? You can restore it within 30 days.`,
+          confirmLabel: 'Move to Trash',
+          destructive: true,
+          onConfirm: () => {
+            note.status = 'trashed';
+            note.isPinned = false;
+            note.daysLeft = 30;
+            logEvent(`Moved "${note.title}" to Trash`);
+            showToast('Moved to Trash', {
+              tone: 'destructive',
+              actionLabel: 'Undo',
+              onAction: () => {
+                note.status = wasArchived ? 'archived' : 'active';
+                note.isPinned = wasPinned;
+                logEvent(`Restored "${note.title}" via Undo`);
+                showToast(wasArchived ? 'Restored to Archive' : wasPinned ? 'Note restored & pinned' : 'Note restored', { tone: 'success' });
+                renderAll();
+              },
+            });
+            renderAll();
+          },
+        });
+      }
+    }
+
+    function openModal(modal) {
+      state.modal = modal;
+      renderModal();
+    }
+
+    function closeModal() {
+      state.modal = null;
+      renderModal();
+    }
+
+    function renderModal() {
+      const slot = document.getElementById('sim-modal-slot');
+      if (!state.modal) {
+        slot.innerHTML = '';
+        return;
+      }
+      const m = state.modal;
+      slot.innerHTML = `
+        <div id="modal-backdrop" class="animate-overlay pointer-events-auto absolute inset-0 flex items-center justify-center p-5" style="background: var(--sim-overlay);">
+          <div class="w-full max-w-[320px] rounded-2xl border p-4 shadow-2xl" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <div class="text-sm font-bold" style="color: ${m.destructive ? 'var(--sim-destructive)' : 'var(--sim-fg)'};">${escapeHtml(m.title)}</div>
+            <p class="mt-1.5 text-xs leading-5" style="color: var(--sim-muted);">${escapeHtml(m.description)}</p>
+            <div class="mt-4 flex items-center gap-2">
+              ${
+                m.kind === 'confirm'
+                  ? `<button id="modal-cancel" type="button" class="flex-1 rounded-xl border py-2 text-xs font-medium" style="border-color: var(--sim-border); color: var(--sim-fg);">Cancel</button>`
+                  : ''
+              }
+              <button id="modal-confirm" type="button" class="flex-1 rounded-xl py-2 text-xs font-semibold text-white" style="background: ${m.destructive ? '#ef4444' : 'var(--sim-primary)'};">${escapeHtml(m.confirmLabel || 'OK')}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-backdrop') closeModal();
+      });
+      const cancelBtn = document.getElementById('modal-cancel');
+      if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+      document.getElementById('modal-confirm').addEventListener('click', () => {
+        const fn = m.onConfirm;
+        closeModal();
+        if (fn) fn();
+      });
+    }
+
+    function renderControls() {
+      const shell = document.getElementById('phone-shell');
+      shell.setAttribute('data-mode', state.mode);
+
+      const setToggle = (id, active) => {
+        const el = document.getElementById(id);
+        el.style.background = active ? 'var(--primary)' : 'transparent';
+        el.style.color = active ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      };
+      setToggle('btn-mode-dark', state.mode === 'dark');
+      setToggle('btn-mode-light', state.mode === 'light');
+      setToggle('btn-layout-grid', state.layout === 'grid');
+      setToggle('btn-layout-list', state.layout === 'list');
+    }
+
+    function renderAll() {
+      renderControls();
+      renderFeed();
+      renderActionSheet();
+      renderModal();
+      renderToast();
+    }
+
+    document.getElementById('btn-mode-dark').addEventListener('click', () => { state.mode = 'dark'; renderAll(); });
+    document.getElementById('btn-mode-light').addEventListener('click', () => { state.mode = 'light'; renderAll(); });
+    document.getElementById('btn-layout-grid').addEventListener('click', () => { state.layout = 'grid'; renderAll(); });
+    document.getElementById('btn-layout-list').addEventListener('click', () => { state.layout = 'list'; renderAll(); });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.notes = makeInitialNotes();
+      state.navView = 'all';
+      state.sheetNoteId = null;
+      state.modal = null;
+      dismissToast();
+      logEvent('Reset demo notes');
+      renderAll();
+    });
+
+    document.querySelectorAll('.sim-nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.navView = btn.getAttribute('data-nav');
+        state.sheetNoteId = null;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('[data-trigger]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-trigger');
+        if (!state.notes.find((n) => n.id === id)) {
+          state.notes = makeInitialNotes();
+        }
+        openActionSheet(id);
+      });
+    });
+
+    state.sheetNoteId = 'grocery';
+    renderAll();
+  </script>
+</body>
+</html>

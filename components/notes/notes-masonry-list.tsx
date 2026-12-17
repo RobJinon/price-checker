@@ -22,8 +22,10 @@ type NotesMasonryListProps = {
   searchQuery: string;
   canSyncCloud: boolean;
   isSyncing: boolean;
+  selectedNoteId?: string | null;
   onRefresh: () => void;
   onOpenNote: (note: NoteItem) => void;
+  onLongPressNote?: (note: NoteItem) => void;
   onTogglePin: (note: NoteItem) => void;
   onToggleCheckItem: (noteId: string, itemId: string) => void;
   onRequestDeleteOrLeave: (note: NoteItem) => void;
@@ -38,8 +40,10 @@ export function NotesMasonryList({
   searchQuery,
   canSyncCloud,
   isSyncing,
+  selectedNoteId = null,
   onRefresh,
   onOpenNote,
+  onLongPressNote,
   onTogglePin,
   onToggleCheckItem,
   onRequestDeleteOrLeave,
@@ -77,7 +81,9 @@ export function NotesMasonryList({
               labelsById={labelsById}
               layout="list"
               canSyncCloud={canSyncCloud}
+              isSelected={selectedNoteId === note.id}
               onPress={onOpenNote}
+              onLongPress={onLongPressNote}
               onTogglePin={onTogglePin}
               onToggleCheckItem={onToggleCheckItem}
               onRequestDeleteOrLeave={onRequestDeleteOrLeave}
@@ -100,7 +106,9 @@ export function NotesMasonryList({
               labelsById={labelsById}
               layout="grid"
               canSyncCloud={canSyncCloud}
+              isSelected={selectedNoteId === note.id}
               onPress={onOpenNote}
+              onLongPress={onLongPressNote}
               onTogglePin={onTogglePin}
               onToggleCheckItem={onToggleCheckItem}
               onRequestDeleteOrLeave={onRequestDeleteOrLeave}
@@ -116,7 +124,9 @@ export function NotesMasonryList({
               labelsById={labelsById}
               layout="grid"
               canSyncCloud={canSyncCloud}
+              isSelected={selectedNoteId === note.id}
               onPress={onOpenNote}
+              onLongPress={onLongPressNote}
               onTogglePin={onTogglePin}
               onToggleCheckItem={onToggleCheckItem}
               onRequestDeleteOrLeave={onRequestDeleteOrLeave}
