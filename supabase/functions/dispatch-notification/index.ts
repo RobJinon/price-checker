@@ -8,11 +8,17 @@ type EventType =
   | 'user_unapproved'
   | 'user_banned'
   | 'user_unbanned'
-  | 'user_deleted';
+  | 'user_deleted'
+  | 'note_collaborator_invited';
 
 type NotificationEventMetadata = {
   next_status?: string;
   push_tokens?: unknown;
+  note_id?: string;
+  note_title?: string;
+  owner_id?: string;
+  owner_name?: string;
+  permission?: string;
 };
 
 type NotificationEventRecord = {
@@ -1161,6 +1167,60 @@ async function handleUserDeleted(
   };
 }
 
+async function handleNoteCollaboratorInvited(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  record: NotificationEventRecord
+) {
+  const targetEmail = record.target_email.trim().toLowerCase();
+  const noteId =
+    typeof record.metadata?.note_id === 'string' && record.metadata.note_id.trim()
+      ? record.metadata.note_id.trim()
+      : undefined;
+  const noteTitle =
+    typeof record.metadata?.note_title === 'string' && record.metadata.note_title.trim()
+      ? record.metadata.note_title.trim()
+      : 'Untitled list';
+  const ownerName =
+    typeof record.metadata?.owner_name === 'string' && record.metadata.owner_name.trim()
+      ? record.metadata.owner_name.trim()
+      : 'Someone';
+  const permission = record.metadata?.permission === 'viewer' ? 'viewer' : 'editor';
+  const actionVerb = permission === 'viewer' ? 'view' : 'edit';
+
+  const pushTokens = await getUserPushTokensByEmail(supabaseAdmin, targetEmail, {
+    onlyEnabled: true,
+  });
+
+  let pushResult: { sent: number; deadTokensRemoved: number } | { error: string };
+  try {
+    pushResult = await sendExpoPushNotifications(supabaseAdmin, pushTokens, {
+      sound: 'default',
+      priority: 'high',
+      channelId: 'list-invites',
+      title: 'List Collaboration Invite',
+      body: `${ownerName} invited you to ${actionVerb} "${noteTitle}"`,
+      data: {
+        eventType: 'note_collaborator_invited',
+        route: '/(tabs)/notes',
+        view: 'invites',
+        ...(noteId ? { noteId } : {}),
+        permission,
+      },
+    });
+  } catch (error) {
+    console.error('[dispatch-notification] Note invite push failed:', error);
+    pushResult = { error: String(error) };
+  }
+
+  return {
+    eventType: 'note_collaborator_invited',
+    targetEmail,
+    noteId: noteId ?? null,
+    permission,
+    push: pushResult,
+  };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
@@ -1236,6 +1296,9 @@ Deno.serve(async (req: Request) => {
         break;
       case 'user_deleted':
         summary = await handleUserDeleted(supabaseAdmin, payload.record);
+        break;
+      case 'note_collaborator_invited':
+        summary = await handleNoteCollaboratorInvited(supabaseAdmin, payload.record);
         break;
       default:
         summary = { skipped: true, reason: `Unknown event_type: ${payload.record.event_type}` };
