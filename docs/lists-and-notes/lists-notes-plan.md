@@ -13,8 +13,8 @@
 | **Cloud Sync & Collab Access** | **Approved accounts only** (`public.is_approved_user()`). Guests & `pending` users use Lists & Notes **100% locally offline** (including JSON backup export/import) and auto-merge upon approval. |
 | **Rich Text Editor** | **Option A — Offline `react-native-webview` WYSIWYG editor** (inline Bold, Italic, Sm / Body / H2 / H1 while typing, synced with `useAppTheme()`, zero CDN dependency). Cards render native `<Text>` spans for 60fps scrolling. |
 | **Local Storage** | **`AsyncStorage` + local sync outbox** behind a swappable `services/notes-local-storage.ts` interface (can migrate to `expo-sqlite` later without changing Context/UI). |
-| **Sharing & Collaboration** | **Both supported separately:** (1) **Collaborators (`UserPlus`)** for live multi-user editing via Supabase Realtime, and (2) **Share Copy (`Share2`)** for snapshot Link/QR/Text imports. |
-| **Adding Collaborators** | **Exact email lookup only** (privacy-safe: no browsable directory of other users' emails) **+ optional in-person Collab Invite QR**. |
+| **Sharing & Collaboration** | **Both supported separately:** (1) **Collaborators (`UserPlus`)** for live multi-user editing via Supabase Realtime, and (2) **Share Copy (`Share2`)** for snapshot Link / Short Code (`SHR-...`) / QR / Plain Text imports. |
+| **Adding Collaborators** | **Exact email lookup only** (privacy-safe: no browsable directory of other users' emails) **+ Collab Invite Link / Short Code (`INV-...`) & QR**. |
 | **Collaborator Roles** | **Both `Can edit` (`editor`) and `View only` (`viewer`)** permissions. |
 | **Invite Notifications** | **Yes** — email invites trigger a push notification via existing `public.notification_events` + `dispatch-notification` Edge Function, deep-linking straight to **Pending Invites**. |
 
@@ -136,9 +136,9 @@ Email invites follow an explicit **`pending` → `accepted` / declined** flow so
    - **Top-of-Screen Banner:** Inside **Lists & Notes**, whenever `pendingInvites.length > 0`, a banner shows *"1 pending collaboration invite — Review →"*.
    - **Sidebar `Pending Invites` View:** Lists each pending invite card with owner avatar/name, note title, role badge (`Can edit` / `View only`), preview items, and **`Accept & Join`** / **`Decline`** buttons.
    - **Realtime Update:** Because `note_collaborators` is in `supabase_realtime`, incoming invites pop into the banner and badge live without restarting the app!
-3. **In-Person Collab Invite QR (Instant Join):**
-   - Inside the Collaborators dialog, the owner can generate an **In-Person Collab Invite QR** (`price-checker://notes/collab/<token>`).
-   - Because the recipient explicitly scans the QR and taps **"Join Live Collaboration"** in the confirmation modal, it immediately joins them with `status = 'accepted'` (skipping Pending Invites!).
+3. **Collab Invite Link, Short Code & QR (Instant Join):**
+   - Inside the Collaborators dialog, the owner can generate a **Collab Invite Link / Short Code (`INV-XXXXXX`) & QR** (`price-checker://notes/collab/INV-...`).
+   - Whether the recipient scans the QR in person, taps the link in chat, or pastes the `INV-XXXXXX` code into **Import / Join by Link or Code**, they preview the note via `get_note_collab_invite_preview(p_token)` and tap **"Join Live Collaboration"** (`accept_note_collab_invite(p_token)`) to join immediately with `status = 'accepted'` (skipping Pending Invites).
 
 ### 4.2 Where Users Scan Share & Invite QRs (Unified Main Scanner!)
 - **Yes — everything uses the existing main `Scanner` tab ([app/(tabs)/index.tsx](../../app/(tabs)/index.tsx))!**
@@ -147,7 +147,7 @@ Email invites follow an explicit **`pending` → `accepted` / declined** flow so
     1. **Snapshot Share QR** (`price-checker://notes/share/<token>` or dev/alpha variants) → opens **`SharedNoteImportDialog`** (*Import Copy to My Lists & Notes*).
     2. **Live Collab Invite QR** (`price-checker://notes/collab/<token>` or dev/alpha variants) → opens **`CollabInviteJoinDialog`** (*Join Live Collaboration* — gated to approved accounts).
     3. **All other barcodes/QRs** → runs your exact existing product lookup flow untouched.
-- **Remote Import / Join Without Scanning QR (`import-by-code-dialog.tsx`):** Since users often share lists remotely across chats (Messenger, WhatsApp, SMS) and cannot scan a QR in person, the Sidebar Drawer and Pending Invites view include **Import / Join by Link or Code**. Pasting either a full link (`price-checker://notes/share/<token>` or `price-checker://notes/collab/<token>`) or a short code (`k8P2N1` / `INV-...`) automatically detects whether it's a Snapshot Copy or a Live Collab Invite and opens the corresponding preview confirmation dialog!
+- **Remote Import / Join Without Scanning QR (`import-by-code-dialog.tsx`):** Since users often share lists remotely across chats (Messenger, WhatsApp, SMS) and cannot scan a QR in person, the Sidebar Drawer and Pending Invites view include **Import / Join by Link or Code**. Standardized short-code prefixes (**`SHR-XXXXXX`** for Snapshot Copies and **`INV-XXXXXX`** for Live Collab Invites) make pasting either a full link (`price-checker://notes/share/SHR-...` or `price-checker://notes/collab/INV-...`) or a bare short code 100% unambiguous—automatically opening the matching preview confirmation dialog (`expo-clipboard` powers 1-tap Copy & Paste).
 - **Convenient QR Shortcut Inside Lists & Notes:** Both the Sidebar Drawer and the **Pending Invites** screen also include a **"Scan Share / Invite QR"** button that navigates straight to the main `Scanner` tab (`router.push('/(tabs)')`).
 - **Chat Links & OS Camera App:** Dedicated Expo Router deep-link screens (`app/notes/share/[token].tsx` and `app/notes/collab/[token].tsx`) mean tapping a link sent in Messenger/WhatsApp (or scanning with the phone's built-in camera) also opens Price Checker straight into the Import / Join confirmation sheet!
 
@@ -195,8 +195,8 @@ flowchart LR
    - `is_pinned boolean not null default false`, `is_archived boolean not null default false`, `label_ids uuid[] not null default '{}'`, `sort_order int not null default 0`
    - `invited_by uuid references auth.users(id)`, `invited_at timestamptz not null default now()`, `accepted_at timestamptz`
    - `primary key (note_id, user_id)`
-4. **`public.note_shares`** — Snapshot share links/QRs (`token text primary key`, `note_id`, `owner_id`, `owner_display_name`, `snapshot jsonb`, `expires_at`, `revoked_at`, `created_at`).
-5. **`public.note_collab_invites`** — In-person Collab Invite QR tokens (`token text primary key`, `note_id`, `owner_id`, `permission`, `expires_at`, `revoked_at`, `created_at`).
+4. **`public.note_shares`** — Snapshot share links, short codes & QRs (`token text primary key` with standardized **`SHR-XXXXXX`** prefix, `note_id`, `owner_id`, `owner_display_name`, `snapshot jsonb`, `expires_at`, `revoked_at`, `created_at`).
+5. **`public.note_collab_invites`** — Live Collab Invite links, short codes & QRs (`token text primary key` with standardized **`INV-XXXXXX`** prefix, `note_id`, `owner_id`, `permission`, `expires_at`, `revoked_at`, `created_at`).
 
 ### Key RPCs & Security (`public.is_approved_user()`)
 - Recursion-safe `SECURITY DEFINER` helpers: `is_note_owner(p_note_id)`, `is_accepted_collaborator(p_note_id)`, `can_edit_shared_note(p_note_id)`.
@@ -204,9 +204,9 @@ flowchart LR
 - **`invite_note_collaborator_by_email(p_note_id uuid, p_email text, p_permission text)`:** Validates caller owns the note and is approved, matches exact case-insensitive email in `approved_users` (`status = 'approved'`) joined with `auth.users`, inserts `status = 'pending'`, and emits `'note_collaborator_invited'` to `public.notification_events`.
 - **`list_my_pending_note_invites()`:** Returns summary metadata for the caller's `status = 'pending'` invites without exposing full unaccepted notes into the main feed.
 - **`respond_to_note_invite(p_note_id uuid, p_accept boolean)`:** Accepts (`status = 'accepted'`, `accepted_at = now()`) or declines (deletes pending row).
-- **`get_shared_note(p_token text)`** & **`accept_note_collab_invite(p_token text)`:** Secure token lookup/redemption for Snapshot Share QRs and In-Person Collab Invite QRs.
+- **`get_shared_note(p_token text)`**, **`get_note_collab_invite_preview(p_token text)`**, & **`accept_note_collab_invite(p_token text)`:** Secure token lookup/preview/redemption for Snapshot Share (`SHR-...`) and Live Collab Invite (`INV-...`) QRs, deep links, and pasted short codes—ensuring users always preview title, owner, permission, and sample items before confirming join.
 - **Label Cleanup Trigger:** `AFTER DELETE ON public.user_note_labels` removes the deleted label UUID from both `user_notes.label_ids` and `note_collaborators.label_ids` for that user.
-- **30-Day Trash Auto-Purge:** Daily Supabase `pg_cron` job deleting trashed notes older than 30 days + client-side startup/sync cleanup guard.
+- **30-Day Trash Auto-Purge (Safe `pg_cron` Guard):** Daily Supabase `pg_cron` job deleting trashed notes older than 30 days—wrapped in an extension existence check (`pg_extension` / `cron` schema guard) so running `supabase/notes.sql` succeeds cleanly even if `pg_cron` isn't enabled yet—paired with a 1-line SQL snippet to enable `pg_cron` plus a client-side startup/sync cleanup guard.
 - **Notifications Pipeline Update (`supabase/notes.sql` + `supabase/functions/dispatch-notification/index.ts`):**
   - Extend `public.notification_events.event_type` check constraint to include `'note_collaborator_invited'`.
   - Add handler in `dispatch-notification/index.ts` that looks up the invited user's enabled `user_push_tokens` and dispatches an Expo Push notification (`title: "List Collaboration Invite"`, `body: "<Owner> invited you to <edit/view> <Title>"`, `data: { type: 'note_collaborator_invited', route: '/(tabs)/notes', view: 'invites', noteId }`) without leaking internal admin notes.
@@ -233,7 +233,7 @@ Aligned with [PROJECT_STRUCTURE.md](../../PROJECT_STRUCTURE.md):
 
 ### Packages to Install (1 EAS Native Rebuild Covers All)
 - **Pure JS:** `qrcode` + `@types/qrcode` (SVG QR rendering with existing `react-native-svg`)
-- **Native Expo Modules (`pnpm expo install`):** `react-native-webview`, `expo-file-system`, `expo-sharing`, `expo-document-picker`, `@react-native-community/netinfo`
+- **Native Expo Modules (`pnpm expo install`):** `react-native-webview`, `expo-clipboard` (1-tap Copy & Paste for share/collab links & codes), `expo-file-system`, `expo-sharing`, `expo-document-picker`, `@react-native-community/netinfo`
 
 ---
 
@@ -241,14 +241,14 @@ Aligned with [PROJECT_STRUCTURE.md](../../PROJECT_STRUCTURE.md):
 
 Each step concludes with `pnpm tsc --noEmit`, verification notes, and a Conventional Commit summary:
 
-1. **Step 1 — Supabase SQL & Invite Notification Dispatcher:** Author `supabase/notes.sql` (tables, approved-only RLS, exact-email invite RPC, pending invites RPC, collab QR & share snapshot RPCs, `supabase_realtime`, `pg_cron` 30-day purge, `notification_events` constraint extension) and update `supabase/functions/dispatch-notification/index.ts` for `'note_collaborator_invited'`.
-2. **Step 2 — Packages, Types, Colors & Pure Helpers:** Install packages, create `data/notes-types.ts`, `constants/note-colors.ts`, `constants/tab-destinations.ts`, `lib/notes-helpers.ts`, and `services/notes-local-storage.ts`.
+1. **Step 1 — Supabase SQL & Invite Notification Dispatcher:** Author `supabase/notes.sql` (tables, approved-only RLS, exact-email invite RPC, pending invites RPC, `get_shared_note` + `get_note_collab_invite_preview` + `accept_note_collab_invite` RPCs using `SHR-`/`INV-` tokens, `supabase_realtime`, safely guarded `pg_cron` 30-day purge, `notification_events` constraint extension) and update `supabase/functions/dispatch-notification/index.ts` for `'note_collaborator_invited'`.
+2. **Step 2 — Packages, Types, Colors & Pure Helpers:** Install packages (including `expo-clipboard` in the single EAS rebuild batch), create `data/notes-types.ts`, `constants/note-colors.ts`, `constants/tab-destinations.ts`, `lib/notes-helpers.ts`, and `services/notes-local-storage.ts`.
 3. **Step 3 — Offline-First Context, Approved-Only Sync & Notification Deep-Links:** Build `hooks/use-notes-sync.ts`, `context/notes-context.tsx`, mount in `app/_layout.tsx`, and wire `'note_collaborator_invited'` deep-link routing in `lib/notification-helpers.ts` & `context/notifications-context.tsx`.
-4. **Step 4 — Expandable Swipe-Up Bottom Tab Bar:** Build `components/navigation/expandable-tab-bar.tsx` (stacked centered pull handle + clear Scanner FAB spacing + pending invites badge) and wire into `app/(tabs)/_layout.tsx` with hidden `notes` route.
+4. **Step 4 — Expandable Swipe-Up Bottom Tab Bar:** Build `components/navigation/expandable-tab-bar.tsx` (stacked centered pull handle + clear Scanner FAB spacing + matching 5-column icon size with transparent active background + pending invites badge) and wire into `app/(tabs)/_layout.tsx` with hidden `notes` route.
 5. **Step 5 — Lists & Notes Screen, Sidebar Drawer, Pending Invites, Labels, Archive & Trash:** Build `app/(tabs)/notes.tsx`, search, Grid/List masonry toggle, List-view swipe-left Delete/Leave controls (`ReanimatedSwipeable`), `useAlertDialog()` delete/leave/empty-trash confirmations, Sort menu, Pinned/Others grouping, Shared & Live Collab view, Pending Invites banner + inbox (`Accept` / `Decline`), collapsible Labels + Label Manager, Archive, Trash (30-day banner/restore/delete forever), and FAB.
 6. **Step 6 — Note Editor (Option A WebView WYSIWYG + Keep Checklist + Colors):** Build the full editor with Bold/Italic/Sm/Body/H2/H1 toolbar, exact Keep checklist mechanics (with 3-horizontal-lines drag-to-reorder handle), Text↔Checklist switching, color picker, personal label assignment, `View only` enforcement, and Trash/Leave confirmations.
-7. **Step 7 — Collaborators (`Add by Exact Email` + In-Person QR) & Live Presence:** Build `collaborators-dialog.tsx` (exact email invite, `Can edit` / `View only` role management, pending status, cancel/remove/leave, in-person Collab QR) + `note-presence-bar.tsx`.
-8. **Step 8 — Share Copy (Link/QR + Main Scanner Interception) & Backup Export/Import:** Build `share-note-dialog.tsx`, `shared-note-import-dialog.tsx`, `collab-invite-join-dialog.tsx`, deep-link screens (`app/notes/share/[token].tsx`, `app/notes/collab/[token].tsx`), `backup-import-export-dialog.tsx`, and wire unified QR interception in `app/(tabs)/index.tsx`.
+7. **Step 7 — Collaborators (`Add by Exact Email` + Collab Link/Code/QR) & Live Presence:** Build `collaborators-dialog.tsx` (exact email invite, `Can edit` / `View only` role management, pending status, cancel/remove/leave, Collab Invite Link/`INV-...` code/QR) + `note-presence-bar.tsx`.
+8. **Step 8 — Share Copy, Remote Import/Join by Code, Main Scanner QR & Backup Export/Import:** Build `share-note-dialog.tsx` (`SHR-...` link/code/QR), `import-by-code-dialog.tsx` (remote paste/entry without QR), `shared-note-import-dialog.tsx`, `collab-invite-join-dialog.tsx`, deep-link screens (`app/notes/share/[token].tsx`, `app/notes/collab/[token].tsx`), `backup-import-export-dialog.tsx`, and wire unified QR interception in `app/(tabs)/index.tsx`.
 9. **Step 9 — Verification & Docs Sync:** End-to-end testing across Approved vs. Guest/Pending, Offline→Online merge, Realtime multi-device edits, Pending Invite push notifications, 30-day trash purge, Main Scanner QRs, and JSON backups; update `PROJECT_STRUCTURE.md` & `GEMINI.md`.
 
 ---
