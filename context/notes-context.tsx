@@ -36,6 +36,7 @@ import { SyncUserIdentity, useNotesSync } from '@/hooks/use-notes-sync';
 import {
   canEditNote,
   computeNotePlainText,
+  computeReorderedNoteSortOrders,
   createEmptyRichTextDoc,
   generateUuid,
   normalizeChecklistItems,
@@ -102,6 +103,7 @@ type NotesContextValue = {
   emptyTrash: () => void;
   toggleNoteLabel: (noteId: string, labelId: string) => void;
   setNoteColor: (noteId: string, color: NoteColorId) => void;
+  reorderNotes: (orderedVisibleIds: string[]) => { switchedToDefaultSort: boolean };
   toggleChecklistItemById: (noteId: string, itemId: string) => void;
 
   // Labels CRUD
@@ -348,6 +350,9 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
           ? [{ id: generateUuid(), text: '', checked: false, indent: 0, updatedAt: nowIso }]
           : []);
       const plainText = computeNotePlainText(mode, textDoc, checklist);
+      const existingNotes = snapshotRef.current.notes;
+      const minSortOrder = existingNotes.reduce((min, n) => Math.min(min, n.sortOrder), 0);
+      const nextSortOrder = existingNotes.length > 0 ? minSortOrder - 1 : 0;
 
       const newNote: NoteItem = {
         id: generateUuid(),
@@ -366,7 +371,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
         status: 'active',
         trashedAt: null,
         labelIds: options?.labelIds ?? [],
-        sortOrder: 0,
+        sortOrder: nextSortOrder,
         collaborators: [],
         version: 1,
         updatedBy: userIdentity?.id ?? null,
@@ -430,6 +435,54 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [commitSnapshot, userIdentity]
+  );
+
+  const reorderNotes = useCallback(
+    (orderedVisibleIds: string[]): { switchedToDefaultSort: boolean } => {
+      const currentSort = preferences.sortBy;
+      const switchedToDefaultSort = currentSort !== 'default';
+      const nowIso = new Date().toISOString();
+
+      commitSnapshot((prev) => {
+        const updates = computeReorderedNoteSortOrders(
+          prev.notes,
+          orderedVisibleIds,
+          currentSort
+        );
+        if (updates.size === 0) return prev;
+
+        let nextOutbox = prev.outbox;
+        const nextNotes = prev.notes.map((note) => {
+          const nextOrder = updates.get(note.id);
+          if (nextOrder === undefined) return note;
+          if (userIdentity) {
+            const opKind = note.myRole === 'owner' ? 'upsert_note' : 'update_collab_prefs';
+            nextOutbox = enqueueOutboxOperation(nextOutbox, {
+              kind: opKind,
+              noteId: note.id,
+              queuedAt: nowIso,
+            });
+          }
+          return {
+            ...note,
+            sortOrder: nextOrder,
+          };
+        });
+
+        return {
+          ...prev,
+          notes: nextNotes,
+          outbox: nextOutbox,
+        };
+      });
+
+      if (switchedToDefaultSort) {
+        setSortBy('default');
+      }
+
+      return { switchedToDefaultSort };
+    },
+    [commitSnapshot, preferences.sortBy, setSortBy, userIdentity]
   );
 
   const toggleNotePin = useCallback(
@@ -1244,6 +1297,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
       emptyTrash,
       toggleNoteLabel,
       setNoteColor,
+      reorderNotes,
       toggleChecklistItemById,
       createLabel,
       renameLabel,
@@ -1285,6 +1339,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
       emptyTrash,
       toggleNoteLabel,
       setNoteColor,
+      reorderNotes,
       toggleChecklistItemById,
       createLabel,
       renameLabel,

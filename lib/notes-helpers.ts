@@ -567,6 +567,23 @@ export function splitPinnedNotes(notes: NoteItem[]): {
   return { pinned, others };
 }
 
+export function estimateNoteCardHeight(note: NoteItem): number {
+  let weight = 80;
+  if (note.title.trim()) weight += 28;
+  if (note.mode === 'checklist') {
+    const visibleItems = Math.min(note.checklist.filter((i) => !i.checked).length, 5);
+    const hasChecked = note.checklist.some((i) => i.checked);
+    weight += visibleItems * 24 + (hasChecked ? 22 : 0);
+  } else {
+    const charCount = Math.min(note.plainText.length, 220);
+    weight += Math.ceil(charCount / 28) * 20;
+  }
+  if (note.labelIds.length > 0) weight += 26;
+  if (isNoteCollaborative(note)) weight += 26;
+  if (note.status === 'trashed') weight += 44;
+  return weight;
+}
+
 /**
  * Estimates relative card height and balances notes into 2 staggered columns
  * so the 2-column Masonry Grid stays visually even without layout jank.
@@ -581,18 +598,7 @@ export function distributeMasonryColumns(notes: NoteItem[]): {
   let rightHeight = 0;
 
   for (const note of notes) {
-    let weight = 80;
-    if (note.title.trim()) weight += 28;
-    if (note.mode === 'checklist') {
-      const visibleItems = Math.min(note.checklist.filter((i) => !i.checked).length, 5);
-      const hasChecked = note.checklist.some((i) => i.checked);
-      weight += visibleItems * 24 + (hasChecked ? 22 : 0);
-    } else {
-      const charCount = Math.min(note.plainText.length, 220);
-      weight += Math.ceil(charCount / 28) * 20;
-    }
-    if (note.labelIds.length > 0) weight += 26;
-    if (isNoteCollaborative(note)) weight += 26;
+    const weight = estimateNoteCardHeight(note);
 
     if (leftHeight <= rightHeight) {
       left.push(note);
@@ -604,6 +610,66 @@ export function distributeMasonryColumns(notes: NoteItem[]): {
   }
 
   return { left, right };
+}
+
+/**
+ * Computes minimal `sortOrder` updates to apply a drag-reordered visible list
+ * while preserving the relative slots of hidden/filtered notes.
+ * If notes currently have tied `sortOrder` values or the user is dragging while
+ * sorted by `modified`/`created`, freezes the current visual order as baseline first.
+ */
+export function computeReorderedNoteSortOrders(
+  allNotes: NoteItem[],
+  orderedVisibleIds: string[],
+  currentSortBy: NoteSortOption
+): Map<string, number> {
+  const noteById = new Map(allNotes.map((n) => [n.id, n]));
+  const existingVisible = orderedVisibleIds
+    .map((id) => noteById.get(id))
+    .filter((n): n is NoteItem => Boolean(n));
+
+  if (existingVisible.length <= 1) {
+    return new Map();
+  }
+
+  const existingSortOrders = existingVisible.map((n) => n.sortOrder);
+  const hasUniqueSlots = new Set(existingSortOrders).size === existingSortOrders.length;
+  const updates = new Map<string, number>();
+
+  if (currentSortBy === 'default' && hasUniqueSlots) {
+    const sortedSlots = [...existingSortOrders].sort((a, b) => a - b);
+    existingVisible.forEach((note, idx) => {
+      const targetOrder = sortedSlots[idx];
+      if (note.sortOrder !== targetOrder) {
+        updates.set(note.id, targetOrder);
+      }
+    });
+    return updates;
+  }
+
+  const baselineNotes = sortNotes(allNotes, currentSortBy);
+  const baselineRankById = new Map<string, number>();
+  baselineNotes.forEach((note, idx) => {
+    baselineRankById.set(note.id, idx);
+  });
+
+  const visibleSlots = existingVisible
+    .map((n) => baselineRankById.get(n.id) ?? 0)
+    .sort((a, b) => a - b);
+
+  const finalRankById = new Map(baselineRankById);
+  existingVisible.forEach((note, idx) => {
+    finalRankById.set(note.id, visibleSlots[idx]);
+  });
+
+  for (const note of allNotes) {
+    const targetOrder = finalRankById.get(note.id);
+    if (targetOrder !== undefined && note.sortOrder !== targetOrder) {
+      updates.set(note.id, targetOrder);
+    }
+  }
+
+  return updates;
 }
 
 // ============================================================================

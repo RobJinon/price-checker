@@ -8,8 +8,8 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react-native';
-import { useRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { type MutableRefObject, useRef } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -47,6 +47,8 @@ type NoteCardProps = {
   layout: NoteLayoutMode;
   canSyncCloud: boolean;
   isSelected?: boolean;
+  isDragging?: boolean;
+  suppressPressRef?: MutableRefObject<boolean>;
   onPress: (note: NoteItem) => void;
   onLongPress?: (note: NoteItem) => void;
   onTogglePin: (note: NoteItem) => void;
@@ -62,6 +64,8 @@ export function NoteCard({
   layout,
   canSyncCloud,
   isSelected = false,
+  isDragging = false,
+  suppressPressRef,
   onPress,
   onLongPress,
   onTogglePin,
@@ -118,9 +122,14 @@ export function NoteCard({
     }
   }
 
+  const isHighlighted = isSelected || isDragging;
+
   const cardBody = (
     <Pressable
-      onPress={() => onPress(note)}
+      onPress={() => {
+        if (suppressPressRef?.current) return;
+        onPress(note);
+      }}
       onLongPress={
         onLongPress
           ? () => {
@@ -133,11 +142,23 @@ export function NoteCard({
       delayLongPress={320}
       style={{
         backgroundColor: surface.bg,
-        borderColor: isSelected ? colors.primary : surface.border,
-        borderWidth: isSelected ? 2 : 1,
+        borderColor: isHighlighted ? colors.primary : surface.border,
       }}
-      className="overflow-hidden rounded-2xl p-3.5 active:opacity-90"
+      className="relative overflow-hidden rounded-2xl border p-3.5 active:opacity-90"
     >
+      {isHighlighted ? (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderWidth: 2,
+              borderColor: colors.primary,
+              borderRadius: 15,
+            },
+          ]}
+        />
+      ) : null}
       {/* Top Row: Title + Pin */}
       <View className="flex-row items-start justify-between gap-2">
         <Text
@@ -413,6 +434,7 @@ export function NoteCard({
     return (
       <ReanimatedSwipeable
         ref={swipeableRef}
+        enabled={!isDragging}
         friction={2}
         rightThreshold={40}
         overshootRight={false}

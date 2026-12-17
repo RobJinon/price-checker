@@ -60,6 +60,7 @@ export default function NotesScreen() {
     toggleNoteArchive,
     toggleNoteLabel,
     setNoteColor,
+    reorderNotes,
     moveNoteToTrash,
     restoreNoteFromTrash,
     deleteNoteForever,
@@ -392,6 +393,16 @@ export default function NotesScreen() {
     setActionSheetNoteId(note.id);
   }, []);
 
+  const handleReorderNotes = useCallback(
+    (orderedIds: string[]) => {
+      const { switchedToDefaultSort } = reorderNotes(orderedIds);
+      if (switchedToDefaultSort) {
+        showToast('Switched to Custom order');
+      }
+    },
+    [reorderNotes, showToast]
+  );
+
   const handleTogglePinWithUndo = useCallback(
     (note: NoteItem) => {
       const wasPinned = note.isPinned;
@@ -573,6 +584,7 @@ export default function NotesScreen() {
             onRefresh={handleManualSync}
             onOpenNote={handleOpenNote}
             onLongPressNote={handleLongPressNote}
+            onReorderNotes={handleReorderNotes}
             onTogglePin={handleTogglePinWithUndo}
             onToggleCheckItem={toggleChecklistItemById}
             onRequestDeleteOrLeave={handleRequestDeleteOrLeave}
