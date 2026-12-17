@@ -9,19 +9,23 @@ export type NotificationEventType =
   | 'user_unapproved'
   | 'user_banned'
   | 'user_unbanned'
-  | 'user_deleted';
+  | 'user_deleted'
+  | 'note_collaborator_invited';
 
 export const PUSH_TOKEN_STORAGE_KEY = '@price-checker/expo-push-token';
 
 export const NOTIFICATION_CHANNELS = {
   adminAlerts: 'admin-alerts',
   accountUpdates: 'account-updates',
+  listInvites: 'list-invites',
 } as const;
 
 export type ParsedNotificationAction = {
   eventType?: NotificationEventType;
-  route: '/(tabs)/settings/users' | '/(tabs)/settings' | null;
+  route: '/(tabs)/settings/users' | '/(tabs)/settings' | '/(tabs)/notes' | null;
   filter?: UserStatusFilter;
+  view?: 'invites';
+  noteId?: string;
   shouldRefreshApproval: boolean;
   revocationReason?: 'banned' | 'deleted';
   email?: string;
@@ -40,6 +44,7 @@ const VALID_EVENT_TYPES = new Set<NotificationEventType>([
   'user_banned',
   'user_unbanned',
   'user_deleted',
+  'note_collaborator_invited',
 ]);
 const ACCOUNT_EVENT_TYPES = new Set<NotificationEventType>([
   'user_approved',
@@ -91,13 +96,23 @@ export function parseNotificationData(
 
   const rawRoute = typeof rawData.route === 'string' ? rawData.route : null;
   const route: ParsedNotificationAction['route'] =
-    rawRoute === '/(tabs)/settings/users' || rawRoute === '/(tabs)/settings'
+    rawRoute === '/(tabs)/settings/users' ||
+    rawRoute === '/(tabs)/settings' ||
+    rawRoute === '/(tabs)/notes'
       ? rawRoute
       : eventType === 'new_user_signup'
         ? '/(tabs)/settings/users'
-        : eventType && ACCOUNT_EVENT_TYPES.has(eventType)
-          ? '/(tabs)/settings'
-          : null;
+        : eventType === 'note_collaborator_invited'
+          ? '/(tabs)/notes'
+          : eventType && ACCOUNT_EVENT_TYPES.has(eventType)
+            ? '/(tabs)/settings'
+            : null;
+
+  const view: ParsedNotificationAction['view'] =
+    rawData.view === 'invites' || eventType === 'note_collaborator_invited' ? 'invites' : undefined;
+
+  const noteId =
+    typeof rawData.noteId === 'string' && rawData.noteId.trim() ? rawData.noteId.trim() : undefined;
 
   const rawFilter = typeof rawData.filter === 'string' ? (rawData.filter as UserStatusFilter) : undefined;
   const filter = rawFilter && VALID_FILTERS.has(rawFilter) ? rawFilter : undefined;
@@ -135,6 +150,8 @@ export function parseNotificationData(
     eventType,
     route,
     filter,
+    view,
+    noteId,
     shouldRefreshApproval,
     revocationReason,
     email,

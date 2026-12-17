@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import {
   createContext,
   useCallback,
@@ -41,6 +41,7 @@ type NotificationsContextValue = {
   pendingUsersCount: number;
   isLoadingPendingCount: boolean;
   lastSignupEventAt: string | null;
+  lastNoteInviteEventAt: string | null;
   expoPushToken: string | null;
   pushPermissionStatus: PushPermissionStatus;
   isRegisteringPush: boolean;
@@ -73,6 +74,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   const [pendingUsersCount, setPendingUsersCount] = useState(0);
   const [isLoadingPendingCount, setIsLoadingPendingCount] = useState(false);
   const [lastSignupEventAt, setLastSignupEventAt] = useState<string | null>(null);
+  const [lastNoteInviteEventAt, setLastNoteInviteEventAt] = useState<string | null>(null);
   const [isPushEnabled, setIsPushEnabled] = useState(true);
   const [isUpdatingPushPreference, setIsUpdatingPushPreference] = useState(false);
 
@@ -153,6 +155,8 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       if (action.eventType === 'new_user_signup') {
         void refreshPendingCount();
         setLastSignupEventAt(new Date().toISOString());
+      } else if (action.eventType === 'note_collaborator_invited') {
+        setLastNoteInviteEventAt(new Date().toISOString());
       }
 
       if (!action.route) return;
@@ -167,6 +171,14 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
             });
           } else if (action.route === '/(tabs)/settings') {
             router.push('/(tabs)/settings');
+          } else if (action.route === '/(tabs)/notes') {
+            router.push({
+              pathname: '/(tabs)/notes',
+              params: {
+                ...(action.view ? { view: action.view } : {}),
+                ...(action.noteId ? { noteId: action.noteId } : {}),
+              },
+            } as unknown as Href);
           }
         } catch (error) {
           console.warn('[Notifications] Navigation from notification tap failed:', error);
@@ -188,6 +200,8 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       if (action.eventType === 'new_user_signup' && canManageUsers) {
         void refreshPendingCount();
         setLastSignupEventAt(new Date().toISOString());
+      } else if (action.eventType === 'note_collaborator_invited') {
+        setLastNoteInviteEventAt(new Date().toISOString());
       } else if (action.revocationReason === 'banned' && isAuthenticated) {
         clearLocalPushState();
         void handleAccountRevoked('banned');
@@ -291,6 +305,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       lastSyncedKeyRef.current = null;
       setPendingUsersCount(0);
       setLastSignupEventAt(null);
+      setLastNoteInviteEventAt(null);
       handledEventIdsRef.current.clear();
       hasNotifiedApprovalRef.current = false;
     }
@@ -454,6 +469,11 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
                 });
               })();
               break;
+
+            case 'note_collaborator_invited':
+              setLastNoteInviteEventAt(new Date().toISOString());
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              break;
           }
         }
       )
@@ -575,6 +595,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         pendingUsersCount,
         isLoadingPendingCount,
         lastSignupEventAt,
+        lastNoteInviteEventAt,
         expoPushToken,
         pushPermissionStatus,
         isRegisteringPush,

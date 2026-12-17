@@ -43,6 +43,13 @@ async function ensureAndroidChannels(): Promise<void> {
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#10b981',
     }),
+    Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNELS.listInvites, {
+      name: 'List Collaboration Invites',
+      description: 'Notifications when someone invites you to collaborate on a list or note',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#10b981',
+    }),
   ]);
 }
 
