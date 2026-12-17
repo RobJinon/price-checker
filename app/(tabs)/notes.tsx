@@ -291,7 +291,7 @@ export default function NotesScreen() {
               setIsEditingNewNote(false);
             }
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            showToast('Deleted permanently', { tone: 'destructive' });
+            showToast('Note deleted permanently', { tone: 'destructive' });
           },
         });
         return;
@@ -315,7 +315,7 @@ export default function NotesScreen() {
             setIsEditingNewNote(false);
           }
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          showToast('Moved to Trash', {
+          showToast('Note moved to Trash', {
             tone: 'destructive',
             actionLabel: 'Undo',
             onAction: () => {
