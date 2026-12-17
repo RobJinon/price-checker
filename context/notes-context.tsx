@@ -118,6 +118,7 @@ type NotesContextValue = {
   // Sync
   syncNow: () => Promise<boolean>;
   refreshPendingInvites: () => Promise<void>;
+  setDragSyncPaused: (paused: boolean) => void;
 
   // Live Collaboration (Approved Accounts Only)
   inviteCollaboratorByEmail: (
@@ -177,6 +178,8 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
   const [preferences, setPreferences] = useState<NotesPreferences>(DEFAULT_NOTES_PREFERENCES);
   const [pendingInvites, setPendingInvites] = useState<PendingNoteInvite[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [outboxRevision, setOutboxRevision] = useState(0);
+  const [isDragSyncPaused, setIsDragSyncPaused] = useState(false);
   const [activeOpenNoteId, setActiveOpenNoteId] = useState<string | null>(null);
   const [resetToAllRequestId, setResetToAllRequestId] = useState(0);
 
@@ -229,9 +232,13 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
 
   const commitSnapshot = useCallback(
     (updater: (prev: NotesLocalSnapshot) => NotesLocalSnapshot) => {
-      const next = updater(snapshotRef.current);
+      const prev = snapshotRef.current;
+      const next = updater(prev);
       snapshotRef.current = next;
       setSnapshot(next);
+      if (next.outbox !== prev.outbox && next.outbox.length > 0) {
+        setOutboxRevision((rev) => rev + 1);
+      }
       const targetScope = scopeKeyRef.current;
       void asyncStorageNotesAdapter.saveScope(targetScope, next);
       return next;
@@ -331,6 +338,8 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     canSyncCloud,
     isHydrated,
     outboxCount: snapshot.outbox.length,
+    outboxRevision,
+    isSyncPaused: isDragSyncPaused,
     lastNoteInviteEventAt,
     getSnapshot,
     applySyncedSnapshot,
@@ -1327,6 +1336,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
       deleteLabel,
       syncNow,
       refreshPendingInvites,
+      setDragSyncPaused: setIsDragSyncPaused,
       inviteCollaboratorByEmail,
       updateCollaboratorPermission,
       removeCollaborator,

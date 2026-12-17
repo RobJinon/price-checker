@@ -33,6 +33,7 @@ import Animated, {
 
 import { NoteCard } from '@/components/notes/note-card';
 import { Text } from '@/components/ui/text';
+import { useNotes } from '@/context/notes-context';
 import { useAppTheme } from '@/context/theme-context';
 import {
   NoteItem,
@@ -730,6 +731,7 @@ export function NotesMasonryList({
 }: NotesMasonryListProps) {
   const { width: windowWidth } = useWindowDimensions();
   const { colors } = useAppTheme();
+  const { setDragSyncPaused } = useNotes();
 
   const containerRef = useRef<View>(null);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -763,8 +765,9 @@ export function NotesMasonryList({
   useEffect(() => {
     return () => {
       stopAutoScroll();
+      setDragSyncPaused(false);
     };
-  }, [stopAutoScroll]);
+  }, [setDragSyncPaused, stopAutoScroll]);
 
   const handleSwipeOpen = useCallback((methods: SwipeableMethods | null) => {
     if (activeSwipeRef.current && activeSwipeRef.current !== methods) {
@@ -830,6 +833,7 @@ export function NotesMasonryList({
     (section: 'pinned' | 'others', phase: DragPhase) => {
       setDragPhase(phase);
       setActiveSection(phase === 'idle' ? null : section);
+      setDragSyncPaused(phase !== 'idle');
 
       if (phase === 'holding') {
         containerRef.current?.measureInWindow((_x, y, _w, h) => {
@@ -840,7 +844,7 @@ export function NotesMasonryList({
         stopAutoScroll();
       }
     },
-    [stopAutoScroll]
+    [setDragSyncPaused, stopAutoScroll]
   );
 
   const allowReorder =

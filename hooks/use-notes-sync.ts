@@ -106,6 +106,8 @@ type UseNotesSyncOptions = {
   canSyncCloud: boolean;
   isHydrated: boolean;
   outboxCount: number;
+  outboxRevision: number;
+  isSyncPaused: boolean;
   lastNoteInviteEventAt: string | null;
   getSnapshot: () => NotesLocalSnapshot;
   applySyncedSnapshot: (next: NotesLocalSnapshot) => Promise<void>;
@@ -118,6 +120,8 @@ export function useNotesSync({
   canSyncCloud,
   isHydrated,
   outboxCount,
+  outboxRevision,
+  isSyncPaused,
   lastNoteInviteEventAt,
   getSnapshot,
   applySyncedSnapshot,
@@ -129,6 +133,8 @@ export function useNotesSync({
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
 
   const isOnlineRef = useRef(true);
+  const isSyncPausedRef = useRef(isSyncPaused);
+  isSyncPausedRef.current = isSyncPaused;
   const syncInFlightRef = useRef(false);
   const pendingResyncRef = useRef(false);
   const hasPurgedServerTrashRef = useRef(false);
@@ -636,16 +642,47 @@ export function useNotesSync({
     void syncNow();
   }, [canSyncCloud, user?.id, isHydrated, isOnline, syncNow]);
 
-  // 1.5s debounced auto-push whenever new outbox ops arrive while online
+  // True 3.5s inactivity debounce: resets on every local edit (outboxRevision) and pauses while dragging
   useEffect(() => {
-    if (!canSyncCloud || !user?.id || !isHydrated || !isOnline || outboxCount === 0) {
+    if (
+      !canSyncCloud ||
+      !user?.id ||
+      !isHydrated ||
+      !isOnline ||
+      outboxCount === 0 ||
+      isSyncPaused
+    ) {
       return;
     }
     const timer = setTimeout(() => {
-      void syncNow();
-    }, 1500);
+      if (!isSyncPausedRef.current) {
+        void syncNow();
+      }
+    }, 3500);
     return () => clearTimeout(timer);
-  }, [canSyncCloud, user?.id, isHydrated, isOnline, outboxCount, syncNow]);
+  }, [
+    canSyncCloud,
+    user?.id,
+    isHydrated,
+    isOnline,
+    outboxCount,
+    outboxRevision,
+    isSyncPaused,
+    syncNow,
+  ]);
+
+  // Flush deferred Realtime resync once drag interaction finishes
+  useEffect(() => {
+    if (!isSyncPaused && pendingResyncRef.current && canSyncCloud && user?.id && isHydrated && isOnline) {
+      pendingResyncRef.current = false;
+      const timer = setTimeout(() => {
+        if (!isSyncPausedRef.current) {
+          void syncNow();
+        }
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+  }, [isSyncPaused, canSyncCloud, user?.id, isHydrated, isOnline, syncNow]);
 
   // Refresh pending invites when a note_collaborator_invited push/event fires
   useEffect(() => {
@@ -665,12 +702,20 @@ export function useNotesSync({
     }
 
     const scheduleRealtimePull = () => {
+      if (isSyncPausedRef.current) {
+        pendingResyncRef.current = true;
+        return;
+      }
       if (realtimeDebounceTimerRef.current) {
         clearTimeout(realtimeDebounceTimerRef.current);
       }
       realtimeDebounceTimerRef.current = setTimeout(() => {
+        if (isSyncPausedRef.current) {
+          pendingResyncRef.current = true;
+          return;
+        }
         void syncNow();
-      }, 350);
+      }, 450);
     };
 
     const channel = supabase
@@ -695,7 +740,14 @@ export function useNotesSync({
     syncChannelRef.current = channel;
 
     const appStateSub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && isOnlineRef.current) {
+      if (!isOnlineRef.current) return;
+      if (nextState === 'active' && !isSyncPausedRef.current) {
+        void syncNow();
+      } else if (
+        (nextState === 'background' || nextState === 'inactive') &&
+        getSnapshot().outbox.length > 0
+      ) {
+        // Flush pending local changes right before backgrounding so <3.5s edits aren't stranded
         void syncNow();
       }
     });
@@ -711,7 +763,7 @@ export function useNotesSync({
       }
       void supabase.removeChannel(channel);
     };
-  }, [canSyncCloud, user?.id, syncNow]);
+  }, [canSyncCloud, user?.id, syncNow, getSnapshot]);
 
   // Tear down all Realtime & Presence channels cleanly BEFORE sign-out / account switch
   useEffect(() => {

@@ -117,7 +117,7 @@ function buildOfflineEditorHtml(params: {
     opacity: 0.72;
     pointer-events: none;
   }
-  .rt-block { margin: 0 0 4px 0; }
+  .rt-block { margin: 0 0 4px 0; white-space: pre-wrap; }
   .rt-sm { font-size: 13px; line-height: 1.45; }
   .rt-md { font-size: 15px; line-height: 1.55; }
   .rt-lg { font-size: 18px; line-height: 1.4; font-weight: 700; }

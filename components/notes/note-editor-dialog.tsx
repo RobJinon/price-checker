@@ -153,6 +153,7 @@ function NoteEditorSession({
     restoreNoteFromTrash,
     toggleNoteLabel,
     setNoteColor,
+    setDragSyncPaused,
   } = useNotes();
 
   const richEditorRef = useRef<NoteRichTextEditorHandle>(null);
@@ -244,9 +245,10 @@ function NoteEditorSession({
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
+      setDragSyncPaused(false);
       flushDraftRef.current();
     };
-  }, []);
+  }, [setDragSyncPaused]);
 
   // Auto-hide the bottom navigation swipe handle while the soft keyboard is visible
   useEffect(() => {
@@ -296,17 +298,20 @@ function NoteEditorSession({
 
   const handleChecklistChange = useCallback(
     (nextItems: ChecklistItem[]) => {
+      lastLocalWriteRef.current = Date.now();
       setDraftChecklist(nextItems);
       draftRef.current.checklist = nextItems;
-      lastLocalWriteRef.current = Date.now();
-      if (note && canEditNote(note)) {
-        updateNoteContent(note.id, {
-          title: draftRef.current.title,
-          checklist: nextItems,
-        });
-      }
+      scheduleDraftSave();
     },
-    [note, updateNoteContent]
+    [scheduleDraftSave]
+  );
+
+  const handleChecklistDragStateChange = useCallback(
+    (dragging: boolean) => {
+      setIsDraggingChecklist(dragging);
+      setDragSyncPaused(dragging);
+    },
+    [setDragSyncPaused]
   );
 
   const handleToggleMode = useCallback(() => {
@@ -743,7 +748,7 @@ function NoteEditorSession({
                 items={draftChecklist}
                 editable={editable}
                 onChangeItems={handleChecklistChange}
-                onDragStateChange={setIsDraggingChecklist}
+                onDragStateChange={handleChecklistDragStateChange}
               />
             ) : (
               <NoteRichTextEditor

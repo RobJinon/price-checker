@@ -222,31 +222,41 @@ export function richTextBlocksToChecklist(
   fallbackPlainText?: string
 ): ChecklistItem[] {
   const nowIso = new Date().toISOString();
-  const rawLines: string[] = [];
+  const rawLines: { raw: string; trimmed: string; indented: boolean }[] = [];
+
+  const pushRawLine = (line: string) => {
+    const normalized = line.replace(/\u00a0/g, ' ');
+    const trimmed = normalized.trim();
+    if (!trimmed) return;
+    const indented = /^(\t| {2,})/.test(normalized);
+    rawLines.push({ raw: normalized, trimmed, indented });
+  };
 
   if (blocks.length > 0) {
     for (const block of blocks) {
       const combined = block.spans.map((span) => span.text).join('');
-      const splitLines = combined.replace(/\u00a0/g, ' ').split(/\r?\n/);
-      for (const line of splitLines) {
-        const trimmed = line.trim();
-        if (trimmed) rawLines.push(trimmed);
+      for (const line of combined.split(/\r?\n/)) {
+        pushRawLine(line);
       }
     }
   } else if (fallbackPlainText) {
-    for (const line of fallbackPlainText.replace(/\u00a0/g, ' ').split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (trimmed) rawLines.push(trimmed);
+    for (const line of fallbackPlainText.split(/\r?\n/)) {
+      pushRawLine(line);
     }
   }
 
-  const parsedItems: { text: string; checked: boolean }[] = [];
-  for (const line of rawLines) {
-    const segments = splitCommaSeparatedItems(line);
+  const parsedItems: { text: string; checked: boolean; indent: 0 | 1 }[] = [];
+  for (const entry of rawLines) {
+    const segments = splitCommaSeparatedItems(entry.trimmed);
+    const isMultiComma = segments.length > 1;
     for (const segment of segments) {
       const stripped = stripLeadingBullet(segment);
       if (stripped.text) {
-        parsedItems.push(stripped);
+        const canBeIndented = !isMultiComma && entry.indented && parsedItems.length > 0;
+        parsedItems.push({
+          ...stripped,
+          indent: canBeIndented ? 1 : 0,
+        });
       }
     }
   }
@@ -255,13 +265,15 @@ export function richTextBlocksToChecklist(
     return [{ id: generateUuid(), text: '', checked: false, indent: 0, updatedAt: nowIso }];
   }
 
-  return parsedItems.map(({ text, checked }) => ({
-    id: generateUuid(),
-    text,
-    checked,
-    indent: 0,
-    updatedAt: nowIso,
-  }));
+  return normalizeChecklistHierarchy(
+    parsedItems.map(({ text, checked, indent }) => ({
+      id: generateUuid(),
+      text,
+      checked,
+      indent,
+      updatedAt: nowIso,
+    }))
+  );
 }
 
 function detectCommaListStyle(blocks: RichTextBlock[]): {
@@ -316,8 +328,9 @@ export function checklistToRichTextBlocks(
 
   if (filtered.length === 0) return createEmptyRichTextDoc();
 
+  const hasAnyNested = filtered.some((item) => (item.indent ?? 0) === 1);
   const previousTextDoc = options?.previousTextDoc;
-  if (previousTextDoc && previousTextDoc.length > 0) {
+  if (!hasAnyNested && previousTextDoc && previousTextDoc.length > 0) {
     const commaStyle = detectCommaListStyle(previousTextDoc);
     if (commaStyle.hasCommaItems) {
       const originalParsed = richTextBlocksToChecklist(previousTextDoc).filter(
@@ -351,10 +364,11 @@ export function checklistToRichTextBlocks(
 
   return filtered.map((item) => {
     const cleanText = stripLeadingBullet(item.text).text || item.text.trim();
+    const prefix = (item.indent ?? 0) === 1 ? '  - ' : '- ';
     return {
       id: generateUuid(),
       size: 'md',
-      spans: [{ text: `- ${cleanText}` }],
+      spans: [{ text: `${prefix}${cleanText}` }],
     };
   });
 }
@@ -390,10 +404,212 @@ export function partitionChecklist(items: ChecklistItem[]): {
   return { unchecked, checked };
 }
 
-export function toggleChecklistItem(items: ChecklistItem[], itemId: string): ChecklistItem[] {
+export function normalizeChecklistHierarchy(items: ChecklistItem[]): ChecklistItem[] {
+  let seenUnchecked = false;
+  return items.map((item) => {
+    if (!item.checked) {
+      if (!seenUnchecked) {
+        seenUnchecked = true;
+        if ((item.indent ?? 0) === 1) {
+          return { ...item, indent: 0 };
+        }
+      }
+    }
+    return item;
+  });
+}
+
+export function getChecklistGroupIndices(list: ChecklistItem[], startIndex: number): number[] {
+  const item = list[startIndex];
+  if (!item) return [];
+  const indices = [startIndex];
+  if ((item.indent ?? 0) === 0) {
+    let j = startIndex + 1;
+    while (j < list.length && (list[j].indent ?? 0) === 1) {
+      indices.push(j);
+      j += 1;
+    }
+  }
+  return indices;
+}
+
+export function hasChecklistChildren(list: ChecklistItem[], index: number): boolean {
+  return (list[index]?.indent ?? 0) === 0 && (list[index + 1]?.indent ?? 0) === 1;
+}
+
+export function setChecklistItemIndent(
+  items: ChecklistItem[],
+  itemId: string,
+  nextIndent: 0 | 1
+): { items: ChecklistItem[]; changed: boolean } {
+  const { unchecked, checked } = partitionChecklist(items);
+  const idx = unchecked.findIndex((i) => i.id === itemId);
+  if (idx < 0) return { items, changed: false };
+  const target = unchecked[idx];
+  if ((target.indent ?? 0) === nextIndent) return { items, changed: false };
+
+  if (nextIndent === 1) {
+    // Row 0 cannot nest; a parent that already has children cannot nest a second level deep
+    if (idx === 0 || hasChecklistChildren(unchecked, idx)) {
+      return { items, changed: false };
+    }
+  }
+
   const nowIso = new Date().toISOString();
-  return items.map((item) =>
-    item.id === itemId ? { ...item, checked: !item.checked, updatedAt: nowIso } : item
+  const nextUnchecked = [...unchecked];
+  const updatedItem: ChecklistItem = { ...target, indent: nextIndent, updatedAt: nowIso };
+
+  // When unindenting a nested item that has more nested siblings below it,
+  // move it DOWN directly below the last nested sibling so it doesn't hijack them.
+  if (nextIndent === 0 && (unchecked[idx + 1]?.indent ?? 0) === 1) {
+    let lastChildIdx = idx;
+    while (
+      lastChildIdx + 1 < unchecked.length &&
+      (unchecked[lastChildIdx + 1]?.indent ?? 0) === 1
+    ) {
+      lastChildIdx += 1;
+    }
+    nextUnchecked.splice(idx, 1);
+    nextUnchecked.splice(lastChildIdx, 0, updatedItem);
+  } else {
+    nextUnchecked[idx] = updatedItem;
+  }
+
+  return {
+    items: normalizeChecklistHierarchy([...nextUnchecked, ...checked]),
+    changed: true,
+  };
+}
+
+export function moveChecklistItemOrGroupInUnchecked(
+  items: ChecklistItem[],
+  itemId: string,
+  direction: -1 | 1
+): { items: ChecklistItem[]; moved: boolean; crossedItemIds: string[] } {
+  const { unchecked, checked } = partitionChecklist(items);
+  const idx = unchecked.findIndex((i) => i.id === itemId);
+  if (idx < 0) return { items, moved: false, crossedItemIds: [] };
+
+  const groupIndices = getChecklistGroupIndices(unchecked, idx);
+  const groupStart = groupIndices[0];
+  const groupLen = groupIndices.length;
+  const isParentBlock = (unchecked[groupStart].indent ?? 0) === 0 && groupLen > 1;
+  const nowIso = new Date().toISOString();
+
+  const applySingleItemIndentAt = (list: ChecklistItem[], insertAt: number): ChecklistItem[] => {
+    if (isParentBlock || list.length === 0 || insertAt < 0 || insertAt >= list.length) {
+      return list;
+    }
+    const prevIsNested = insertAt > 0 && (list[insertAt - 1]?.indent ?? 0) === 1;
+    const nextIsNested = (list[insertAt + 1]?.indent ?? 0) === 1;
+
+    // Join nested items when moved inside/beside a nested group;
+    // automatically unindent to top-level when dragged out into unnested items or Row 0.
+    const resolvedIndent: 0 | 1 =
+      insertAt === 0 ? 0 : nextIsNested || prevIsNested ? 1 : 0;
+
+    if ((list[insertAt].indent ?? 0) === resolvedIndent) {
+      return list;
+    }
+    const updated = [...list];
+    updated[insertAt] = { ...updated[insertAt], indent: resolvedIndent, updatedAt: nowIso };
+    return updated;
+  };
+
+  if (direction < 0) {
+    if (groupStart === 0) return { items, moved: false, crossedItemIds: [] };
+    let targetInsertIdx = groupStart - 1;
+    if (isParentBlock) {
+      // Leap cleanly over the entire parent+children group above
+      while (targetInsertIdx > 0 && (unchecked[targetInsertIdx].indent ?? 0) === 1) {
+        targetInsertIdx -= 1;
+      }
+    }
+    const crossedItemIds = unchecked.slice(targetInsertIdx, groupStart).map((it) => it.id);
+    const nextUnchecked = [...unchecked];
+    const block = nextUnchecked
+      .splice(groupStart, groupLen)
+      .map((it) => ({ ...it, updatedAt: nowIso }));
+    nextUnchecked.splice(targetInsertIdx, 0, ...block);
+    const resolvedUnchecked = applySingleItemIndentAt(nextUnchecked, targetInsertIdx);
+    return {
+      items: normalizeChecklistHierarchy([...resolvedUnchecked, ...checked]),
+      moved: true,
+      crossedItemIds,
+    };
+  }
+
+  const groupEnd = groupStart + groupLen - 1;
+  if (groupEnd >= unchecked.length - 1) return { items, moved: false, crossedItemIds: [] };
+  let nextSiblingEnd = groupEnd + 1;
+  if (isParentBlock) {
+    // Leap cleanly past the entire parent+children group below
+    while (
+      nextSiblingEnd + 1 < unchecked.length &&
+      (unchecked[nextSiblingEnd + 1].indent ?? 0) === 1
+    ) {
+      nextSiblingEnd += 1;
+    }
+  }
+  const crossedItemIds = unchecked.slice(groupEnd + 1, nextSiblingEnd + 1).map((it) => it.id);
+  const nextUnchecked = [...unchecked];
+  const block = nextUnchecked
+    .splice(groupStart, groupLen)
+    .map((it) => ({ ...it, updatedAt: nowIso }));
+  const insertAt = nextSiblingEnd - groupLen + 1;
+  nextUnchecked.splice(insertAt, 0, ...block);
+  const resolvedUnchecked = applySingleItemIndentAt(nextUnchecked, insertAt);
+  return {
+    items: normalizeChecklistHierarchy([...resolvedUnchecked, ...checked]),
+    moved: true,
+    crossedItemIds,
+  };
+}
+
+export function deleteChecklistItemSafely(items: ChecklistItem[], itemId: string): ChecklistItem[] {
+  const idx = items.findIndex((i) => i.id === itemId);
+  if (idx < 0) return items;
+  const target = items[idx];
+  const nowIso = new Date().toISOString();
+  const next = [...items];
+
+  // Deleting a parent promotes its direct children to top-level instead of deleting them
+  if ((target.indent ?? 0) === 0) {
+    let j = idx + 1;
+    while (j < next.length && (next[j].indent ?? 0) === 1) {
+      next[j] = { ...next[j], indent: 0, updatedAt: nowIso };
+      j += 1;
+    }
+  }
+
+  next.splice(idx, 1);
+  return normalizeChecklistHierarchy(next);
+}
+
+export function toggleChecklistItem(items: ChecklistItem[], itemId: string): ChecklistItem[] {
+  const idx = items.findIndex((i) => i.id === itemId);
+  if (idx < 0) return items;
+
+  const target = items[idx];
+  const nextChecked = !target.checked;
+  const nowIso = new Date().toISOString();
+  const idsToToggle = new Set<string>([target.id]);
+
+  // Toggling a parent cascades to its direct nested children of the same checked state
+  if ((target.indent ?? 0) === 0) {
+    for (let j = idx + 1; j < items.length; j += 1) {
+      const candidate = items[j];
+      if ((candidate.indent ?? 0) === 0) break;
+      if (candidate.checked === target.checked) {
+        idsToToggle.add(candidate.id);
+      }
+    }
+  }
+
+  return normalizeChecklistHierarchy(
+    items.map((item) =>
+      idsToToggle.has(item.id) ? { ...item, checked: nextChecked, updatedAt: nowIso } : item
+    )
   );
 }
 
