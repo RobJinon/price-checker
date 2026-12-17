@@ -460,6 +460,11 @@
 
                 <div class="my-2 border-t" style="border-color: var(--app-border);"></div>
 
+                <button id="drawerImportCodeBtn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer hover:opacity-80" style="color: var(--app-brand-text);">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  Import / Join by Link or Code
+                </button>
+
                 <button id="drawerScanQrBtn" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold transition cursor-pointer hover:opacity-80" style="color: var(--app-brand-text);">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="7" y="14" width="3" height="3"/></svg>
                   Scan Share / Invite QR
@@ -713,34 +718,28 @@
               </button>
             </div>
 
-            <!-- EXPANDABLE MORE TOOLS TRAY -->
+            <!-- EXPANDABLE MORE TOOLS TRAY (same icon scale as primary 5 tabs) -->
             <div id="tabMoreTray" class="tab-tray overflow-hidden max-h-0 opacity-0 border-t" style="border-color: var(--app-border);">
-              <div class="px-3.5 pt-3 pb-4 space-y-2.5">
-                <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider" style="color: var(--app-muted);">
+              <div class="px-1 pt-2.5 pb-3 space-y-2">
+                <div class="px-2.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider" style="color: var(--app-muted);">
                   <span>More Features</span>
                   <span>Drag down to close</span>
                 </div>
-                <div class="grid grid-cols-3 gap-2">
-                  <button data-tab="notes" id="tileNotes" class="relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border-2 transition cursor-pointer">
-                    <span id="tileNotesBadge" class="hidden absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">1</span>
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--app-primary); color: var(--app-primary-fg);">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>
-                    </div>
-                    <span class="text-xs font-bold leading-tight text-center">Lists &amp; Notes</span>
+                <div class="grid grid-cols-5 items-start">
+                  <button data-tab="notes" id="tileNotes" class="tab-btn relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition cursor-pointer">
+                    <span id="tileNotesBadge" class="hidden absolute top-0.5 right-2.5 px-1 min-w-[16px] h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">1</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>
+                    <span class="text-[11px] font-semibold leading-tight text-center">Lists &amp; Notes</span>
                   </button>
 
-                  <div class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-dashed opacity-55" style="border-color: var(--app-border);">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--app-secondary); color: var(--app-muted);">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-                    </div>
-                    <span class="text-xs font-medium text-center" style="color: var(--app-muted);">Future Tool</span>
+                  <div class="flex flex-col items-center justify-center gap-0.5 py-1.5 opacity-45" style="color: var(--app-muted);">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                    <span class="text-[11px] font-semibold leading-tight text-center">Future</span>
                   </div>
 
-                  <div class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-dashed opacity-55" style="border-color: var(--app-border);">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--app-secondary); color: var(--app-muted);">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
-                    </div>
-                    <span class="text-xs font-medium text-center" style="color: var(--app-muted);">Future Tool</span>
+                  <div class="flex flex-col items-center justify-center gap-0.5 py-1.5 opacity-45" style="color: var(--app-muted);">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                    <span class="text-[11px] font-semibold leading-tight text-center">Future</span>
                   </div>
                 </div>
               </div>
@@ -775,7 +774,7 @@
         </div>
       </div>
 
-      <!-- RIGHT COLUMN: COMPLETE INTERACTIVE FEATURE SHOWCASE (ALL 20 FEATURES SINCE v1) -->
+      <!-- RIGHT COLUMN: COMPLETE INTERACTIVE FEATURE SHOWCASE (ALL 21 FEATURES SINCE v1) -->
       <div class="space-y-4 min-w-0">
         <!-- Showcase Controls & Tested Progress Bar -->
         <section class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 space-y-3">
@@ -785,7 +784,7 @@
               <p class="text-xs text-[var(--muted-foreground)]">Every planned capability from v1 through v4 — click <strong>Try Live</strong> to jump right into it.</p>
             </div>
             <div class="flex items-center gap-2 text-xs">
-              <span id="testedProgressLabel" class="font-bold text-[var(--foreground)] tabular-nums">0 / 20 tried</span>
+              <span id="testedProgressLabel" class="font-bold text-[var(--foreground)] tabular-nums">0 / 21 tried</span>
               <button id="resetDemoBtn" class="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] bg-[var(--background)] font-semibold transition cursor-pointer">
                 Reset Demo
               </button>
@@ -1396,7 +1395,8 @@
           return;
         }
         if (state.pendingInvites.length === 0) {
-          feed.innerHTML = `<div class="py-12 text-center space-y-3"><div class="text-sm font-bold">No Pending Invites</div><div class="text-xs max-w-[240px] mx-auto" style="color: var(--app-muted);">When another approved user invites your email to collaborate, it appears here (and notifies you).</div><button id="invitesOpenScannerBtn" class="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer" style="background: var(--app-primary-soft); color: var(--app-brand-text);">Scan an In-Person Invite QR &rarr;</button></div>`;
+          feed.innerHTML = `<div class="py-12 text-center space-y-3"><div class="text-sm font-bold">No Pending Invites</div><div class="text-xs max-w-[240px] mx-auto" style="color: var(--app-muted);">When another approved user invites your email to collaborate, it appears here (and notifies you).</div><div class="flex flex-col gap-2 max-w-[240px] mx-auto"><button id="invitesEnterCodeBtn" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Enter Share Link or Code</button><button id="invitesOpenScannerBtn" class="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer" style="background: var(--app-primary-soft); color: var(--app-brand-text);">Scan an Invite QR &rarr;</button></div></div>`;
+          $('invitesEnterCodeBtn')?.addEventListener('click', () => openImportByLinkOrCodeModal());
           $('invitesOpenScannerBtn')?.addEventListener('click', () => switchTab('scanner'));
           return;
         }
@@ -1419,8 +1419,12 @@
               </div>
             </div>`;
           }).join('')}
-          <button id="invitesOpenScannerBtn" class="w-full py-2.5 rounded-xl border border-dashed text-xs font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text);">Have an In-Person Collab QR? Open Scanner &rarr;</button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="invitesEnterCodeBtn" class="py-2.5 px-2 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color: var(--app-border); background: var(--app-secondary); color: var(--app-fg);">Enter Link / Code</button>
+            <button id="invitesOpenScannerBtn" class="py-2.5 px-2 rounded-xl border border-dashed text-xs font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text);">Scan Invite QR</button>
+          </div>
         </div>`;
+        $('invitesEnterCodeBtn')?.addEventListener('click', () => openImportByLinkOrCodeModal());
         $('invitesOpenScannerBtn')?.addEventListener('click', () => switchTab('scanner'));
       }
 
@@ -1911,7 +1915,7 @@
                 </form>
                 ${feedbackMsg ? `<div class="text-[11px] px-2.5 py-1.5 rounded-lg font-medium ${feedbackType === 'error' ? 'bg-red-500/15 text-red-500' : 'bg-emerald-500/15 text-emerald-600'}">${esc(feedbackMsg)}</div>` : ''}
                 <div class="text-[10px] leading-snug" style="color: var(--app-muted);">Demo emails: <code class="font-mono">alex.rivera@gmail.com</code>, <code class="font-mono">jamie.cruz@gmail.com</code></div>
-                <button id="showCollabInviteQrBtn" class="w-full py-2 rounded-xl border font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text); background: var(--app-primary-soft);">In-Person Collab Invite QR (Instant Join)</button>
+                <button id="showCollabInviteQrBtn" class="w-full py-2 rounded-xl border font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text); background: var(--app-primary-soft);">Share Collab Invite Link &amp; QR</button>
               </div>`
             : `<div class="text-[11px] p-2.5 rounded-xl" style="background: var(--app-secondary); color: var(--app-muted);">Only the owner (${esc(note.ownerName)}) can invite or remove collaborators.</div>`;
 
@@ -1939,10 +1943,13 @@
             if (c) { c.permission = sel.value; markMutation(); showToast(`Updated role to ${sel.value === 'editor' ? 'Can edit' : 'View only'}`); }
           }));
           $('showCollabInviteQrBtn')?.addEventListener('click', () => {
-            const inviteLink = `price-checker://notes/collab/INV-${note.id.toUpperCase()}`;
-            openModal('In-Person Collab Invite QR', `<div class="space-y-3 text-center"><div class="text-xs" style="color: var(--app-muted);">Scan with the main <strong>Scanner</strong> tab to join live collaboration immediately.</div><div class="flex justify-center py-1">${generateDeterministicQrSvg(inviteLink)}</div><div class="font-mono text-[11px] p-2 rounded-lg border" style="background: var(--app-secondary); border-color: var(--app-border);">${inviteLink}</div><button id="simScanCollabQrBtn" class="w-full py-2 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Simulate Scanning in Main Scanner &rarr;</button><button id="backToCollabBtn" class="w-full py-2 rounded-xl font-semibold cursor-pointer" style="background: var(--app-secondary);">&larr; Back to Collaborators</button></div>`);
+            const inviteCode = `INV-${note.id.toUpperCase()}`;
+            const inviteLink = `price-checker://notes/collab/${inviteCode}`;
+            openModal('Collab Invite Link & QR', `<div class="space-y-3 text-center"><div class="text-xs" style="color: var(--app-muted);">Send this link/code to an <strong>approved user</strong> remotely, or scan the QR in person to join live collaboration.</div><div class="flex items-center gap-1.5 text-left"><input readonly value="${inviteLink}" class="flex-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono outline-none" style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);" /><button id="copyCollabInviteLinkBtn" class="px-3 py-1.5 rounded-lg font-semibold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Copy</button></div><div class="flex justify-center py-1">${generateDeterministicQrSvg(inviteLink)}</div><div class="grid grid-cols-2 gap-2"><button id="testPasteCollabBtn" class="py-2 px-2 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color: var(--app-border); background: var(--app-secondary); color: var(--app-fg);">Enter Code (Remote)</button><button id="simScanCollabQrBtn" class="py-2 px-2 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Scan QR (In-Person)</button></div><button id="backToCollabBtn" class="w-full py-2 rounded-xl font-semibold cursor-pointer" style="background: var(--app-secondary);">&larr; Back to Collaborators</button></div>`);
+            $('copyCollabInviteLinkBtn').addEventListener('click', () => { state.lastCopiedShareValue = inviteLink; if (navigator.clipboard) navigator.clipboard.writeText(inviteLink).catch(() => {}); showToast(`Copied ${inviteCode}`); });
+            $('testPasteCollabBtn').addEventListener('click', () => { closeModal(); if (state.editingNoteId) closeNoteEditor(); openImportByLinkOrCodeModal(inviteLink); });
             $('backToCollabBtn').addEventListener('click', () => openCollaboratorsModal(note.id));
-            $('simScanCollabQrBtn').addEventListener('click', () => { closeModal(); if (state.editingNoteId) closeNoteEditor(); switchTab('scanner'); setTimeout(openScannedCollabInvitePreview, 220); });
+            $('simScanCollabQrBtn').addEventListener('click', () => { closeModal(); if (state.editingNoteId) closeNoteEditor(); switchTab('scanner'); setTimeout(() => openScannedCollabInvitePreview('Main Scanner'), 220); });
           });
         }
         renderCollabBody();
@@ -1953,15 +1960,99 @@
         const note = state.notes.find((n) => n.id === noteId);
         if (!note) return;
         state.lastSharedNoteId = note.id;
-        const link = `price-checker://notes/share/k8P2${note.id.slice(-2).toUpperCase()}`;
-        openModal('Share Copy (Link / QR)', `<div class="space-y-3"><div class="text-[11px]" style="color: var(--app-muted);">Sends an independent <strong>snapshot copy</strong>.</div><div class="flex flex-col items-center gap-2 py-1">${generateDeterministicQrSvg(link)}<div class="text-[11px] text-center" style="color: var(--app-muted);">Scan with the main <strong>Scanner</strong> tab to import a copy.</div></div><div class="flex items-center gap-1.5"><input readonly value="${link}" class="flex-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono outline-none" style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);" /><button id="copyShareLinkBtn" class="px-3 py-1.5 rounded-lg font-semibold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Copy</button></div><button id="simulateScanQrBtn" class="w-full py-2 rounded-xl border font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text); background: var(--app-primary-soft);">Simulate Scanning in Main Scanner &rarr;</button></div>`);
-        $('copyShareLinkBtn').addEventListener('click', () => { if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {}); showToast('Snapshot link copied'); });
-        $('simulateScanQrBtn').addEventListener('click', () => { closeModal(); if (state.editingNoteId) closeNoteEditor(); switchTab('scanner'); setTimeout(() => openScannedSharePreview(note), 200); });
+        const shareCode = `k8P2${note.id.slice(-2).toUpperCase()}`;
+        const link = `price-checker://notes/share/${shareCode}`;
+        openModal('Share Copy (Link / Code / QR)', `<div class="space-y-3"><div class="text-[11px]" style="color: var(--app-muted);">Sends an independent <strong>snapshot copy</strong>. Send the link or short code (<code class="font-mono font-bold">${shareCode}</code>) remotely, or scan the QR in person.</div><div class="flex items-center gap-1.5"><input readonly value="${link}" class="flex-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono outline-none" style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);" /><button id="copyShareLinkBtn" class="px-3 py-1.5 rounded-lg font-semibold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Copy</button></div><div class="flex flex-col items-center gap-1.5 py-1">${generateDeterministicQrSvg(link)}</div><div class="grid grid-cols-2 gap-2"><button id="testPasteShareBtn" class="py-2 px-2 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color: var(--app-border); background: var(--app-secondary); color: var(--app-fg);">Enter Code (Remote)</button><button id="simulateScanQrBtn" class="py-2 px-2 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color: var(--app-primary); color: var(--app-brand-text); background: var(--app-primary-soft);">Scan QR (In-Person)</button></div></div>`);
+        $('copyShareLinkBtn').addEventListener('click', () => { state.lastCopiedShareValue = link; if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {}); showToast(`Copied ${shareCode}`); });
+        $('testPasteShareBtn').addEventListener('click', () => { closeModal(); if (state.editingNoteId) closeNoteEditor(); openImportByLinkOrCodeModal(link); });
+        $('simulateScanQrBtn').addEventListener('click', () => { closeModal(); if (state.editingNoteId) closeNoteEditor(); switchTab('scanner'); setTimeout(() => openScannedSharePreview(note, 'Main Scanner'), 200); });
       }
 
-      function openScannedSharePreview(sourceNote) {
+      function openImportByLinkOrCodeModal(prefillValue = '') {
+        setDrawerOpen(false);
+        let errorMsg = '';
+
+        function renderImportForm(currentVal) {
+          openModal(
+            'Import / Join by Link or Code',
+            `<div class="space-y-3">
+              <div class="text-[11px] leading-relaxed" style="color: var(--app-muted);">
+                Can't scan a QR in person? Paste a <strong>Share Copy link</strong>, <strong>Collab Invite link</strong>, or short code sent via chat.
+              </div>
+              <form id="importLinkCodeForm" class="space-y-2">
+                <div class="flex items-center gap-1.5">
+                  <input id="linkOrCodeInput" type="text" required value="${esc(currentVal)}" placeholder="price-checker://notes/... or code"
+                    class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border text-xs font-mono outline-none"
+                    style="background: var(--app-secondary); border-color: var(--app-border); color: var(--app-fg);" />
+                  <button id="pasteLinkCodeBtn" type="button" class="px-2.5 py-2 rounded-xl border text-xs font-semibold shrink-0 cursor-pointer" style="background: var(--app-card); border-color: var(--app-border);">Paste</button>
+                </div>
+                ${errorMsg ? `<div class="text-[11px] px-2.5 py-1.5 rounded-lg font-medium bg-red-500/15 text-red-500">${esc(errorMsg)}</div>` : ''}
+                <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Lookup &amp; Continue</button>
+              </form>
+              <div class="space-y-1.5 pt-2 border-t" style="border-color: var(--app-border);">
+                <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--app-muted);">Quick Demo Links / Codes</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" data-demo-code="k8P2N1" class="py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer text-left" style="background: var(--app-secondary); border-color: var(--app-border);">
+                    <div class="font-mono font-bold" style="color: var(--app-brand-text);">k8P2N1</div>
+                    <div class="text-[10px]" style="color: var(--app-muted);">Snapshot Copy</div>
+                  </button>
+                  <button type="button" data-demo-code="INV-SAM" class="py-1.5 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer text-left" style="background: var(--app-secondary); border-color: var(--app-border);">
+                    <div class="font-mono font-bold" style="color: var(--app-brand-text);">INV-SAM</div>
+                    <div class="text-[10px]" style="color: var(--app-muted);">Live Collab Join</div>
+                  </button>
+                </div>
+              </div>
+            </div>`
+          );
+
+          $('pasteLinkCodeBtn').addEventListener('click', async () => {
+            let pasted = state.lastCopiedShareValue || 'price-checker://notes/share/k8P2N1';
+            if (navigator.clipboard && navigator.clipboard.readText) {
+              try { const txt = await navigator.clipboard.readText(); if (txt && txt.trim()) pasted = txt.trim(); } catch {}
+            }
+            $('linkOrCodeInput').value = pasted;
+            showToast('Pasted link/code');
+          });
+
+          $('phoneModalBody').querySelectorAll('[data-demo-code]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              $('linkOrCodeInput').value = btn.dataset.demoCode;
+            });
+          });
+
+          $('importLinkCodeForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const raw = $('linkOrCodeInput').value.trim();
+            const upper = raw.toUpperCase();
+            // Detect Live Collab Invite link or INV-* code
+            if (/^price-checker(-(dev|alpha))?:\/\/notes\/collab\/([A-Za-z0-9_-]+)$/i.test(raw) || /^INV-[A-Za-z0-9_-]+$/i.test(raw)) {
+              closeModal();
+              openScannedCollabInvitePreview('Link / Code');
+              return;
+            }
+            // Detect Snapshot Share link or k8P2* / SHARE-* code
+            const shareMatch = raw.match(/^price-checker(-(dev|alpha))?:\/\/notes\/share\/([A-Za-z0-9_-]+)$/i);
+            if (shareMatch || /^k8P2[A-Za-z0-9_-]+$/i.test(raw) || /^SHARE-[A-Za-z0-9_-]+$/i.test(raw)) {
+              const token = (shareMatch ? shareMatch[3] : raw).toUpperCase();
+              const matchedNote =
+                state.notes.find((n) => token.endsWith(n.id.slice(-2).toUpperCase())) ||
+                state.notes.find((n) => n.id === state.lastSharedNoteId) ||
+                state.notes[0];
+              closeModal();
+              if (matchedNote) openScannedSharePreview(matchedNote, 'Link / Code');
+              return;
+            }
+            errorMsg = `Unrecognized link or code "${raw}". Try a price-checker://notes/... link, k8P2N1, or INV-SAM.`;
+            renderImportForm(raw);
+          });
+        }
+
+        renderImportForm(prefillValue);
+      }
+
+      function openScannedSharePreview(sourceNote, sourceLabel = 'Main Scanner') {
         const previewItems = sourceNote.mode === 'checklist' ? sourceNote.items.slice(0, 4).map((i) => `<div class="text-xs">\u2610 ${esc(i.text)}</div>`).join('') : `<div class="text-xs">${esc(plainTextOfNote(sourceNote).slice(0, 120))}</div>`;
-        openModal('Snapshot Share QR Detected', `<div class="space-y-3"><div class="text-emerald-600 font-semibold">Main Scanner recognized Snapshot QR</div><div class="p-3 rounded-xl border space-y-1.5" style="background: var(--note-${sourceNote.color || 'default'}-bg); border-color: var(--note-${sourceNote.color || 'default'}-bd);"><div class="font-bold text-xs">${esc(sourceNote.title || 'Shared List')}</div>${previewItems}</div><button id="confirmQrImportBtn" class="w-full py-2.5 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Import Copy to My Lists &amp; Notes</button></div>`);
+        openModal(`Snapshot Share Detected (${sourceLabel})`, `<div class="space-y-3"><div class="text-emerald-600 font-semibold">Verified via ${esc(sourceLabel)}</div><div class="p-3 rounded-xl border space-y-1.5" style="background: var(--note-${sourceNote.color || 'default'}-bg); border-color: var(--note-${sourceNote.color || 'default'}-bd);"><div class="font-bold text-xs">${esc(sourceNote.title || 'Shared List')}</div>${previewItems}</div><button id="confirmQrImportBtn" class="w-full py-2.5 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Import Copy to My Lists &amp; Notes</button></div>`);
         $('confirmQrImportBtn').addEventListener('click', () => {
           const cloned = JSON.parse(JSON.stringify(sourceNote));
           cloned.id = uid(); cloned.ownerId = 'u-me'; cloned.ownerName = 'You'; cloned.myPermission = 'owner'; cloned.collaborators = [];
@@ -1970,9 +2061,9 @@
         });
       }
 
-      function openScannedCollabInvitePreview() {
+      function openScannedCollabInvitePreview(sourceLabel = 'Main Scanner') {
         if (!state.isApproved) { openApprovalRequiredModal('Joining Live Collaboration'); return; }
-        openModal('Live Collab Invite QR Detected', `<div class="space-y-3"><div class="text-emerald-600 font-semibold">Main Scanner recognized Collab Invite QR</div><div class="p-3 rounded-xl border space-y-1.5" style="background: var(--note-fog-bg); border-color: var(--note-fog-bd);"><div class="flex items-center justify-between gap-2"><div class="font-bold text-xs">Team Hardware Supplies</div><span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: var(--app-card);">Can edit</span></div><div class="text-[11px]" style="color: var(--app-muted);">Owner: Sam Reyes</div><div class="text-xs">\u2610 Cat6 Ethernet cable (30m)</div><div class="text-xs">\u2610 RJ45 crimping tool &amp; plugs</div></div><button id="confirmQrJoinCollabBtn" class="w-full py-2.5 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Join Live Collaboration</button></div>`);
+        openModal(`Live Collab Invite (${sourceLabel})`, `<div class="space-y-3"><div class="text-emerald-600 font-semibold">Verified via ${esc(sourceLabel)}</div><div class="p-3 rounded-xl border space-y-1.5" style="background: var(--note-fog-bg); border-color: var(--note-fog-bd);"><div class="flex items-center justify-between gap-2"><div class="font-bold text-xs">Team Hardware Supplies</div><span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: var(--app-card);">Can edit</span></div><div class="text-[11px]" style="color: var(--app-muted);">Owner: Sam Reyes</div><div class="text-xs">\u2610 Cat6 Ethernet cable (30m)</div><div class="text-xs">\u2610 RJ45 crimping tool &amp; plugs</div></div><button id="confirmQrJoinCollabBtn" class="w-full py-2.5 rounded-xl font-bold cursor-pointer" style="background: var(--app-primary); color: var(--app-primary-fg);">Join Live Collaboration</button></div>`);
         $('confirmQrJoinCollabBtn').addEventListener('click', () => {
           state.notes.unshift({ id: uid(), ownerId: 'u-sam', ownerName: 'Sam Reyes', myPermission: 'editor', title: 'Team Hardware Supplies', mode: 'checklist', textHtml: '', items: [{ id: uid(), text: 'Cat6 Ethernet cable (30m)', checked: false }, { id: uid(), text: 'RJ45 crimping tool & plugs', checked: false }], collaborators: [], color: 'fog', isPinned: false, labelIds: ['l-parts'], status: 'active', trashedAt: null, sortOrder: 0, createdAt: Date.now(), updatedAt: Date.now() });
           markMutation(); closeModal(); switchTab('notes'); state.navView = 'shared'; renderAll(); showToast('Joined live collaboration!');
@@ -2068,8 +2159,7 @@
         const scanActive = state.activeTab === 'scanner';
         $('scannerFabCircle').style.background = scanActive ? 'var(--app-primary)' : 'var(--app-secondary)';
         $('scannerFabCircle').style.color = scanActive ? 'var(--app-primary-fg)' : 'var(--app-muted)';
-        $('tileNotes').style.borderColor = state.activeTab === 'notes' ? 'var(--app-primary)' : 'var(--app-border)';
-        $('tileNotes').style.background = state.activeTab === 'notes' ? 'var(--app-primary-soft)' : 'var(--app-secondary)';
+        $('tileNotes').style.background = 'transparent';
         $('tabHandleHint').textContent = state.tabExpanded ? 'Swipe down to close' : state.activeTab === 'notes' ? 'Lists & Notes \u2022 Swipe up for more' : 'Swipe up for more';
       }
 
@@ -2087,6 +2177,7 @@
       $('toggleLabelsCollapse').addEventListener('click', () => { state.labelsCollapsed = !state.labelsCollapsed; renderDrawer(); });
       $('openLabelManagerBtn').addEventListener('click', openLabelManagerModal);
       $('openBackupModalBtn').addEventListener('click', openBackupModal);
+      $('drawerImportCodeBtn').addEventListener('click', () => openImportByLinkOrCodeModal());
       $('drawerScanQrBtn').addEventListener('click', () => { setDrawerOpen(false); switchTab('scanner'); });
       $('headerSyncBtn').addEventListener('click', triggerManualSync);
       $('drawerSyncBtn').addEventListener('click', triggerManualSync);
@@ -2509,6 +2600,20 @@
             renderAll();
             const target = state.notes.find((n) => n.id === 'n1') || state.notes[0];
             if (target) openShareModal(target.id);
+          },
+        },
+        {
+          id: 'f-import-by-code',
+          category: 'sync',
+          badge: 'Remote Join',
+          title: 'Import / Join by Link or Short Code (No QR)',
+          description: 'Paste a full share/collab link or short code (e.g. k8P2N1 or INV-SAM) sent over chat when users cannot meet in person to scan a QR. Auto-detects Snapshot Copies vs. Live Collaboration invites.',
+          cta: 'Open Link / Code Input',
+          run: () => {
+            ensureOnNotesHome();
+            state.isApproved = true;
+            renderAll();
+            openImportByLinkOrCodeModal();
           },
         },
         {

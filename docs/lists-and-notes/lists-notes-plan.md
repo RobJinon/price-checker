@@ -30,7 +30,7 @@ Currently [app/(tabs)/_layout.tsx](../../app/(tabs)/_layout.tsx) renders 5 fixed
   - Generous **bottom margin (`mb-4` / ~16–18px clearance)** below the `"Swipe up for more"` label so the raised circular **Scanner** button (`-mt-4` / `-mt-5`) never clips behind or overlaps the text.
   - Shows a subtle red indicator dot next to the handle label (and a numeric badge on the **Lists & Notes** tile inside the expanded tray) whenever the user has **Pending Invites**.
 - **Hidden Overflow Routes:** Register `notes` in `(tabs)/_layout.tsx` with `options={{ href: null }}` so the expandable tab bar remains visible while using **Lists & Notes**. All 5 existing tab headers (`Cart`, `Products`, `Scanner`, `Stores`, `Settings`) remain **completely untouched**—users reach **Lists & Notes** via the swipe-up bottom tab bar (and notification/QR deep links).
-- **Extensible Registry (`constants/tab-destinations.ts`):** Overflow features live in a single typed array so future tools drop into the tray with 1 entry.
+- **Extensible Registry (`constants/tab-destinations.ts`):** Overflow items render in a matching 5-column row at the **exact same icon size and label proportions** as the primary 5 tabs (`24px` icon + `11px` label + matching badge positioning), with a **transparent active background** (highlighting active state via icon & label brand tint just like the primary tabs) so future tools drop into the tray cleanly.
 - **Android System Gesture Safety:** `Gesture.Pan()` listens across the entire tab bar surface (well above Android's bottom gesture edge) plus supports 1-tap toggle on the pull handle.
 
 ---
@@ -114,6 +114,7 @@ export type PendingNoteInvite = {
   - **Labels** *(collapsible list with counts, **Edit** button for inline rename/delete, and **+ Create new label** at bottom)*
   - **Archive**
   - **Trash** *(30-day auto-delete notice banner, countdown per card, **Restore**, **Delete forever**, **Empty Trash**)*
+  - **Import / Join by Link or Code** *(paste a share link, collab invite link, or short code remotely without scanning a QR)*
   - **Scan Share / Invite QR** *(1-tap shortcut directly to the main Scanner tab)*
   - **Export & Import Backup** + **Sync Status & Manual Sync Now** footer
 - **Floating Add Button (FAB):** Bottom-right `+` button with speed-dial (**New Checklist** / **New Text Note**).
@@ -146,7 +147,8 @@ Email invites follow an explicit **`pending` → `accepted` / declined** flow so
     1. **Snapshot Share QR** (`price-checker://notes/share/<token>` or dev/alpha variants) → opens **`SharedNoteImportDialog`** (*Import Copy to My Lists & Notes*).
     2. **Live Collab Invite QR** (`price-checker://notes/collab/<token>` or dev/alpha variants) → opens **`CollabInviteJoinDialog`** (*Join Live Collaboration* — gated to approved accounts).
     3. **All other barcodes/QRs** → runs your exact existing product lookup flow untouched.
-- **Convenient Shortcut Inside Lists & Notes:** Both the Sidebar Drawer and the **Pending Invites** screen include a **"Scan Share / Invite QR"** button that navigates straight to the main `Scanner` tab (`router.push('/(tabs)')`).
+- **Remote Import / Join Without Scanning QR (`import-by-code-dialog.tsx`):** Since users often share lists remotely across chats (Messenger, WhatsApp, SMS) and cannot scan a QR in person, the Sidebar Drawer and Pending Invites view include **Import / Join by Link or Code**. Pasting either a full link (`price-checker://notes/share/<token>` or `price-checker://notes/collab/<token>`) or a short code (`k8P2N1` / `INV-...`) automatically detects whether it's a Snapshot Copy or a Live Collab Invite and opens the corresponding preview confirmation dialog!
+- **Convenient QR Shortcut Inside Lists & Notes:** Both the Sidebar Drawer and the **Pending Invites** screen also include a **"Scan Share / Invite QR"** button that navigates straight to the main `Scanner` tab (`router.push('/(tabs)')`).
 - **Chat Links & OS Camera App:** Dedicated Expo Router deep-link screens (`app/notes/share/[token].tsx` and `app/notes/collab/[token].tsx`) mean tapping a link sent in Messenger/WhatsApp (or scanning with the phone's built-in camera) also opens Price Checker straight into the Import / Join confirmation sheet!
 
 ### 4.3 Shared Note Content vs. Personal Per-User State
@@ -220,7 +222,7 @@ Aligned with [PROJECT_STRUCTURE.md](../../PROJECT_STRUCTURE.md):
 | :--- | :--- |
 | **Routes (`app/`)** | `app/(tabs)/_layout.tsx`, `app/(tabs)/notes.tsx`, `app/notes/share/[token].tsx`, `app/notes/collab/[token].tsx` |
 | **Navigation UI** | `components/navigation/expandable-tab-bar.tsx`, `constants/tab-destinations.ts` |
-| **Notes UI (`components/notes/`)** | `notes-header.tsx`, `notes-filter-bar.tsx`, `notes-sidebar-drawer.tsx`, `pending-invites-view.tsx`, `note-card.tsx`, `notes-masonry-list.tsx`, `notes-fab.tsx`, `note-editor-dialog.tsx`, `note-rich-text-editor.tsx` (Option A WebView), `note-checklist-editor.tsx`, `note-color-picker.tsx`, `note-presence-bar.tsx`, `collaborators-dialog.tsx`, `label-manager-dialog.tsx`, `share-note-dialog.tsx`, `shared-note-import-dialog.tsx`, `collab-invite-join-dialog.tsx`, `backup-import-export-dialog.tsx` |
+| **Notes UI (`components/notes/`)** | `notes-header.tsx`, `notes-filter-bar.tsx`, `notes-sidebar-drawer.tsx`, `pending-invites-view.tsx`, `note-card.tsx`, `notes-masonry-list.tsx`, `notes-fab.tsx`, `note-editor-dialog.tsx`, `note-rich-text-editor.tsx` (Option A WebView), `note-checklist-editor.tsx`, `note-color-picker.tsx`, `note-presence-bar.tsx`, `collaborators-dialog.tsx`, `label-manager-dialog.tsx`, `share-note-dialog.tsx`, `import-by-code-dialog.tsx`, `shared-note-import-dialog.tsx`, `collab-invite-join-dialog.tsx`, `backup-import-export-dialog.tsx` |
 | **Scanner & Notification Updates** | `app/(tabs)/index.tsx` (QR interception), `lib/notification-helpers.ts` & `context/notifications-context.tsx` (invite tap deep-link) |
 | **Context (`context/`)** | `context/notes-context.tsx` (mounted below `AuthProvider` and `NotificationsProvider` in `app/_layout.tsx`) |
 | **Hooks (`hooks/`)** | `hooks/use-notes-sync.ts` (debounced push, reconnect/foreground sync, manual sync, Realtime & Presence) |
