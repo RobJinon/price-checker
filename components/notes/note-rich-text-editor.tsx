@@ -331,6 +331,9 @@ function buildOfflineEditorHtml(params: {
       editor.focus();
     },
     blur: function() {
+      if (changeTimer) {
+        emitChange(true);
+      }
       editor.blur();
       if (document.activeElement && document.activeElement.blur) {
         document.activeElement.blur();
@@ -367,6 +370,9 @@ export const NoteRichTextEditor = forwardRef<NoteRichTextEditorHandle, NoteRichT
     const webFallbackInputRef = useRef<TextInput>(null);
     const [editorHeight, setEditorHeight] = useState(240);
     const isWebViewReadyRef = useRef(false);
+    const lastSyncedKeyRef = useRef(0);
+    const latestBlocksRef = useRef(blocks);
+    latestBlocksRef.current = blocks;
 
     // Freeze initial HTML per note mount so typing never reloads the WebView
     const initialHtml = useMemo(
@@ -434,10 +440,10 @@ export const NoteRichTextEditor = forwardRef<NoteRichTextEditorHandle, NoteRichT
     // Sync external Realtime/mode-switch content updates into WebView
     useEffect(() => {
       if (externalSyncKey === 0 || !isWebViewReadyRef.current) return;
-      const html = blocksToEditorHtml(blocks);
+      lastSyncedKeyRef.current = externalSyncKey;
+      const html = blocksToEditorHtml(latestBlocksRef.current);
       injectApiCall(`window.__notesEditorApi.setContent(${JSON.stringify(html)});`);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [externalSyncKey]);
+    }, [externalSyncKey, injectApiCall]);
 
     const handleMessage = useCallback(
       (event: WebViewMessageEvent) => {
@@ -508,6 +514,7 @@ export const NoteRichTextEditor = forwardRef<NoteRichTextEditorHandle, NoteRichT
     return (
       <View style={{ height: editorHeight, backgroundColor }}>
         <WebView
+          key={noteId}
           ref={webViewRef}
           source={{ html: initialHtml }}
           originWhitelist={['*']}
@@ -526,6 +533,11 @@ export const NoteRichTextEditor = forwardRef<NoteRichTextEditorHandle, NoteRichT
                 editable
               )});`
             );
+            if (externalSyncKey > lastSyncedKeyRef.current) {
+              lastSyncedKeyRef.current = externalSyncKey;
+              const html = blocksToEditorHtml(latestBlocksRef.current);
+              injectApiCall(`window.__notesEditorApi.setContent(${JSON.stringify(html)});`);
+            }
           }}
           onMessage={handleMessage}
         />
