@@ -7,6 +7,7 @@ import { AlertDialogProvider } from '@/context/alert-dialog-context';
 import { AppUpdateProvider } from '@/context/app-update-context';
 import { AuthProvider } from '@/context/auth-context';
 import { CartProvider } from '@/context/cart-context';
+import { NotesProvider } from '@/context/notes-context';
 import { NotificationsProvider } from '@/context/notifications-context';
 import { ProductsProvider } from '@/context/products-context';
 import { AppThemeProvider, useAppTheme } from '@/context/theme-context';
@@ -31,20 +32,22 @@ export default function RootLayout() {
         <AlertDialogProvider>
           <AuthProvider>
             <NotificationsProvider>
-              <ProductsProvider>
-                <CartProvider>
-                  <AppUpdateProvider>
-                    <ThemedStatusBar />
-                    <Stack>
-                      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                      <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
-                    </Stack>
-                    <AuthPromptDialog />
-                    <AppUpdateDialog />
-                    <PortalHost />
-                  </AppUpdateProvider>
-                </CartProvider>
-              </ProductsProvider>
+              <NotesProvider>
+                <ProductsProvider>
+                  <CartProvider>
+                    <AppUpdateProvider>
+                      <ThemedStatusBar />
+                      <Stack>
+                        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                        <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+                      </Stack>
+                      <AuthPromptDialog />
+                      <AppUpdateDialog />
+                      <PortalHost />
+                    </AppUpdateProvider>
+                  </CartProvider>
+                </ProductsProvider>
+              </NotesProvider>
             </NotificationsProvider>
           </AuthProvider>
         </AlertDialogProvider>
