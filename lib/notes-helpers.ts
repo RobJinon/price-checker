@@ -149,10 +149,73 @@ export function richTextBlocksToPlainText(blocks: RichTextBlock[]): string {
     .trimEnd();
 }
 
+const CHECKED_BULLET_PREFIX_REGEX =
+  /^(?:[-–—*+•●○▪▫‣⁃]\s*)?(?:\[[xX]\]|[☑✓✔])\s*/;
+const UNCHECKED_BULLET_PREFIX_REGEX =
+  /^(?:[-–—](?:\s+|(?=\S)(?!\d))|[•●○▪▫‣⁃]\s*|[*+]\s+)(?:\[\s*\]\s*)?|^(?:\[\s*\]|☐)\s*/;
+const BARE_BULLET_ONLY_REGEX = /^[-–—*+•●○▪▫‣⁃☐☑✓✔]+$/;
+
+/**
+ * Strips leading bullet / markdown-checkbox markers (e.g. `- `, `• `, `* `, `[ ] `, `[x] `)
+ * from a single line when converting Text Mode into Checklist Mode.
+ */
+export function stripLeadingBullet(rawLine: string): {
+  text: string;
+  checked: boolean;
+} {
+  const trimmed = rawLine.replace(/\u00a0/g, ' ').trim();
+  if (!trimmed || BARE_BULLET_ONLY_REGEX.test(trimmed)) {
+    return { text: '', checked: false };
+  }
+
+  if (CHECKED_BULLET_PREFIX_REGEX.test(trimmed)) {
+    const cleaned = trimmed.replace(CHECKED_BULLET_PREFIX_REGEX, '').trim();
+    return { text: cleaned, checked: true };
+  }
+
+  const cleaned = trimmed.replace(UNCHECKED_BULLET_PREFIX_REGEX, '').trim();
+  return { text: cleaned, checked: false };
+}
+
+/**
+ * Splits comma-separated text lists (`"item 1, item 2"` or `"item 1,item2,item3"`)
+ * into separate entries while preserving numeric thousands commas like `"1,500g"` or `"₱1,250"`.
+ */
+export function splitCommaSeparatedItems(line: string): string[] {
+  const trimmed = line.replace(/\u00a0/g, ' ').trim();
+  if (!trimmed) return [];
+  if (!trimmed.includes(',')) return [trimmed];
+
+  const parts: string[] = [];
+  let current = '';
+
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (ch === ',') {
+      const before = current;
+      const after = trimmed.slice(i + 1);
+      const isThousandsComma = /\b\d+$/.test(before) && /^\d{3}(?!\d)/.test(after);
+      if (!isThousandsComma) {
+        const piece = current.trim();
+        if (piece) parts.push(piece);
+        current = '';
+        continue;
+      }
+    }
+    current += ch;
+  }
+
+  const tail = current.trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
 /**
  * Converts Text Mode rich blocks to Checklist items.
- * Splits every RichTextBlock AND any embedded `\r?\n` into its own separate
- * unchecked item (ignoring empty lines), matching Google Keep behavior.
+ * - Splits every RichTextBlock and embedded `\r?\n` into separate items.
+ * - Splits comma-separated lists (with or without spaces) into individual items.
+ * - Strips leading bullet markers (`-`, `•`, `*`, `–`, `—`, `[ ]`, etc.) so bullets
+ *   are never duplicated beside checkboxes.
  */
 export function richTextBlocksToChecklist(
   blocks: RichTextBlock[],
@@ -177,22 +240,73 @@ export function richTextBlocksToChecklist(
     }
   }
 
-  if (rawLines.length === 0) {
+  const parsedItems: { text: string; checked: boolean }[] = [];
+  for (const line of rawLines) {
+    const segments = splitCommaSeparatedItems(line);
+    for (const segment of segments) {
+      const stripped = stripLeadingBullet(segment);
+      if (stripped.text) {
+        parsedItems.push(stripped);
+      }
+    }
+  }
+
+  if (parsedItems.length === 0) {
     return [{ id: generateUuid(), text: '', checked: false, indent: 0, updatedAt: nowIso }];
   }
 
-  return rawLines.map((text) => ({
+  return parsedItems.map(({ text, checked }) => ({
     id: generateUuid(),
     text,
-    checked: false,
+    checked,
     indent: 0,
     updatedAt: nowIso,
   }));
 }
 
+function detectCommaListStyle(blocks: RichTextBlock[]): {
+  hasCommaItems: boolean;
+  separator: ', ' | ',';
+} {
+  let commaWithSpace = 0;
+  let commaWithoutSpace = 0;
+
+  for (const block of blocks) {
+    const combined = block.spans.map((span) => span.text).join('').replace(/\u00a0/g, ' ');
+    for (const line of combined.split(/\r?\n/)) {
+      const segments = splitCommaSeparatedItems(line);
+      if (segments.length <= 1) continue;
+
+      for (let i = 0; i < line.length; i += 1) {
+        if (line[i] !== ',') continue;
+        const before = line.slice(0, i);
+        const after = line.slice(i + 1);
+        const isThousandsComma = /\b\d+$/.test(before) && /^\d{3}(?!\d)/.test(after);
+        if (isThousandsComma) continue;
+        if (/^\s/.test(after)) commaWithSpace += 1;
+        else commaWithoutSpace += 1;
+      }
+    }
+  }
+
+  const hasCommaItems = commaWithSpace + commaWithoutSpace > 0;
+  return {
+    hasCommaItems,
+    separator: commaWithoutSpace > commaWithSpace ? ',' : ', ',
+  };
+}
+
+/**
+ * Converts Checklist items back to Text Mode rich blocks:
+ * - If the note's previous Text Mode content was a comma-separated list, restores
+ *   the exact previous text when unchanged (or re-joins edited items using the original
+ *   `", "` vs `","` comma style).
+ * - Otherwise ensures every item starts with a clean `"- "` bullet prefix (restoring
+ *   `-` or adding it when absent).
+ */
 export function checklistToRichTextBlocks(
   items: ChecklistItem[],
-  options?: { includeChecked?: boolean }
+  options?: { includeChecked?: boolean; previousTextDoc?: RichTextBlock[] }
 ): RichTextBlock[] {
   const includeChecked = options?.includeChecked ?? true;
   const filtered = items.filter((item) => {
@@ -202,11 +316,47 @@ export function checklistToRichTextBlocks(
 
   if (filtered.length === 0) return createEmptyRichTextDoc();
 
-  return filtered.map((item) => ({
-    id: generateUuid(),
-    size: 'md',
-    spans: [{ text: item.text }],
-  }));
+  const previousTextDoc = options?.previousTextDoc;
+  if (previousTextDoc && previousTextDoc.length > 0) {
+    const commaStyle = detectCommaListStyle(previousTextDoc);
+    if (commaStyle.hasCommaItems) {
+      const originalParsed = richTextBlocksToChecklist(previousTextDoc).filter(
+        (item) => item.text.trim().length > 0
+      );
+      const isUnchanged =
+        originalParsed.length === filtered.length &&
+        originalParsed.every(
+          (orig, idx) => orig.text.trim() === (stripLeadingBullet(filtered[idx].text).text || filtered[idx].text.trim())
+        );
+
+      if (isUnchanged) {
+        return previousTextDoc.map((block) => ({
+          ...block,
+          id: generateUuid(),
+        }));
+      }
+
+      const cleanedItems = filtered.map(
+        (item) => stripLeadingBullet(item.text).text || item.text.trim()
+      );
+      return [
+        {
+          id: generateUuid(),
+          size: 'md',
+          spans: [{ text: cleanedItems.join(commaStyle.separator) }],
+        },
+      ];
+    }
+  }
+
+  return filtered.map((item) => {
+    const cleanText = stripLeadingBullet(item.text).text || item.text.trim();
+    return {
+      id: generateUuid(),
+      size: 'md',
+      spans: [{ text: `- ${cleanText}` }],
+    };
+  });
 }
 
 export function computeNotePlainText(
