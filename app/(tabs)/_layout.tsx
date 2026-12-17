@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { Groceries, ScanBarcode, Settings, ShoppingCart, Store } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import { ExpandableTabBar } from '@/components/navigation/expandable-tab-bar';
 import { useCart } from '@/context/cart-context';
 import { useNotifications } from '@/context/notifications-context';
 import { useAppTheme } from '@/context/theme-context';
@@ -22,27 +23,13 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      tabBar={(props) => <ExpandableTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: activeColor,
         tabBarInactiveTintColor: inactiveColor,
         tabBarActiveBackgroundColor: 'transparent',
         tabBarInactiveBackgroundColor: 'transparent',
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-        },
-        tabBarItemStyle: {
-          borderRadius: 12,
-          marginHorizontal: 2,
-          marginVertical: 4,
-        },
-        tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-          height: 68,
-          overflow: 'visible',
-        },
       }}
     >
       <Tabs.Screen
@@ -125,6 +112,13 @@ export default function TabLayout() {
               strokeWidth={focused ? 2.4 : 1.75}
             />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="notes"
+        options={{
+          href: null,
+          title: 'Lists & Notes',
         }}
       />
     </Tabs>
