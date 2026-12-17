@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -53,8 +53,10 @@ export default function NotesScreen() {
     canSyncCloud,
     pendingOpsCount,
     lastSyncedAt,
+    resetToAllRequestId,
     setLayout,
     setSortBy,
+    setActiveOpenNoteId,
     createNote,
     toggleNotePin,
     toggleNoteArchive,
@@ -72,6 +74,7 @@ export default function NotesScreen() {
     respondToPendingInvite,
   } = useNotes();
 
+  const [isTabFocused, setIsTabFocused] = useState(true);
   const [navView, setNavView] = useState<NotesNavView>('all');
   const [quickLabelId, setQuickLabelId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -88,6 +91,68 @@ export default function NotesScreen() {
   const [pendingCodeLink, setPendingCodeLink] = useState<ParsedNotesLink>(null);
   const [toast, setToast] = useState<NotesToastPayload | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const editingNoteIdRef = useRef<string | null>(editingNoteId);
+  editingNoteIdRef.current = editingNoteId;
+  const navViewRef = useRef<NotesNavView>(navView);
+  navViewRef.current = navView;
+  const searchQueryRef = useRef<string>(searchQuery);
+  searchQueryRef.current = searchQuery;
+
+  // Keep global activeOpenNoteId synced so ExpandableTabBar can show the "Open" indicator on other tabs
+  useEffect(() => {
+    setActiveOpenNoteId(editingNoteId);
+  }, [editingNoteId, setActiveOpenNoteId]);
+
+  useEffect(() => {
+    return () => {
+      setActiveOpenNoteId(null);
+    };
+  }, [setActiveOpenNoteId]);
+
+  // Option 1 Smart Reset + Active Open Note preservation across tab switches
+  useFocusEffect(
+    useCallback(() => {
+      setIsTabFocused(true);
+      return () => {
+        setIsTabFocused(false);
+        setDrawerOpen(false);
+        setActionSheetNoteId(null);
+
+        // If a note/list is currently open, preserve it so returning resumes it directly.
+        // Otherwise reset out of secondary utility views (Trash/Archive/Invites) and clear Search,
+        // while keeping active Label or Shared working views intact.
+        if (!editingNoteIdRef.current) {
+          const currentView = navViewRef.current;
+          if (
+            currentView === 'trash' ||
+            currentView === 'archive' ||
+            currentView === 'invites'
+          ) {
+            setNavView('all');
+            setQuickLabelId('all');
+          }
+          if (searchQueryRef.current.trim().length > 0) {
+            setSearchQuery('');
+          }
+        }
+      };
+    }, [])
+  );
+
+  // Tapping Lists & Notes while already on the tab resets to All Lists & Notes
+  const lastResetRequestRef = useRef(resetToAllRequestId);
+  useEffect(() => {
+    if (resetToAllRequestId === lastResetRequestRef.current) return;
+    lastResetRequestRef.current = resetToAllRequestId;
+    setEditingNoteId(null);
+    setIsEditingNewNote(false);
+    setDrawerOpen(false);
+    setActionSheetNoteId(null);
+    setNavView('all');
+    setQuickLabelId('all');
+    setSearchQuery('');
+  }, [resetToAllRequestId]);
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) {
@@ -153,20 +218,30 @@ export default function NotesScreen() {
     [shareNoteId, notes]
   );
 
-  // Deep-link handling from push notifications (/(tabs)/notes?view=invites)
+  // Deep-link handling from push notifications (/(tabs)/notes?view=invites) & Main Scanner QR imports
   useEffect(() => {
+    let handled = false;
     if (params.view === 'invites') {
+      setEditingNoteId(null);
+      setIsEditingNewNote(false);
       setNavView('invites');
       setQuickLabelId('all');
       void refreshPendingInvites();
+      handled = true;
     } else if (params.view === 'shared') {
       setNavView('shared');
       setQuickLabelId('all');
+      handled = true;
     }
     if (typeof params.noteId === 'string' && params.noteId.trim()) {
+      setIsEditingNewNote(false);
       setEditingNoteId(params.noteId.trim());
+      handled = true;
     }
-  }, [params.view, params.noteId, refreshPendingInvites]);
+    if (handled) {
+      router.setParams({ view: undefined, noteId: undefined });
+    }
+  }, [params.view, params.noteId, refreshPendingInvites, router]);
 
   const activeLabel = useMemo(() => {
     if (!navView.startsWith('label:')) return null;
@@ -473,6 +548,28 @@ export default function NotesScreen() {
     [deleteNoteForever]
   );
 
+  const handleCloseEditorToAll = useCallback(
+    (closedNoteId: string, wasEmptyNewNote: boolean) => {
+      setEditingNoteId(null);
+      setIsEditingNewNote(false);
+      setNavView('all');
+      setQuickLabelId('all');
+      setSearchQuery('');
+      if (wasEmptyNewNote) {
+        deleteNoteForever(closedNoteId);
+      }
+    },
+    [deleteNoteForever]
+  );
+
+  const handleNavigateToTab = useCallback(
+    (routeName: string) => {
+      const target = routeName === 'index' ? '/(tabs)' : `/(tabs)/${routeName}`;
+      router.navigate(target as unknown as Href);
+    },
+    [router]
+  );
+
   const handleOpenCollaborators = useCallback(
     (note: NoteItem) => {
       if (!canSyncCloud) {
@@ -649,6 +746,7 @@ export default function NotesScreen() {
 
         <NoteEditorDialog
           note={editingNote}
+          visible={isTabFocused}
           isNewNote={isEditingNewNote}
           canSyncCloud={canSyncCloud}
           presenceBarSlot={
@@ -660,6 +758,8 @@ export default function NotesScreen() {
             ) : null
           }
           onClose={handleCloseEditor}
+          onCloseToAllNotes={handleCloseEditorToAll}
+          onNavigateToTab={handleNavigateToTab}
           onOpenCollaborators={handleOpenCollaborators}
           onOpenShareCopy={handleOpenShareCopy}
           onRequestDeleteOrLeave={handleRequestDeleteOrLeave}
@@ -739,7 +839,7 @@ export default function NotesScreen() {
           onNotify={showToast}
         />
 
-        <NotesToast toast={toast} onDismiss={dismissToast} />
+        <NotesToast toast={isTabFocused ? toast : null} onDismiss={dismissToast} />
       </View>
     </SafeAreaView>
   );

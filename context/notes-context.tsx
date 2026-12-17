@@ -87,10 +87,14 @@ type NotesContextValue = {
   pendingOpsCount: number;
   lastSyncedAt: string | null;
   lastSyncError: string | null;
+  activeOpenNoteId: string | null;
+  resetToAllRequestId: number;
 
-  // Preferences
+  // Preferences & Active Tab Navigation Coordination
   setLayout: (layout: NoteLayoutMode) => void;
   setSortBy: (sortBy: NoteSortOption) => void;
+  setActiveOpenNoteId: (noteId: string | null) => void;
+  requestResetToAll: () => void;
 
   // Note CRUD (0ms local save + outbox queue)
   createNote: (mode: NoteMode, options?: CreateNoteOptions) => NoteItem;
@@ -173,6 +177,21 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
   const [preferences, setPreferences] = useState<NotesPreferences>(DEFAULT_NOTES_PREFERENCES);
   const [pendingInvites, setPendingInvites] = useState<PendingNoteInvite[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [activeOpenNoteId, setActiveOpenNoteId] = useState<string | null>(null);
+  const [resetToAllRequestId, setResetToAllRequestId] = useState(0);
+
+  const requestResetToAll = useCallback(() => {
+    setResetToAllRequestId((prev) => prev + 1);
+  }, []);
+
+  // Automatically clear activeOpenNoteId if the referenced note is deleted, left, or on account switch
+  useEffect(() => {
+    if (!activeOpenNoteId) return;
+    const exists = snapshot.notes.some((n) => n.id === activeOpenNoteId);
+    if (!exists) {
+      setActiveOpenNoteId(null);
+    }
+  }, [activeOpenNoteId, snapshot.notes]);
 
   const snapshotRef = useRef<NotesLocalSnapshot>(snapshot);
   const scopeKey = resolveNotesScopeKey(user?.id);
@@ -1285,8 +1304,12 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
       pendingOpsCount: snapshot.outbox.length,
       lastSyncedAt: snapshot.lastSyncedAt,
       lastSyncError,
+      activeOpenNoteId,
+      resetToAllRequestId,
       setLayout,
       setSortBy,
+      setActiveOpenNoteId,
+      requestResetToAll,
       createNote,
       updateNoteContent,
       toggleNotePin,
@@ -1327,8 +1350,11 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
       isSyncing,
       canSyncCloud,
       lastSyncError,
+      activeOpenNoteId,
+      resetToAllRequestId,
       setLayout,
       setSortBy,
+      requestResetToAll,
       createNote,
       updateNoteContent,
       toggleNotePin,

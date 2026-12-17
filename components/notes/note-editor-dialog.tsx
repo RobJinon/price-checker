@@ -31,9 +31,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EditorNavDrawer } from '@/components/navigation/editor-nav-drawer';
 import { NoteChecklistEditor } from '@/components/notes/note-checklist-editor';
 import { NoteColorPicker } from '@/components/notes/note-color-picker';
 import {
@@ -99,10 +101,13 @@ function serializeChecklistForCompare(items: ChecklistItem[]): string {
 
 type NoteEditorDialogProps = {
   note: NoteItem | null;
+  visible?: boolean;
   isNewNote?: boolean;
   canSyncCloud: boolean;
   presenceBarSlot?: ReactNode;
   onClose: (noteId: string, wasEmptyNewNote: boolean) => void;
+  onCloseToAllNotes?: (noteId: string, wasEmptyNewNote: boolean) => void;
+  onNavigateToTab?: (routeName: string) => void;
   onOpenCollaborators: (note: NoteItem) => void;
   onOpenShareCopy: (note: NoteItem) => void;
   onRequestDeleteOrLeave: (note: NoteItem) => void;
@@ -113,12 +118,12 @@ type NoteEditorDialogProps = {
   ) => void;
 };
 
-type NoteEditorSessionProps = Omit<NoteEditorDialogProps, 'note'> & {
+type NoteEditorSessionProps = Omit<NoteEditorDialogProps, 'note' | 'visible'> & {
   note: NoteItem;
 };
 
 export function NoteEditorDialog(props: NoteEditorDialogProps) {
-  if (!props.note) return null;
+  if (!props.note || props.visible === false) return null;
   return <NoteEditorSession key={props.note.id} {...props} note={props.note} />;
 }
 
@@ -128,6 +133,8 @@ function NoteEditorSession({
   canSyncCloud,
   presenceBarSlot,
   onClose,
+  onCloseToAllNotes,
+  onNavigateToTab,
   onOpenCollaborators,
   onOpenShareCopy,
   onRequestDeleteOrLeave,
@@ -157,6 +164,8 @@ function NoteEditorSession({
   const [draftChecklist, setDraftChecklist] = useState<ChecklistItem[]>(() => note.checklist);
   const [externalSyncKey, setExternalSyncKey] = useState(0);
   const [activePopover, setActivePopover] = useState<'none' | 'color' | 'labels'>('none');
+  const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [isDraggingChecklist, setIsDraggingChecklist] = useState(false);
   const [selectionState, setSelectionState] = useState<RichTextSelectionState>({
     bold: false,
@@ -202,16 +211,6 @@ function NoteEditorSession({
     }
   }, [note, user?.id]);
 
-  // Clear pending debounce on unmount
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-    };
-  }, []);
-
   const flushDraft = useCallback(() => {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
@@ -234,6 +233,39 @@ function NoteEditorSession({
       checklist: draftRef.current.checklist,
     });
   }, [note, updateNoteContent]);
+
+  const flushDraftRef = useRef(flushDraft);
+  flushDraftRef.current = flushDraft;
+
+  // Flush any pending unsaved edits cleanly if the editor unmounts (e.g. tab switch)
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      flushDraftRef.current();
+    };
+  }, []);
+
+  // Auto-hide the bottom navigation swipe handle while the soft keyboard is visible
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setIsKeyboardVisible(true);
+      setNavDrawerOpen(false);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setIsKeyboardVisible(false);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const scheduleDraftSave = useCallback(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -331,26 +363,95 @@ function NoteEditorSession({
     }
   }, [flushDraft, note, onNotify, showConfirm, updateNoteContent]);
 
-  const handleClose = useCallback(() => {
-    richEditorRef.current?.blur();
-    Keyboard.dismiss();
-    flushDraft();
-
+  const computeIsEmptyUntouchedNew = useCallback(() => {
     const plainBody = computeNotePlainText(
       note.mode,
       draftRef.current.textDoc,
       draftRef.current.checklist
     ).trim();
-    const isEmptyUntouchedNew =
+    return (
       isNewNote &&
       !draftRef.current.title.trim() &&
       !plainBody &&
       note.color === 'default' &&
       note.labelIds.length === 0 &&
-      note.collaborators.length === 0;
+      note.collaborators.length === 0
+    );
+  }, [isNewNote, note]);
 
-    onClose(note.id, isEmptyUntouchedNew);
-  }, [flushDraft, isNewNote, note, onClose]);
+  const handleClose = useCallback(() => {
+    richEditorRef.current?.blur();
+    Keyboard.dismiss();
+    flushDraft();
+    setNavDrawerOpen(false);
+    onClose(note.id, computeIsEmptyUntouchedNew());
+  }, [computeIsEmptyUntouchedNew, flushDraft, note.id, onClose]);
+
+  const handleCloseToAll = useCallback(() => {
+    richEditorRef.current?.blur();
+    Keyboard.dismiss();
+    flushDraft();
+    setNavDrawerOpen(false);
+    const isEmpty = computeIsEmptyUntouchedNew();
+    if (onCloseToAllNotes) {
+      onCloseToAllNotes(note.id, isEmpty);
+    } else {
+      onClose(note.id, isEmpty);
+    }
+  }, [computeIsEmptyUntouchedNew, flushDraft, note.id, onClose, onCloseToAllNotes]);
+
+  const openNavDrawer = useCallback(() => {
+    richEditorRef.current?.blur();
+    Keyboard.dismiss();
+    flushDraft();
+    setActivePopover('none');
+    void Haptics.selectionAsync();
+    setNavDrawerOpen(true);
+  }, [flushDraft]);
+
+  const handleNavigateFromDrawer = useCallback(
+    (routeName: string) => {
+      if (routeName === 'notes') {
+        handleCloseToAll();
+        return;
+      }
+      richEditorRef.current?.blur();
+      Keyboard.dismiss();
+      flushDraft();
+      setNavDrawerOpen(false);
+      onNavigateToTab?.(routeName);
+    },
+    [flushDraft, handleCloseToAll, onNavigateToTab]
+  );
+
+  const openNavDrawerRef = useRef(openNavDrawer);
+  openNavDrawerRef.current = openNavDrawer;
+  const swipeUpTriggeredRef = useRef(false);
+
+  const bottomNavSwipeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .activeOffsetY([-12, 12])
+        .failOffsetX([-24, 24])
+        .onBegin(() => {
+          swipeUpTriggeredRef.current = false;
+        })
+        .onUpdate((e) => {
+          if (swipeUpTriggeredRef.current) return;
+          if (e.translationY < -20 || e.velocityY < -350) {
+            swipeUpTriggeredRef.current = true;
+            openNavDrawerRef.current();
+          }
+        })
+        .onEnd((e) => {
+          if (!swipeUpTriggeredRef.current && (e.translationY < -18 || e.velocityY < -300)) {
+            swipeUpTriggeredRef.current = true;
+            openNavDrawerRef.current();
+          }
+        }),
+    []
+  );
 
   const surface = useMemo(() => {
     return resolveNoteColorSurface(note.color, {
@@ -361,15 +462,23 @@ function NoteEditorSession({
     });
   }, [note.color, isDark, preferences.surfaceStyle, colors.card, colors.border]);
 
-  // Android hardware back button closes editor cleanly
+  // Android hardware back button closes nav drawer -> popover -> editor in order
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (navDrawerOpen) {
+        setNavDrawerOpen(false);
+        return true;
+      }
+      if (activePopover !== 'none') {
+        setActivePopover('none');
+        return true;
+      }
       handleClose();
       return true;
     });
     return () => sub.remove();
-  }, [handleClose]);
+  }, [activePopover, handleClose, navDrawerOpen]);
 
   const owner = isNoteOwner(note);
   const editable = canEditNote(note);
@@ -891,81 +1000,124 @@ function NoteEditorSession({
             </View>
           ) : null}
 
-          {/* Bottom Editor Action Bar */}
+          {/* Bottom Editor Action Bar + Slide-Up Navigation Handle */}
           <View
             style={{
               borderTopColor: colors.border,
               backgroundColor: colors.card,
-              paddingBottom: Math.max(insets.bottom, 10),
+              paddingBottom: isKeyboardVisible ? 8 : Math.max(insets.bottom, 12) + 6,
             }}
-            className="flex-row items-center justify-between border-t px-3.5 pt-2.5"
+            className="border-t"
           >
-            <View className="flex-row items-center gap-2">
-              <Pressable
-                disabled={!editable}
-                onPress={handleToggleMode}
-                className={`flex-row items-center gap-1.5 rounded-xl border border-border bg-secondary px-3 py-2 ${
-                  editable ? 'active:opacity-75' : 'opacity-45'
-                }`}
-              >
-                {isChecklist ? (
-                  <FileText size={15} color={colors.foreground} />
-                ) : (
-                  <CheckSquare size={15} color={colors.foreground} />
-                )}
-                <Text className="text-xs text-foreground">
-                  {isChecklist ? 'Text Mode' : 'Checkboxes'}
-                </Text>
-              </Pressable>
+            <View className="flex-row items-center justify-between px-3.5 py-2.5">
+              <View className="flex-row items-center gap-2">
+                <Pressable
+                  disabled={!editable}
+                  onPress={handleToggleMode}
+                  className={`flex-row items-center gap-1.5 rounded-xl border border-border bg-secondary px-3 py-2 ${
+                    editable ? 'active:opacity-75' : 'opacity-45'
+                  }`}
+                >
+                  {isChecklist ? (
+                    <FileText size={15} color={colors.foreground} />
+                  ) : (
+                    <CheckSquare size={15} color={colors.foreground} />
+                  )}
+                  <Text className="text-xs text-foreground">
+                    {isChecklist ? 'Text Mode' : 'Checkboxes'}
+                  </Text>
+                </Pressable>
 
-              <Pressable
-                disabled={!editable}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  richEditorRef.current?.blur();
-                  void Haptics.selectionAsync();
-                  setActivePopover((prev) => (prev === 'color' ? 'none' : 'color'));
-                }}
-                accessibilityLabel="Note color"
-                className={`h-9 w-9 items-center justify-center rounded-xl border ${
-                  activePopover === 'color'
-                    ? 'border-primary bg-primary/15'
-                    : 'border-border bg-secondary'
-                } ${editable ? 'active:opacity-75' : 'opacity-45'}`}
-              >
-                <Palette
-                  size={17}
-                  color={activePopover === 'color' ? colors.brandText : colors.foreground}
-                />
-              </Pressable>
+                <Pressable
+                  disabled={!editable}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    richEditorRef.current?.blur();
+                    void Haptics.selectionAsync();
+                    setActivePopover((prev) => (prev === 'color' ? 'none' : 'color'));
+                  }}
+                  accessibilityLabel="Note color"
+                  className={`h-9 w-9 items-center justify-center rounded-xl border ${
+                    activePopover === 'color'
+                      ? 'border-primary bg-primary/15'
+                      : 'border-border bg-secondary'
+                  } ${editable ? 'active:opacity-75' : 'opacity-45'}`}
+                >
+                  <Palette
+                    size={17}
+                    color={activePopover === 'color' ? colors.brandText : colors.foreground}
+                  />
+                </Pressable>
 
-              <Pressable
-                disabled={isTrashed}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  richEditorRef.current?.blur();
-                  void Haptics.selectionAsync();
-                  setActivePopover((prev) => (prev === 'labels' ? 'none' : 'labels'));
-                }}
-                accessibilityLabel="Personal labels"
-                className={`h-9 w-9 items-center justify-center rounded-xl border ${
-                  activePopover === 'labels'
-                    ? 'border-primary bg-primary/15'
-                    : 'border-border bg-secondary'
-                } ${!isTrashed ? 'active:opacity-75' : 'opacity-45'}`}
-              >
-                <Tag
-                  size={16}
-                  color={activePopover === 'labels' ? colors.brandText : colors.foreground}
-                />
-              </Pressable>
+                <Pressable
+                  disabled={isTrashed}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    richEditorRef.current?.blur();
+                    void Haptics.selectionAsync();
+                    setActivePopover((prev) => (prev === 'labels' ? 'none' : 'labels'));
+                  }}
+                  accessibilityLabel="Personal labels"
+                  className={`h-9 w-9 items-center justify-center rounded-xl border ${
+                    activePopover === 'labels'
+                      ? 'border-primary bg-primary/15'
+                      : 'border-border bg-secondary'
+                  } ${!isTrashed ? 'active:opacity-75' : 'opacity-45'}`}
+                >
+                  <Tag
+                    size={16}
+                    color={activePopover === 'labels' ? colors.brandText : colors.foreground}
+                  />
+                </Pressable>
+              </View>
+
+              <Button size="sm" onPress={handleClose} className="h-9 rounded-xl px-4">
+                <Text>Done</Text>
+              </Button>
             </View>
 
-            <Button size="sm" onPress={handleClose} className="h-9 rounded-xl px-4">
-              <Text>Done</Text>
-            </Button>
+            {/* Subtle Swipe-Up Navigation Handle (auto-hidden when keyboard is open) */}
+            {!isKeyboardVisible && onNavigateToTab ? (
+              <GestureDetector gesture={bottomNavSwipeGesture}>
+                <Pressable
+                  onPress={openNavDrawer}
+                  accessibilityRole="button"
+                  accessibilityLabel="Swipe up for navigation"
+                  hitSlop={{ top: 6, bottom: 12, left: 24, right: 24 }}
+                  style={{ borderTopColor: colors.border }}
+                  className="mb-1.5 w-full items-center justify-center border-t px-4 pb-3 pt-2.5 active:opacity-75"
+                >
+                  <View
+                    style={{ backgroundColor: colors.border }}
+                    className="mb-1.5 h-1 w-10 rounded-full"
+                  />
+                  <View className="flex-row items-center justify-center gap-2 px-2 py-0.5">
+                    <Text
+                      style={{ color: colors.mutedForeground }}
+                      className="text-[11px] leading-4"
+                    >
+                      Swipe up for navigation
+                    </Text>
+                    <View className="rounded bg-primary/15 px-2 py-0.5">
+                      <Text className="text-[10px] leading-3 text-brand-text">
+                        Tabs &amp; More
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              </GestureDetector>
+            ) : null}
           </View>
         </KeyboardAvoidingView>
+
+        {/* Slide-Up Bottom Navigation & More Features Overlay */}
+        <EditorNavDrawer
+          open={navDrawerOpen}
+          noteTitle={draftTitle}
+          onClose={() => setNavDrawerOpen(false)}
+          onNavigatePrimary={(routeName) => handleNavigateFromDrawer(routeName)}
+          onNavigateOverflow={(destination) => handleNavigateFromDrawer(destination.routeName)}
+        />
       </Animated.View>
     </Portal>
   );
