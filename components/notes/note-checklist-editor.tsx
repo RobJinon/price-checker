@@ -7,9 +7,14 @@ import {
   Plus,
   X,
 } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { Text } from '@/components/ui/text';
 import { useAppTheme } from '@/context/theme-context';
@@ -32,6 +37,184 @@ type NoteChecklistEditorProps = {
   onDragStateChange?: (isDragging: boolean) => void;
 };
 
+type UncheckedChecklistRowProps = {
+  item: ChecklistItem;
+  index: number;
+  totalUnchecked: number;
+  editable: boolean;
+  cardBgColor: string;
+  primaryColor: string;
+  foregroundColor: string;
+  mutedForegroundColor: string;
+  registerInputRef: (itemId: string, node: TextInput | null) => void;
+  onToggle: (itemId: string) => void;
+  onChangeText: (itemId: string, text: string) => void;
+  onInsertAfter: (itemId: string) => void;
+  onBackspaceEmpty: (itemId: string, uncheckedIdx: number) => void;
+  onDelete: (itemId: string) => void;
+  onReorder: (fromIndex: number, toIndex: number) => void;
+  onDragStateChange?: (isDragging: boolean) => void;
+};
+
+function UncheckedChecklistRow({
+  item,
+  index,
+  totalUnchecked,
+  editable,
+  cardBgColor,
+  primaryColor,
+  foregroundColor,
+  mutedForegroundColor,
+  registerInputRef,
+  onToggle,
+  onChangeText,
+  onInsertAfter,
+  onBackspaceEmpty,
+  onDelete,
+  onReorder,
+  onDragStateChange,
+}: UncheckedChecklistRowProps) {
+  const indexRef = useRef(index);
+  indexRef.current = index;
+
+  const totalUncheckedRef = useRef(totalUnchecked);
+  totalUncheckedRef.current = totalUnchecked;
+
+  const onReorderRef = useRef(onReorder);
+  onReorderRef.current = onReorder;
+
+  const onDragStateChangeRef = useRef(onDragStateChange);
+  onDragStateChangeRef.current = onDragStateChange;
+
+  const dragAnchorIndexRef = useRef(-1);
+  const dragCurrentIndexRef = useRef(-1);
+
+  const isDraggingSV = useSharedValue(0);
+  const translateYSV = useSharedValue(0);
+
+  const dragGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .enabled(editable)
+        .activeOffsetY([-6, 6])
+        .onBegin(() => {
+          dragAnchorIndexRef.current = indexRef.current;
+          dragCurrentIndexRef.current = indexRef.current;
+          isDraggingSV.value = 1;
+          translateYSV.value = 0;
+          onDragStateChangeRef.current?.(true);
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        })
+        .onUpdate((event) => {
+          const anchor = dragAnchorIndexRef.current;
+          const currentIdx = dragCurrentIndexRef.current;
+          const count = totalUncheckedRef.current;
+          if (anchor < 0 || currentIdx < 0 || count <= 1) return;
+
+          const desiredIdx = Math.max(
+            0,
+            Math.min(count - 1, anchor + Math.round(event.translationY / ESTIMATED_ROW_HEIGHT))
+          );
+
+          if (desiredIdx !== currentIdx) {
+            onReorderRef.current(currentIdx, desiredIdx);
+            dragCurrentIndexRef.current = desiredIdx;
+            void Haptics.selectionAsync();
+          }
+
+          translateYSV.value =
+            event.translationY - (dragCurrentIndexRef.current - anchor) * ESTIMATED_ROW_HEIGHT;
+        })
+        .onFinalize(() => {
+          dragAnchorIndexRef.current = -1;
+          dragCurrentIndexRef.current = -1;
+          isDraggingSV.value = 0;
+          translateYSV.value = withTiming(0, { duration: 120 });
+          onDragStateChangeRef.current?.(false);
+        }),
+    [editable, isDraggingSV, translateYSV]
+  );
+
+  // Use pure native styles (no dynamic CSS-variable className toggles) so NativeWind never remounts mid-drag
+  const animatedRowStyle = useAnimatedStyle(() => {
+    const active = isDraggingSV.value === 1;
+    return {
+      transform: [{ translateY: translateYSV.value }, { scale: active ? 1.015 : 1 }],
+      zIndex: active ? 20 : 0,
+      elevation: active ? 6 : 0,
+      backgroundColor: active ? cardBgColor : 'transparent',
+      borderWidth: active ? 1 : 0,
+      borderColor: active ? primaryColor : 'transparent',
+      shadowColor: '#000000',
+      shadowOpacity: active ? 0.16 : 0,
+      shadowRadius: active ? 8 : 0,
+      shadowOffset: { width: 0, height: active ? 3 : 0 },
+    };
+  }, [cardBgColor, primaryColor]);
+
+  return (
+    <Animated.View
+      style={animatedRowStyle}
+      className="flex-row items-center gap-2 rounded-xl px-1 py-1"
+    >
+      {/* 3-Horizontal-Lines Drag-to-Reorder Handle */}
+      {editable ? (
+        <GestureDetector gesture={dragGesture}>
+          <View
+            accessibilityLabel="Drag to reorder item"
+            className="h-8 w-7 shrink-0 items-center justify-center rounded-lg"
+          >
+            <Menu size={16} color={mutedForegroundColor} />
+          </View>
+        </GestureDetector>
+      ) : null}
+
+      {/* Unchecked Checkbox */}
+      <Pressable
+        disabled={!editable}
+        onPress={() => onToggle(item.id)}
+        hitSlop={6}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: false }}
+        style={{ borderColor: mutedForegroundColor }}
+        className="h-5 w-5 shrink-0 items-center justify-center rounded border-2 active:opacity-75"
+      />
+
+      {/* Editable Item Text */}
+      <TextInput
+        ref={(node) => registerInputRef(item.id, node)}
+        value={item.text}
+        editable={editable}
+        onChangeText={(text) => onChangeText(item.id, text)}
+        onSubmitEditing={() => onInsertAfter(item.id)}
+        submitBehavior="submit"
+        returnKeyType="next"
+        onKeyPress={({ nativeEvent }) => {
+          if (nativeEvent.key === 'Backspace' && item.text === '') {
+            onBackspaceEmpty(item.id, indexRef.current);
+          }
+        }}
+        placeholder="List item"
+        placeholderTextColor={mutedForegroundColor}
+        style={{ color: foregroundColor }}
+        className="min-h-[34px] flex-1 py-1 text-[15px]"
+      />
+
+      {editable ? (
+        <Pressable
+          onPress={() => onDelete(item.id)}
+          hitSlop={8}
+          accessibilityLabel="Delete item"
+          className="h-8 w-8 shrink-0 items-center justify-center rounded-lg active:opacity-70"
+        >
+          <X size={15} color={mutedForegroundColor} />
+        </Pressable>
+      ) : null}
+    </Animated.View>
+  );
+}
+
 export function NoteChecklistEditor({
   items,
   editable,
@@ -40,16 +223,17 @@ export function NoteChecklistEditor({
 }: NoteChecklistEditorProps) {
   const { colors } = useAppTheme();
   const [checkedCollapsed, setCheckedCollapsed] = useState(false);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dragTranslateY, setDragTranslateY] = useState(0);
 
   const inputRefs = useRef<Map<string, TextInput>>(new Map());
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  const dragAnchorIndexRef = useRef<number>(-1);
-  const dragCurrentIndexRef = useRef<number>(-1);
 
   const { unchecked, checked } = partitionChecklist(items);
+
+  const registerInputRef = useCallback((itemId: string, node: TextInput | null) => {
+    if (node) inputRefs.current.set(itemId, node);
+    else inputRefs.current.delete(itemId);
+  }, []);
 
   const focusItemInput = useCallback((itemId: string) => {
     setTimeout(() => {
@@ -141,140 +325,39 @@ export function NoteChecklistEditor({
     [editable, focusItemInput, onChangeItems]
   );
 
-  const buildDragGesture = useCallback(
-    (itemId: string, startIndex: number) =>
-      Gesture.Pan()
-        .runOnJS(true)
-        .enabled(editable)
-        .activeOffsetY([-6, 6])
-        .onBegin(() => {
-          dragAnchorIndexRef.current = startIndex;
-          dragCurrentIndexRef.current = startIndex;
-          setDraggingId(itemId);
-          setDragTranslateY(0);
-          onDragStateChange?.(true);
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        })
-        .onUpdate((event) => {
-          const currentUnchecked = partitionChecklist(itemsRef.current).unchecked;
-          const anchor = dragAnchorIndexRef.current;
-          const currentIdx = dragCurrentIndexRef.current;
-          if (anchor < 0 || currentIdx < 0) return;
-
-          const desiredIdx = Math.max(
-            0,
-            Math.min(
-              currentUnchecked.length - 1,
-              anchor + Math.round(event.translationY / ESTIMATED_ROW_HEIGHT)
-            )
-          );
-
-          if (desiredIdx !== currentIdx) {
-            const reordered = reorderUncheckedChecklistItems(
-              itemsRef.current,
-              currentIdx,
-              desiredIdx
-            );
-            itemsRef.current = reordered;
-            dragCurrentIndexRef.current = desiredIdx;
-            onChangeItems(reordered);
-            void Haptics.selectionAsync();
-          }
-
-          const residualY = event.translationY - (dragCurrentIndexRef.current - anchor) * ESTIMATED_ROW_HEIGHT;
-          setDragTranslateY(residualY);
-        })
-        .onFinalize(() => {
-          dragAnchorIndexRef.current = -1;
-          dragCurrentIndexRef.current = -1;
-          setDraggingId(null);
-          setDragTranslateY(0);
-          onDragStateChange?.(false);
-        }),
-    [editable, onChangeItems, onDragStateChange]
+  const handleReorder = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      const reordered = reorderUncheckedChecklistItems(itemsRef.current, fromIndex, toIndex);
+      itemsRef.current = reordered;
+      onChangeItems(reordered);
+    },
+    [onChangeItems]
   );
 
   return (
     <View className="gap-1.5 pb-6">
       {/* Unchecked Items */}
-      {unchecked.map((item, idx) => {
-        const isDragging = draggingId === item.id;
-        return (
-          <View
-            key={item.id}
-            style={
-              isDragging
-                ? {
-                    transform: [{ translateY: dragTranslateY }, { scale: 1.015 }],
-                    zIndex: 20,
-                    backgroundColor: colors.card,
-                    borderColor: colors.primary,
-                  }
-                : undefined
-            }
-            className={`flex-row items-center gap-2 rounded-xl px-1 py-1 ${
-              isDragging ? 'border shadow-md' : ''
-            }`}
-          >
-            {/* 3-Horizontal-Lines Drag-to-Reorder Handle */}
-            {editable ? (
-              <GestureDetector gesture={buildDragGesture(item.id, idx)}>
-                <View
-                  accessibilityLabel="Drag to reorder item"
-                  className="h-8 w-7 shrink-0 items-center justify-center rounded-lg"
-                >
-                  <Menu size={16} color={colors.mutedForeground} />
-                </View>
-              </GestureDetector>
-            ) : null}
-
-            {/* Unchecked Checkbox */}
-            <Pressable
-              disabled={!editable}
-              onPress={() => handleToggleItem(item.id)}
-              hitSlop={6}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: false }}
-              style={{ borderColor: colors.mutedForeground }}
-              className="h-5 w-5 shrink-0 items-center justify-center rounded border-2 active:opacity-75"
-            />
-
-            {/* Editable Item Text */}
-            <TextInput
-              ref={(node) => {
-                if (node) inputRefs.current.set(item.id, node);
-                else inputRefs.current.delete(item.id);
-              }}
-              value={item.text}
-              editable={editable}
-              onChangeText={(text) => handleChangeText(item.id, text)}
-              onSubmitEditing={() => handleInsertAfter(item.id)}
-              submitBehavior="submit"
-              returnKeyType="next"
-              onKeyPress={({ nativeEvent }) => {
-                if (nativeEvent.key === 'Backspace' && item.text === '') {
-                  handleBackspaceOnEmpty(item.id, idx);
-                }
-              }}
-              placeholder="List item"
-              placeholderTextColor={colors.mutedForeground}
-              style={{ color: colors.foreground }}
-              className="min-h-[34px] flex-1 py-1 text-[15px]"
-            />
-
-            {editable ? (
-              <Pressable
-                onPress={() => handleDeleteItem(item.id)}
-                hitSlop={8}
-                accessibilityLabel="Delete item"
-                className="h-8 w-8 shrink-0 items-center justify-center rounded-lg active:opacity-70"
-              >
-                <X size={15} color={colors.mutedForeground} />
-              </Pressable>
-            ) : null}
-          </View>
-        );
-      })}
+      {unchecked.map((item, idx) => (
+        <UncheckedChecklistRow
+          key={item.id}
+          item={item}
+          index={idx}
+          totalUnchecked={unchecked.length}
+          editable={editable}
+          cardBgColor={colors.card}
+          primaryColor={colors.primary}
+          foregroundColor={colors.foreground}
+          mutedForegroundColor={colors.mutedForeground}
+          registerInputRef={registerInputRef}
+          onToggle={handleToggleItem}
+          onChangeText={handleChangeText}
+          onInsertAfter={handleInsertAfter}
+          onBackspaceEmpty={handleBackspaceOnEmpty}
+          onDelete={handleDeleteItem}
+          onReorder={handleReorder}
+          onDragStateChange={onDragStateChange}
+        />
+      ))}
 
       {/* + List Item Row */}
       {editable ? (
