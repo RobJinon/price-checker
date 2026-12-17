@@ -121,7 +121,7 @@ export function NoteCard({
         backgroundColor: surface.bg,
         borderColor: surface.border,
       }}
-      className="rounded-2xl border p-3.5 active:opacity-90"
+      className="overflow-hidden rounded-2xl border p-3.5 active:opacity-90"
     >
       {/* Top Row: Title + Pin */}
       <View className="flex-row items-start justify-between gap-2">
@@ -306,40 +306,89 @@ export function NoteCard({
 
       {/* Trash Countdown + Quick Restore / Delete Forever Row */}
       {isTrashed ? (
-        <View
-          style={{ borderColor: surface.border }}
-          className="mt-3 flex-row items-center justify-between gap-2 border-t pt-2.5"
-        >
-          <Text className="text-[11px] text-destructive">
-            {getTrashDaysRemaining(note.trashedAt)}d left
-          </Text>
-          <View className="flex-row items-center gap-1.5">
-            <Pressable
-              onPress={(e) => {
-                e.stopPropagation();
-                void Haptics.selectionAsync();
-                onRestore(note);
-              }}
-              hitSlop={6}
-              className="flex-row items-center gap-1 rounded-lg bg-primary/15 px-2.5 py-1 active:opacity-75"
-            >
-              <RotateCcw size={12} color={colors.brandText} />
-              <Text className="text-[11px] text-brand-text">Restore</Text>
-            </Pressable>
-            <Pressable
-              onPress={(e) => {
-                e.stopPropagation();
-                void Haptics.selectionAsync();
-                onRequestDeleteOrLeave(note);
-              }}
-              hitSlop={6}
-              className="flex-row items-center gap-1 rounded-lg bg-destructive/15 px-2.5 py-1 active:opacity-75"
-            >
-              <Trash2 size={12} color="#ef4444" />
-              <Text className="text-[11px] text-destructive">Delete</Text>
-            </Pressable>
+        layout === 'grid' ? (
+          <View
+            style={{ borderColor: surface.border }}
+            className="mt-3 gap-2 border-t pt-2.5"
+          >
+            <Text className="text-[11px] text-destructive" numberOfLines={1}>
+              Deletes in {getTrashDaysRemaining(note.trashedAt)}d
+            </Text>
+            <View className="flex-row items-center gap-1.5">
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  void Haptics.selectionAsync();
+                  onRestore(note);
+                }}
+                hitSlop={4}
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg bg-primary/15 px-1.5 py-1.5 active:opacity-75"
+              >
+                <RotateCcw size={11} color={colors.brandText} />
+                <Text
+                  className="text-[11px] text-brand-text"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  Restore
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  void Haptics.selectionAsync();
+                  onRequestDeleteOrLeave(note);
+                }}
+                hitSlop={4}
+                className="flex-1 flex-row items-center justify-center gap-1 rounded-lg bg-destructive/15 px-1.5 py-1.5 active:opacity-75"
+              >
+                <Trash2 size={11} color="#ef4444" />
+                <Text
+                  className="text-[11px] text-destructive"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  Delete
+                </Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        ) : (
+          <View
+            style={{ borderColor: surface.border }}
+            className="mt-3 flex-row items-center justify-between gap-2 border-t pt-2.5"
+          >
+            <Text className="text-[11px] text-destructive">
+              Deletes in {getTrashDaysRemaining(note.trashedAt)}d
+            </Text>
+            <View className="flex-row items-center gap-1.5">
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  void Haptics.selectionAsync();
+                  onRestore(note);
+                }}
+                hitSlop={6}
+                className="flex-row items-center gap-1 rounded-lg bg-primary/15 px-2.5 py-1.5 active:opacity-75"
+              >
+                <RotateCcw size={12} color={colors.brandText} />
+                <Text className="text-[11px] text-brand-text">Restore</Text>
+              </Pressable>
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  void Haptics.selectionAsync();
+                  onRequestDeleteOrLeave(note);
+                }}
+                hitSlop={6}
+                className="flex-row items-center gap-1 rounded-lg bg-destructive/15 px-2.5 py-1.5 active:opacity-75"
+              >
+                <Trash2 size={12} color="#ef4444" />
+                <Text className="text-[11px] text-destructive">Delete</Text>
+              </Pressable>
+            </View>
+          </View>
+        )
       ) : null}
     </Pressable>
   );

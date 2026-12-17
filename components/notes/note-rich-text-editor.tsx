@@ -28,6 +28,7 @@ export type NoteRichTextEditorHandle = {
   toggleItalic: () => void;
   setBlockSize: (size: RichTextSize) => void;
   focus: () => void;
+  blur: () => void;
 };
 
 type NoteRichTextEditorProps = {
@@ -256,7 +257,7 @@ function buildOfflineEditorHtml(params: {
     };
     if (changeTimer) clearTimeout(changeTimer);
     if (immediate) run();
-    else changeTimer = setTimeout(run, 140);
+    else changeTimer = setTimeout(run, 60);
   }
 
   editor.addEventListener('input', function() {
@@ -315,14 +316,25 @@ function buildOfflineEditorHtml(params: {
       document.body.style.background = bg;
       document.body.style.color = fg;
       editor.style.caretColor = accent;
-      editor.setAttribute('contenteditable', editable ? 'true' : 'false');
+      var nextEditable = editable ? 'true' : 'false';
+      if (editor.getAttribute('contenteditable') !== nextEditable) {
+        editor.setAttribute('contenteditable', nextEditable);
+      }
     },
     setContent: function(html) {
-      editor.innerHTML = html;
+      if (editor.innerHTML !== html) {
+        editor.innerHTML = html;
+      }
       post({ type: 'height', height: measureHeight() });
     },
     focus: function() {
       editor.focus();
+    },
+    blur: function() {
+      editor.blur();
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
     }
   };
 
@@ -394,6 +406,13 @@ export const NoteRichTextEditor = forwardRef<NoteRichTextEditorHandle, NoteRichT
             webFallbackInputRef.current?.focus();
           } else {
             injectApiCall('window.__notesEditorApi.focus();');
+          }
+        },
+        blur: () => {
+          if (Platform.OS === 'web') {
+            webFallbackInputRef.current?.blur();
+          } else {
+            injectApiCall('window.__notesEditorApi.blur();');
           }
         },
       }),

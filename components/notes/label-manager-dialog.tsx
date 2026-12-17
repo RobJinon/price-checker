@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { Check, Plus, Tag, Trash2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { NotesToastTone } from '@/components/notes/notes-toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -26,6 +27,7 @@ type LabelManagerDialogProps = {
   autoFocusCreate?: boolean;
   onClose: () => void;
   onLabelDeleted?: (labelId: string) => void;
+  onNotify?: (message: string, options?: { tone?: NotesToastTone }) => void;
 };
 
 export function LabelManagerDialog({
@@ -33,6 +35,7 @@ export function LabelManagerDialog({
   autoFocusCreate,
   onClose,
   onLabelDeleted,
+  onNotify,
 }: LabelManagerDialogProps) {
   const { labels, createLabel, renameLabel, deleteLabel } = useNotes();
   const { showConfirm } = useAlertDialog();
@@ -80,6 +83,7 @@ export function LabelManagerDialog({
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setNewLabelName('');
       setErrorMessage(null);
+      onNotify?.(`Created label "${created.name}"`, { tone: 'success' });
     }
   };
 
@@ -101,6 +105,7 @@ export function LabelManagerDialog({
 
     void Haptics.selectionAsync();
     setErrorMessage(null);
+    onNotify?.(`Renamed label to "${candidate}"`, { tone: 'success' });
   };
 
   const handleRequestDelete = (label: NoteLabel) => {
@@ -114,6 +119,7 @@ export function LabelManagerDialog({
         deleteLabel(label.id);
         onLabelDeleted?.(label.id);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        onNotify?.(`Deleted label "${label.name}"`, { tone: 'destructive' });
       },
     });
   };
@@ -222,7 +228,14 @@ export function LabelManagerDialog({
           </ScrollView>
 
           <View className="mt-4 flex-row justify-end">
-            <Button variant="secondary" onPress={onClose} className="rounded-xl px-5">
+            <Button
+              variant="secondary"
+              onPress={() => {
+                Keyboard.dismiss();
+                onClose();
+              }}
+              className="rounded-xl px-5"
+            >
               <Text>Done</Text>
             </Button>
           </View>

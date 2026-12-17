@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +17,11 @@ import { NotesFilterBar } from '@/components/notes/notes-filter-bar';
 import { NotesHeader } from '@/components/notes/notes-header';
 import { NotesMasonryList } from '@/components/notes/notes-masonry-list';
 import { NotesSidebarDrawer } from '@/components/notes/notes-sidebar-drawer';
+import {
+  NotesToast,
+  type NotesToastPayload,
+  type NotesToastTone,
+} from '@/components/notes/notes-toast';
 import { PendingInvitesView } from '@/components/notes/pending-invites-view';
 import { ShareNoteDialog } from '@/components/notes/share-note-dialog';
 import { SharedNoteImportDialog } from '@/components/notes/shared-note-import-dialog';
@@ -51,6 +56,7 @@ export default function NotesScreen() {
     setSortBy,
     createNote,
     toggleNotePin,
+    toggleNoteArchive,
     moveNoteToTrash,
     restoreNoteFromTrash,
     deleteNoteForever,
@@ -75,6 +81,52 @@ export default function NotesScreen() {
   const [importByCodeOpen, setImportByCodeOpen] = useState(false);
   const [backupDialogOpen, setBackupDialogOpen] = useState(false);
   const [pendingCodeLink, setPendingCodeLink] = useState<ParsedNotesLink>(null);
+  const [toast, setToast] = useState<NotesToastPayload | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  }, []);
+
+  const showToast = useCallback(
+    (
+      message: string,
+      options?: {
+        tone?: NotesToastTone;
+        actionLabel?: string;
+        onAction?: () => void;
+        durationMs?: number;
+      }
+    ) => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      const nextToast: NotesToastPayload = {
+        id: Date.now() + Math.random(),
+        message,
+        tone: options?.tone ?? 'default',
+        actionLabel: options?.actionLabel,
+        onAction: options?.onAction,
+      };
+      setToast(nextToast);
+      const duration = options?.durationMs ?? (options?.actionLabel ? 3800 : 2500);
+      toastTimerRef.current = setTimeout(() => {
+        setToast((current) => (current?.id === nextToast.id ? null : current));
+        toastTimerRef.current = null;
+      }, duration);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const editingNote = useMemo(
     () => (editingNoteId ? notes.find((n) => n.id === editingNoteId) ?? null : null),
@@ -174,8 +226,16 @@ export default function NotesScreen() {
       openAuthPrompt('sync & share your lists across devices');
       return;
     }
-    void syncNow();
-  }, [canSyncCloud, openAuthPrompt, syncNow]);
+    if (!isOnline) {
+      showToast('Offline — changes stay saved locally');
+      return;
+    }
+    void syncNow().then((ok) => {
+      if (ok) {
+        showToast('Lists & Notes synced', { tone: 'success' });
+      }
+    });
+  }, [canSyncCloud, isOnline, openAuthPrompt, showToast, syncNow]);
 
   const handleRequestDeleteOrLeave = useCallback(
     (note: NoteItem) => {
@@ -195,6 +255,7 @@ export default function NotesScreen() {
                 setIsEditingNewNote(false);
               }
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              showToast('Left shared note', { tone: 'destructive' });
             } catch (error) {
               showAlert({
                 title: 'Could Not Leave Note',
@@ -221,11 +282,14 @@ export default function NotesScreen() {
               setIsEditingNewNote(false);
             }
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            showToast('Deleted permanently', { tone: 'destructive' });
           },
         });
         return;
       }
 
+      const wasArchived = note.status === 'archived';
+      const wasPinned = note.isPinned;
       const collabWarning = isNoteCollaborative(note)
         ? ' This note is shared with collaborators — moving it to Trash removes it for everyone and deletes it after 30 days.'
         : ' You can restore it from Trash within 30 days.';
@@ -242,10 +306,37 @@ export default function NotesScreen() {
             setIsEditingNewNote(false);
           }
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          showToast('Moved to Trash', {
+            tone: 'destructive',
+            actionLabel: 'Undo',
+            onAction: () => {
+              restoreNoteFromTrash(note.id);
+              if (wasArchived) {
+                toggleNoteArchive(note.id);
+                showToast('Restored to Archive', { tone: 'success' });
+              } else if (wasPinned) {
+                toggleNotePin(note.id);
+                showToast('Note restored & pinned', { tone: 'success' });
+              } else {
+                showToast('Note restored', { tone: 'success' });
+              }
+            },
+          });
         },
       });
     },
-    [deleteNoteForever, editingNoteId, leaveSharedNote, moveNoteToTrash, showAlert, showConfirm]
+    [
+      deleteNoteForever,
+      editingNoteId,
+      leaveSharedNote,
+      moveNoteToTrash,
+      restoreNoteFromTrash,
+      showAlert,
+      showConfirm,
+      showToast,
+      toggleNoteArchive,
+      toggleNotePin,
+    ]
   );
 
   const handleEmptyTrash = useCallback(() => {
@@ -258,9 +349,10 @@ export default function NotesScreen() {
       onConfirm: () => {
         emptyTrash();
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showToast('Trash emptied', { tone: 'destructive' });
       },
     });
-  }, [emptyTrash, showConfirm, trashedCount]);
+  }, [emptyTrash, showConfirm, showToast, trashedCount]);
 
   const handleCreateNote = useCallback(
     (mode: NoteMode) => {
@@ -386,7 +478,12 @@ export default function NotesScreen() {
             canSyncCloud={canSyncCloud}
             isRefreshing={isSyncing}
             onRefresh={() => void refreshPendingInvites()}
-            onRespond={respondToPendingInvite}
+            onRespond={async (noteId, accept) => {
+              await respondToPendingInvite(noteId, accept);
+              showToast(accept ? 'Joined shared list' : 'Invite declined', {
+                tone: accept ? 'success' : 'default',
+              });
+            }}
             onOpenImportByCode={handleOpenImportByCode}
             onOpenScannerQr={handleOpenScannerQr}
             onOpenAuthPrompt={() => openAuthPrompt('accept live collaboration invites')}
@@ -402,12 +499,38 @@ export default function NotesScreen() {
             isSyncing={isSyncing}
             onRefresh={handleManualSync}
             onOpenNote={handleOpenNote}
-            onTogglePin={(note) => toggleNotePin(note.id)}
+            onTogglePin={(note) => {
+              const wasPinned = note.isPinned;
+              const wasArchived = note.status === 'archived';
+              toggleNotePin(note.id);
+              showToast(
+                wasPinned
+                  ? 'Note unpinned'
+                  : wasArchived
+                    ? 'Note pinned & unarchived'
+                    : 'Note pinned',
+                {
+                  actionLabel: 'Undo',
+                  onAction: () => {
+                    if (!wasPinned && wasArchived) {
+                      toggleNoteArchive(note.id);
+                    } else {
+                      toggleNotePin(note.id);
+                    }
+                  },
+                }
+              );
+            }}
             onToggleCheckItem={toggleChecklistItemById}
             onRequestDeleteOrLeave={handleRequestDeleteOrLeave}
             onRestoreNote={(note) => {
               restoreNoteFromTrash(note.id);
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              showToast('Note restored', {
+                tone: 'success',
+                actionLabel: 'Undo',
+                onAction: () => moveNoteToTrash(note.id),
+              });
             }}
           />
         )}
@@ -468,6 +591,7 @@ export default function NotesScreen() {
             setFocusCreateLabel(false);
             setLabelManagerOpen(true);
           }}
+          onNotify={showToast}
         />
 
         <CollaboratorsDialog
@@ -479,6 +603,7 @@ export default function NotesScreen() {
               setEditingNoteId(null);
               setIsEditingNewNote(false);
             }
+            showToast('Left shared note', { tone: 'destructive' });
           }}
         />
 
@@ -504,6 +629,7 @@ export default function NotesScreen() {
             setQuickLabelId('all');
             setIsEditingNewNote(false);
             setEditingNoteId(imported.id);
+            showToast('Imported list copy', { tone: 'success' });
           }}
         />
 
@@ -517,6 +643,7 @@ export default function NotesScreen() {
             setQuickLabelId('all');
             setIsEditingNewNote(false);
             setEditingNoteId(joinedNoteId);
+            showToast('Joined live collaboration', { tone: 'success' });
           }}
         />
 
@@ -533,7 +660,10 @@ export default function NotesScreen() {
             if (navView === `label:${deletedId}`) setNavView('all');
             if (quickLabelId === deletedId) setQuickLabelId('all');
           }}
+          onNotify={showToast}
         />
+
+        <NotesToast toast={toast} onDismiss={dismissToast} />
       </View>
     </SafeAreaView>
   );

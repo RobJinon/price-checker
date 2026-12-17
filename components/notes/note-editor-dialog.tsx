@@ -22,6 +22,7 @@ import {
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -40,10 +41,12 @@ import {
   type NoteRichTextEditorHandle,
   type RichTextSelectionState,
 } from '@/components/notes/note-rich-text-editor';
+import { NotesToastTone } from '@/components/notes/notes-toast';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { resolveNoteColorSurface } from '@/constants/note-colors';
 import { useAlertDialog } from '@/context/alert-dialog-context';
+import { useAuth } from '@/context/auth-context';
 import { useNotes } from '@/context/notes-context';
 import { useAppTheme } from '@/context/theme-context';
 import {
@@ -70,6 +73,30 @@ const TEXT_SIZE_OPTIONS: { size: RichTextSize; label: string }[] = [
   { size: 'xl', label: 'H1' },
 ];
 
+function serializeRichBlocksForCompare(blocks: RichTextBlock[]): string {
+  return JSON.stringify(
+    blocks.map((block) => ({
+      size: block.size,
+      spans: block.spans.map((span) => ({
+        text: span.text,
+        bold: Boolean(span.bold),
+        italic: Boolean(span.italic),
+      })),
+    }))
+  );
+}
+
+function serializeChecklistForCompare(items: ChecklistItem[]): string {
+  return JSON.stringify(
+    items.map((item) => ({
+      id: item.id,
+      text: item.text,
+      checked: item.checked,
+      indent: item.indent ?? 0,
+    }))
+  );
+}
+
 type NoteEditorDialogProps = {
   note: NoteItem | null;
   isNewNote?: boolean;
@@ -80,6 +107,10 @@ type NoteEditorDialogProps = {
   onOpenShareCopy: (note: NoteItem) => void;
   onRequestDeleteOrLeave: (note: NoteItem) => void;
   onOpenLabelManager: () => void;
+  onNotify?: (
+    message: string,
+    options?: { tone?: NotesToastTone; actionLabel?: string; onAction?: () => void }
+  ) => void;
 };
 
 export function NoteEditorDialog({
@@ -92,9 +123,11 @@ export function NoteEditorDialog({
   onOpenShareCopy,
   onRequestDeleteOrLeave,
   onOpenLabelManager,
+  onNotify,
 }: NoteEditorDialogProps) {
   const insets = useSafeAreaInsets();
   const { isDark, colors, preferences } = useAppTheme();
+  const { user } = useAuth();
   const { showConfirm } = useAlertDialog();
   const {
     labels,
@@ -129,7 +162,7 @@ export function NoteEditorDialog({
     checklist: [] as ChecklistItem[],
   });
 
-  // Sync draft state when opening a note
+  // Sync draft state when opening a note or when ANOTHER collaborator pushes a real remote change
   useEffect(() => {
     if (!note) {
       activeNoteIdRef.current = null;
@@ -139,10 +172,7 @@ export function NoteEditorDialog({
     }
 
     const switchedNote = activeNoteIdRef.current !== note.id;
-    const updatedExternally =
-      !switchedNote && Date.now() - lastLocalWriteRef.current > 900;
-
-    if (switchedNote || updatedExternally) {
+    if (switchedNote) {
       activeNoteIdRef.current = note.id;
       setDraftTitle(note.title);
       setDraftTextDoc(note.textDoc);
@@ -152,14 +182,40 @@ export function NoteEditorDialog({
         textDoc: note.textDoc,
         checklist: note.checklist,
       };
-      if (switchedNote) {
-        setActivePopover('none');
-        setExternalSyncKey(0);
-      } else {
-        setExternalSyncKey((k) => k + 1);
-      }
+      setActivePopover('none');
+      setExternalSyncKey(0);
+      return;
     }
-  }, [note]);
+
+    // Never overwrite local editor cursor with our own sync / Realtime echo
+    const isOwnEcho = Boolean(user?.id && note.updatedBy === user.id);
+    const recentlyEditedLocally = Date.now() - lastLocalWriteRef.current < 1500;
+    if (isOwnEcho || recentlyEditedLocally) {
+      return;
+    }
+
+    const titleChanged = note.title !== draftRef.current.title;
+    const textChanged =
+      serializeRichBlocksForCompare(note.textDoc) !==
+      serializeRichBlocksForCompare(draftRef.current.textDoc);
+    const checklistChanged =
+      serializeChecklistForCompare(note.checklist) !==
+      serializeChecklistForCompare(draftRef.current.checklist);
+
+    if (titleChanged) {
+      setDraftTitle(note.title);
+      draftRef.current.title = note.title;
+    }
+    if (textChanged) {
+      setDraftTextDoc(note.textDoc);
+      draftRef.current.textDoc = note.textDoc;
+      setExternalSyncKey((k) => k + 1);
+    }
+    if (checklistChanged) {
+      setDraftChecklist(note.checklist);
+      draftRef.current.checklist = note.checklist;
+    }
+  }, [note, user?.id]);
 
   // Clear pending debounce on unmount
   useEffect(() => {
@@ -191,6 +247,7 @@ export function NoteEditorDialog({
 
   const handleTitleChange = useCallback(
     (nextTitle: string) => {
+      lastLocalWriteRef.current = Date.now();
       setDraftTitle(nextTitle);
       draftRef.current.title = nextTitle;
       scheduleDraftSave();
@@ -200,6 +257,7 @@ export function NoteEditorDialog({
 
   const handleBlocksChange = useCallback(
     (nextBlocks: RichTextBlock[]) => {
+      lastLocalWriteRef.current = Date.now();
       setDraftTextDoc(nextBlocks);
       draftRef.current.textDoc = nextBlocks;
       scheduleDraftSave();
@@ -235,9 +293,11 @@ export function NoteEditorDialog({
       updateNoteContent(note.id, {
         title: draftRef.current.title,
         mode: 'checklist',
+        textDoc: draftRef.current.textDoc,
         checklist: convertedItems,
       });
       void Haptics.selectionAsync();
+      onNotify?.('Switched to Checkbox Mode');
       return;
     }
 
@@ -245,6 +305,7 @@ export function NoteEditorDialog({
     const convertToText = (includeChecked: boolean) => {
       const convertedBlocks = checklistToRichTextBlocks(draftRef.current.checklist, {
         includeChecked,
+        previousTextDoc: draftRef.current.textDoc,
       });
       setDraftTextDoc(convertedBlocks);
       draftRef.current.textDoc = convertedBlocks;
@@ -256,6 +317,7 @@ export function NoteEditorDialog({
       });
       setExternalSyncKey((k) => k + 1);
       void Haptics.selectionAsync();
+      onNotify?.('Switched to Text Mode');
     };
 
     if (checkedCount > 0) {
@@ -270,10 +332,12 @@ export function NoteEditorDialog({
     } else {
       convertToText(true);
     }
-  }, [flushDraft, note, showConfirm, updateNoteContent]);
+  }, [flushDraft, note, onNotify, showConfirm, updateNoteContent]);
 
   const handleClose = useCallback(() => {
     if (!note) return;
+    richEditorRef.current?.blur();
+    Keyboard.dismiss();
     flushDraft();
 
     const plainBody = computeNotePlainText(
@@ -362,8 +426,27 @@ export function NoteEditorDialog({
               {!isTrashed ? (
                 <Pressable
                   onPress={() => {
+                    const wasPinned = note.isPinned;
+                    const wasArchived = note.status === 'archived';
                     void Haptics.selectionAsync();
                     toggleNotePin(note.id);
+                    onNotify?.(
+                      wasPinned
+                        ? 'Note unpinned'
+                        : wasArchived
+                          ? 'Note pinned & unarchived'
+                          : 'Note pinned',
+                      {
+                        actionLabel: 'Undo',
+                        onAction: () => {
+                          if (!wasPinned && wasArchived) {
+                            toggleNoteArchive(note.id);
+                          } else {
+                            toggleNotePin(note.id);
+                          }
+                        },
+                      }
+                    );
                   }}
                   hitSlop={6}
                   accessibilityRole="button"
@@ -429,9 +512,24 @@ export function NoteEditorDialog({
               {!isTrashed ? (
                 <Pressable
                   onPress={() => {
+                    const wasArchived = isArchived;
+                    const wasPinned = note.isPinned;
+                    richEditorRef.current?.blur();
+                    Keyboard.dismiss();
                     flushDraft();
                     void Haptics.selectionAsync();
                     toggleNoteArchive(note.id);
+                    onNotify?.(wasArchived ? 'Note unarchived' : 'Note archived', {
+                      tone: 'success',
+                      actionLabel: 'Undo',
+                      onAction: () => {
+                        if (!wasArchived && wasPinned) {
+                          toggleNotePin(note.id);
+                        } else {
+                          toggleNoteArchive(note.id);
+                        }
+                      },
+                    });
                     onClose(note.id, false);
                   }}
                   hitSlop={6}
@@ -450,11 +548,13 @@ export function NoteEditorDialog({
               {/* Move to Trash (Owner) or Leave Shared Note (Collaborator) */}
               <Pressable
                 onPress={() => {
+                  richEditorRef.current?.blur();
+                  Keyboard.dismiss();
                   flushDraft();
                   void Haptics.selectionAsync();
                   onRequestDeleteOrLeave(note);
                 }}
-                hitSlop={6}
+                hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={owner ? 'Move to Trash' : 'Leave shared note'}
                 className="h-10 w-10 items-center justify-center rounded-xl active:opacity-70"
@@ -496,15 +596,18 @@ export function NoteEditorDialog({
                   onPress={() => {
                     restoreNoteFromTrash(note.id);
                     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    onNotify?.('Note restored', { tone: 'success' });
                   }}
-                  className="flex-row items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 active:opacity-80"
+                  hitSlop={8}
+                  className="flex-row items-center gap-1 rounded-lg bg-primary px-3 py-2 active:opacity-80"
                 >
                   <RotateCcw size={12} color={colors.primaryForeground} />
                   <Text className="text-xs text-primary-foreground">Restore</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => onRequestDeleteOrLeave(note)}
-                  className="rounded-lg bg-destructive px-2.5 py-1.5 active:opacity-80"
+                  hitSlop={8}
+                  className="rounded-lg bg-destructive px-3 py-2 active:opacity-80"
                 >
                   <Text className="text-xs text-white">Delete forever</Text>
                 </Pressable>
@@ -823,6 +926,8 @@ export function NoteEditorDialog({
               <Pressable
                 disabled={!editable}
                 onPress={() => {
+                  Keyboard.dismiss();
+                  richEditorRef.current?.blur();
                   void Haptics.selectionAsync();
                   setActivePopover((prev) => (prev === 'color' ? 'none' : 'color'));
                 }}
@@ -842,6 +947,8 @@ export function NoteEditorDialog({
               <Pressable
                 disabled={isTrashed}
                 onPress={() => {
+                  Keyboard.dismiss();
+                  richEditorRef.current?.blur();
                   void Haptics.selectionAsync();
                   setActivePopover((prev) => (prev === 'labels' ? 'none' : 'labels'));
                 }}
