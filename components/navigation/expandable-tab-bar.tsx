@@ -41,7 +41,7 @@ type ExpoRouterTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>[
 export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterTabBarProps) {
   const insets = useSafeAreaInsets();
   const { isDark, colors } = useAppTheme();
-  const { pendingInvitesCount } = useNotes();
+  const { pendingInvitesCount, activeOpenNoteId, requestResetToAll } = useNotes();
 
   const [isExpanded, setIsExpanded] = useState(false);
   const isExpandedRef = useRef(false);
@@ -153,6 +153,11 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
       setTrayExpanded(false, false);
       void Haptics.selectionAsync();
 
+      if (isFocused && destination.routeName === 'notes') {
+        requestResetToAll();
+        return;
+      }
+
       if (targetRoute) {
         const event = navigation.emit({
           type: 'tabPress',
@@ -169,7 +174,7 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
         navigation.navigate(destination.routeName as never);
       }
     },
-    [activeRouteName, navigation, setTrayExpanded, state.routes]
+    [activeRouteName, navigation, requestResetToAll, setTrayExpanded, state.routes]
   );
 
   const resolveOverflowBadgeCount = (dest: OverflowTabDestination): number => {
@@ -179,13 +184,18 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
     return 0;
   };
 
+  const hasActiveListWaiting = Boolean(activeOpenNoteId) && activeRouteName !== 'notes';
+
   const handleHintText = isExpanded
     ? 'Swipe down to close'
     : activeOverflowDestination
       ? `${activeOverflowDestination.label} • Swipe up for more`
-      : 'Swipe up for more';
+      : hasActiveListWaiting
+        ? 'Swipe up for more • Active list open'
+        : 'Swipe up for more';
 
-  const hasOverflowAttentionDot = pendingInvitesCount > 0 && !isExpanded;
+  const hasOverflowInviteDot = pendingInvitesCount > 0 && !isExpanded;
+  const hasActiveListDot = !hasOverflowInviteDot && hasActiveListWaiting && !isExpanded;
 
   return (
     <GestureDetector gesture={panGesture}>
@@ -209,16 +219,21 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
             style={{ backgroundColor: colors.border }}
             className="mb-1.5 h-1 w-10 rounded-full"
           />
-          <View className="flex-row items-center justify-center gap-1.5">
+          <View className="flex-row items-center justify-center gap-1.5 px-4">
             <Text
               style={{ color: colors.mutedForeground }}
-              className="text-[11px] leading-none"
+              className="text-[11px] leading-4"
               numberOfLines={1}
             >
               {handleHintText}
             </Text>
-            {hasOverflowAttentionDot ? (
+            {hasOverflowInviteDot ? (
               <View className="h-2 w-2 rounded-full bg-red-500" />
+            ) : hasActiveListDot ? (
+              <View
+                style={{ backgroundColor: colors.primary }}
+                className="h-2 w-2 rounded-full"
+              />
             ) : null}
           </View>
         </Pressable>
@@ -338,6 +353,14 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
                             {badgeText}
                           </Text>
                         </View>
+                      ) : destination.routeName === 'notes' && hasActiveListWaiting ? (
+                        <View
+                          style={{
+                            backgroundColor: colors.primary,
+                            borderColor: colors.card,
+                          }}
+                          className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full border-2"
+                        />
                       ) : null}
                     </View>
                     <Text
@@ -347,6 +370,11 @@ export function ExpandableTabBar({ state, descriptors, navigation }: ExpoRouterT
                     >
                       {destination.label}
                     </Text>
+                    {destination.routeName === 'notes' && hasActiveListWaiting ? (
+                      <View className="mt-0.5 rounded-full bg-primary/15 px-2 py-0.5">
+                        <Text className="text-[9px] leading-3 text-brand-text">Open</Text>
+                      </View>
+                    ) : null}
                   </Pressable>
                 );
               })}

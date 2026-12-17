@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor Slide-Up Navbar &amp; Smart Tab Return — Interactive Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Standalone dark studio theme tokens (for viewing in VS Code / browsers outside Antigravity) */
+    :root {
+      color-scheme: dark;
+      --background: #0f1115;
+      --card: #161920;
+      --secondary: #1f242d;
+      --border: #2a303c;
+      --card-border: #2a303c;
+      --foreground: #f3f4f6;
+      --muted-foreground: #9ca3af;
+      --primary: #10b981;
+      --primary-foreground: #ffffff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --code-foreground: #93c5fd;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .phone-shell {
+      --sim-bg: #f8fafc;
+      --sim-card: #ffffff;
+      --sim-secondary: #f1f5f9;
+      --sim-border: #e2e8f0;
+      --sim-fg: #0f172a;
+      --sim-muted: #64748b;
+      --sim-primary: #10b981;
+      --sim-primary-fg: #ffffff;
+      --sim-primary-soft: rgba(16, 185, 129, 0.14);
+      --sim-brand-text: #059669;
+      --sim-overlay: rgba(15, 23, 42, 0.45);
+      --sim-note-mint-bg: #d1fae5;
+      --sim-note-mint-bd: #6ee7b7;
+      --sim-note-dusk-bg: #ede9fe;
+      --sim-note-dusk-bd: #c4b5fd;
+      --sim-note-peach-bg: #ffedd5;
+      --sim-note-peach-bd: #fdba74;
+      --sim-note-coral-bg: #fee2e2;
+      --sim-note-coral-bd: #fca5a5;
+    }
+
+    .phone-shell[data-mode="dark"] {
+      --sim-bg: #0a0a0c;
+      --sim-card: #16161b;
+      --sim-secondary: #1e1e26;
+      --sim-border: #2a2a33;
+      --sim-fg: #f4f4f6;
+      --sim-muted: #9ca3af;
+      --sim-primary: #10b981;
+      --sim-primary-fg: #ffffff;
+      --sim-primary-soft: rgba(16, 185, 129, 0.18);
+      --sim-brand-text: #34d399;
+      --sim-overlay: rgba(0, 0, 0, 0.65);
+      --sim-note-mint-bg: #153328;
+      --sim-note-mint-bd: #245c47;
+      --sim-note-dusk-bg: #291f3d;
+      --sim-note-dusk-bd: #4b3870;
+      --sim-note-peach-bg: #3b2615;
+      --sim-note-peach-bd: #6e4522;
+      --sim-note-coral-bg: #3b1d1d;
+      --sim-note-coral-bd: #6b2c2c;
+    }
+
+    .phone-scroll::-webkit-scrollbar,
+    .thin-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .phone-scroll::-webkit-scrollbar-track,
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .phone-scroll::-webkit-scrollbar-thumb,
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(128, 128, 128, 0.3);
+      border-radius: 99px;
+    }
+
+    @keyframes slideUpDrawer {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    @keyframes fadeOverlay {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-drawer-up {
+      animation: slideUpDrawer 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .animate-fade-in {
+      animation: fadeOverlay 0.16s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="mx-auto max-w-6xl space-y-5">
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+      <div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+          Lists &amp; Notes • Navigation &amp; Editor UX Preview
+        </div>
+        <h1 class="mt-0.5 text-xl font-bold text-[var(--foreground)]">
+          Slide-Up Navbar in Note Editor + Smart Tab Return
+        </h1>
+        <p class="mt-1 text-xs text-[var(--muted-foreground)]">
+          Swipe up (or tap) the bottom navigation pill inside the open note to switch to Scanner / Cart — then return to Lists &amp; Notes to see your active list preserved.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 text-xs">
+          <button id="btn-mode-dark" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Dark</button>
+          <button id="btn-mode-light" type="button" class="rounded-lg px-2.5 py-1 font-medium transition">Light</button>
+        </div>
+        <button id="btn-toggle-kb" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:opacity-85">
+          Simulate Keyboard: OFF
+        </button>
+        <button id="btn-reset" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:opacity-85">
+          Reset Demo
+        </button>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[400px_1fr]">
+      <!-- LEFT: Interactive Phone Simulator -->
+      <div class="mx-auto w-full max-w-[390px]">
+        <div
+          id="phone-shell"
+          class="phone-shell relative flex h-[770px] w-full flex-col overflow-hidden rounded-[36px] border-[6px] border-[#1f242d] shadow-2xl"
+          data-mode="dark"
+          style="background: var(--sim-bg); color: var(--sim-fg);"
+        >
+          <!-- Status Bar -->
+          <div class="z-10 flex shrink-0 items-center justify-between px-6 pb-1.5 pt-3 text-[11px] font-semibold" style="color: var(--sim-muted);">
+            <span>13:34</span>
+            <div class="h-4 w-20 rounded-full bg-black/40"></div>
+            <span>5G • 91%</span>
+          </div>
+
+          <!-- Active Screen Area -->
+          <div id="sim-screen" class="relative flex flex-1 flex-col overflow-hidden"></div>
+
+          <!-- Standard ExpandableTabBar (visible when NOT inside open Note Editor) -->
+          <div id="sim-tabbar-slot" class="shrink-0"></div>
+
+          <!-- Full-Screen Note Editor Overlay (only when tab === 'notes' AND activeNoteId !== null) -->
+          <div id="sim-editor-slot" class="pointer-events-none absolute inset-0 z-30"></div>
+
+          <!-- Slide-Up Navigation Drawer Overlay inside Editor -->
+          <div id="sim-editor-nav-slot" class="pointer-events-none absolute inset-0 z-40"></div>
+
+          <!-- Subtle Toast Slot -->
+          <div id="sim-toast-slot" class="pointer-events-none absolute inset-x-0 top-11 z-50 flex justify-center px-3.5"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Guided Flows & Architecture Spec -->
+      <div class="space-y-4">
+        <!-- Interactive Guided Scenarios -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-[var(--foreground)]">Test Each Flow Live</h2>
+            <p class="mt-0.5 text-xs text-[var(--muted-foreground)]">
+              Click any step below or drag directly inside the phone simulator on the left.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button data-scenario="open-editor-slide" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <div class="text-xs font-semibold text-[var(--foreground)]">1. Reveal Navbar in Open Note</div>
+              <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Opens the active Grocery List and slides up the bottom navbar + More Features tray.</div>
+            </button>
+
+            <button data-scenario="bounce-scanner" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <div class="text-xs font-semibold text-[var(--foreground)]">2. Bounce to Scanner &amp; Return</div>
+              <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Jumps to Scanner while keeping your note active — swipe up in Scanner to return right back to it.</div>
+            </button>
+
+            <button data-scenario="smart-reset-trash" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <div class="text-xs font-semibold text-[var(--foreground)]">3. Option 1: Trash / Archive Reset</div>
+              <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Opens Trash (no open note) → switches to Cart → returns to Notes, auto-resetting to All Lists &amp; Notes.</div>
+            </button>
+
+            <button data-scenario="preserve-label" type="button" class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 text-left transition hover:border-[var(--primary)]">
+              <div class="text-xs font-semibold text-[var(--foreground)]">4. Option 1: Label Filter Preserved</div>
+              <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Filters by "Groceries" label → switches to Products → returns to Notes with "Groceries" still active.</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Behavior Matrix -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <h2 class="text-sm font-bold text-[var(--foreground)]">Complete Behavior Summary</h2>
+
+          <div class="space-y-2 text-xs text-[var(--muted-foreground)]">
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">Inside an Open Note / List</div>
+              <ul class="list-disc pl-4 space-y-1">
+                <li>Bottom editor bar (<span class="text-[var(--foreground)]">Checkboxes / Color / Labels / Done</span>) stays compact and uncluttered.</li>
+                <li>Below it sits a sleek <span class="text-[var(--foreground)]">Swipe up for navigation</span> pill handle (auto-hides whenever the keyboard is open so it never blocks typing).</li>
+                <li>Swiping up (or tapping the pill) slides up the <span class="text-[var(--foreground)]">5 Primary Tabs</span> + <span class="text-[var(--foreground)]">More Features</span> tray over a dimmed backdrop.</li>
+                <li>Switching to another tab silently saves your draft, hides the editor overlay, and keeps the note marked active.</li>
+                <li>Tapping <span class="text-[var(--foreground)]">Lists &amp; Notes</span> inside the revealed tray closes the active note and returns to <span class="text-[var(--foreground)]">All Lists &amp; Notes</span>.</li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">Returning to Lists &amp; Notes (Option 1 + Active Note)</div>
+              <ul class="list-disc pl-4 space-y-1">
+                <li><span class="text-[var(--foreground)] font-medium">Had an open note:</span> Returns straight to that exact active note/list (with a subtle indicator dot on Lists &amp; Notes in the overflow tray while away).</li>
+                <li><span class="text-[var(--foreground)] font-medium">Was in Trash, Archive, Pending Invites, or Search:</span> Auto-resets cleanly back to <span class="text-[var(--foreground)]">All Lists &amp; Notes</span> and clears search.</li>
+                <li><span class="text-[var(--foreground)] font-medium">Was in a Label or Shared view:</span> Stays right on that working view for fast shopping bounces.</li>
+                <li><span class="text-[var(--foreground)] font-medium">Push notification / QR deep link:</span> Always overrides reset so tapping an invite alert still lands on <span class="text-[var(--foreground)]">Pending Invites</span>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live State Inspector -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Live Navigation State</h2>
+            <span id="state-pill" class="rounded-full bg-[var(--secondary)] px-2.5 py-0.5 font-mono text-xs text-[var(--primary)]">tab: notes</span>
+          </div>
+          <div id="state-summary" class="mt-2 grid grid-cols-2 gap-2 text-xs"></div>
+          <div id="event-log" class="thin-scroll mt-3 max-h-24 space-y-1 overflow-y-auto border-t border-[var(--border)] pt-2 font-mono text-xs text-[var(--muted-foreground)]"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mode: 'dark',
+      tab: 'notes',
+      navView: 'all',
+      searchQuery: '',
+      activeNoteId: 'grocery',
+      editorNavOpen: false,
+      tabBarExpanded: false,
+      keyboardOpen: false,
+      cartCount: 3,
+      pendingInvites: 1,
+      toast: null,
+      toastTimer: null,
+      logs: [],
+      notes: [
+        {
+          id: 'grocery',
+          title: 'Weekly Grocery Run',
+          color: 'mint',
+          label: 'Groceries',
+          status: 'active',
+          items: [
+            { text: 'Fresh milk 2L', checked: false },
+            { text: 'Free-range eggs (12)', checked: true },
+            { text: 'Sourdough loaf', checked: false },
+            { text: 'Bananas 1kg', checked: false },
+            { text: 'Greek yogurt', checked: false },
+          ],
+        },
+        {
+          id: 'bbq',
+          title: 'Saturday BBQ Prep',
+          color: 'dusk',
+          label: 'Shared',
+          status: 'active',
+          items: [
+            { text: 'Pork belly 2kg', checked: false },
+            { text: 'Charcoal & tongs', checked: false },
+          ],
+        },
+        {
+          id: 'archived',
+          title: 'March Pantry Restock',
+          color: 'peach',
+          label: 'Groceries',
+          status: 'archived',
+          items: [{ text: 'Jasmine rice 10kg', checked: true }],
+        },
+        {
+          id: 'trashed',
+          title: 'Old Hardware Quote',
+          color: 'coral',
+          label: null,
+          status: 'trashed',
+          items: [{ text: 'PVC pipes 3/4"', checked: false }],
+        },
+      ],
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function logEvent(msg) {
+      const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      state.logs.unshift(`[${t}] ${msg}`);
+      if (state.logs.length > 20) state.logs.pop();
+      renderInspector();
+    }
+
+    function showToast(msg) {
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toast = msg;
+      renderToast();
+      state.toastTimer = setTimeout(() => {
+        state.toast = null;
+        renderToast();
+      }, 2400);
+    }
+
+    function renderToast() {
+      const slot = document.getElementById('sim-toast-slot');
+      if (!state.toast) {
+        slot.innerHTML = '';
+        return;
+      }
+      slot.innerHTML = `
+        <div class="animate-fade-in rounded-2xl border px-3.5 py-2 text-xs font-medium shadow-xl" style="background: var(--sim-card); border-color: var(--sim-border); color: var(--sim-fg);">
+          ${escapeHtml(state.toast)}
+        </div>
+      `;
+    }
+
+    function switchTab(nextTab) {
+      const prevTab = state.tab;
+      state.editorNavOpen = false;
+      state.tabBarExpanded = false;
+      state.keyboardOpen = false;
+
+      if (prevTab === 'notes' && nextTab !== 'notes') {
+        if (state.activeNoteId) {
+          logEvent(`Left Notes → ${tabLabel(nextTab)} (kept active note open & flushed draft)`);
+        } else {
+          const resetReasons = [];
+          if (state.navView === 'trash' || state.navView === 'archive' || state.navView === 'invites') {
+            resetReasons.push(state.navView);
+            state.navView = 'all';
+          }
+          if (state.searchQuery.trim()) {
+            resetReasons.push('search');
+            state.searchQuery = '';
+          }
+          if (resetReasons.length > 0) {
+            logEvent(`Left Notes → ${tabLabel(nextTab)} (Option 1 reset: ${resetReasons.join(', ')} → All Lists & Notes)`);
+          } else {
+            logEvent(`Left Notes → ${tabLabel(nextTab)} (preserved "${state.navView}" view)`);
+          }
+        }
+      } else if (prevTab === 'notes' && nextTab === 'notes') {
+        if (state.activeNoteId) {
+          state.activeNoteId = null;
+          state.navView = 'all';
+          state.searchQuery = '';
+          logEvent('Tapped Lists & Notes while editing → closed note to All Lists & Notes');
+          showToast('Returned to All Lists & Notes');
+        } else if (state.navView !== 'all' || state.searchQuery) {
+          state.navView = 'all';
+          state.searchQuery = '';
+          logEvent('Tapped Lists & Notes again → reset to All Lists & Notes');
+        }
+      } else if (prevTab !== 'notes' && nextTab === 'notes') {
+        if (state.activeNoteId) {
+          const note = state.notes.find((n) => n.id === state.activeNoteId);
+          logEvent(`Returned to Lists & Notes → resumed active note "${note?.title}"`);
+          showToast(`Resumed "${note?.title}"`);
+        } else {
+          logEvent(`Returned to Lists & Notes (${state.navView})`);
+        }
+      } else {
+        logEvent(`Switched to ${tabLabel(nextTab)}`);
+      }
+
+      state.tab = nextTab;
+      renderAll();
+    }
+
+    function tabLabel(t) {
+      return {
+        cart: 'Cart',
+        products: 'Products',
+        index: 'Scanner',
+        stores: 'Stores',
+        settings: 'Settings',
+        notes: 'Lists & Notes',
+      }[t] || t;
+    }
+
+    function navIconSvg(name, size = 20) {
+      if (name === 'cart') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>`;
+      if (name === 'products') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`;
+      if (name === 'index') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/></svg>`;
+      if (name === 'stores') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>`;
+      if (name === 'settings') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>`;
+    }
+
+    function renderPrimaryRowHtml() {
+      const items = [
+        { id: 'cart', label: 'Cart', badge: state.cartCount },
+        { id: 'products', label: 'Products' },
+        { id: 'index', label: 'Scanner', fab: true },
+        { id: 'stores', label: 'Stores' },
+        { id: 'settings', label: 'Settings' },
+      ];
+      return `
+        <div class="flex items-end px-1 pb-1">
+          ${items
+            .map((it) => {
+              const focused = state.tab === it.id;
+              const tint = focused ? 'var(--sim-primary)' : 'var(--sim-muted)';
+              if (it.fab) {
+                return `
+                  <button type="button" data-go-tab="${it.id}" class="flex flex-1 flex-col items-center justify-end py-0.5 transition active:opacity-75">
+                    <div class="-mt-4 flex h-14 w-14 items-center justify-center rounded-full border-4 shadow-lg" style="border-color: var(--sim-card); background: ${focused ? 'var(--sim-primary)' : 'var(--sim-secondary)'}; color: ${focused ? '#fff' : 'var(--sim-muted)'};">
+                      ${navIconSvg('index', 26)}
+                    </div>
+                    <span class="mt-1 text-[10px] font-semibold" style="color: ${tint};">${it.label}</span>
+                  </button>
+                `;
+              }
+              return `
+                <button type="button" data-go-tab="${it.id}" class="flex flex-1 flex-col items-center justify-end py-1 transition active:opacity-75">
+                  <div class="relative" style="color: ${tint};">
+                    ${navIconSvg(it.id, 21)}
+                    ${
+                      it.badge
+                        ? `<span class="absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">${it.badge}</span>`
+                        : ''
+                    }
+                  </div>
+                  <span class="mt-1 text-[10px] font-semibold" style="color: ${tint};">${it.label}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+
+    function renderMoreFeaturesRowHtml(fromEditor) {
+      const focused = state.tab === 'notes';
+      const tint = focused ? 'var(--sim-primary)' : 'var(--sim-muted)';
+      const hasActiveOpenNote = Boolean(state.activeNoteId);
+
+      return `
+        <div class="px-1 pb-2 pt-2.5">
+          <div class="mb-1.5 flex items-center justify-between px-3">
+            <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--sim-muted);">More Features</span>
+            ${
+              fromEditor
+                ? `<span class="text-[10px]" style="color: var(--sim-brand-text);">Tap Lists &amp; Notes to close editor</span>`
+                : `<span class="text-[10px]" style="color: var(--sim-muted);">Swipe down to close</span>`
+            }
+          </div>
+          <div class="flex items-start">
+            <button type="button" data-go-tab="notes" class="flex w-[22%] flex-col items-center justify-center py-1.5 transition active:opacity-75">
+              <div class="relative" style="color: ${tint};">
+                ${navIconSvg('notes', 21)}
+                ${
+                  hasActiveOpenNote && state.tab !== 'notes'
+                    ? `<span class="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full border-2" style="background: var(--sim-primary); border-color: var(--sim-card);" title="Active open list waiting"></span>`
+                    : state.pendingInvites > 0 && state.tab !== 'notes'
+                      ? `<span class="absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">${state.pendingInvites}</span>`
+                      : ''
+                }
+              </div>
+              <span class="mt-1 text-center text-[10px] leading-tight" style="color: ${tint};">Lists &amp; Notes</span>
+              ${
+                hasActiveOpenNote && state.tab !== 'notes'
+                  ? `<span class="mt-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">Open</span>`
+                  : ''
+              }
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderScreen() {
+      const screen = document.getElementById('sim-screen');
+
+      if (state.tab !== 'notes') {
+        const meta = {
+          index: {
+            eyebrow: 'Live Barcode & QR Scanner',
+            title: 'Scanner',
+            body: `
+              <div class="flex flex-1 flex-col items-center justify-center p-5 text-center">
+                <div class="flex h-44 w-56 flex-col items-center justify-center rounded-3xl border-2 border-dashed" style="border-color: var(--sim-primary); background: var(--sim-secondary);">
+                  <div style="color: var(--sim-brand-text);">${navIconSvg('index', 38)}</div>
+                  <div class="mt-2 text-xs font-semibold">Camera Viewfinder</div>
+                  <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">Scan product barcode or list QR</div>
+                </div>
+                ${
+                  state.activeNoteId
+                    ? `<div class="mt-4 rounded-xl border px-3 py-2 text-[11px]" style="background: var(--sim-primary-soft); border-color: var(--sim-primary); color: var(--sim-brand-text);">
+                        <strong>Weekly Grocery Run</strong> is still open in Lists &amp; Notes — swipe up the bottom bar to jump right back!
+                      </div>`
+                    : ''
+                }
+              </div>
+            `,
+          },
+          cart: {
+            eyebrow: 'Shopping Cart • 3 items',
+            title: 'Cart',
+            body: `
+              <div class="space-y-2 p-4">
+                <div class="rounded-2xl border p-3 text-xs" style="background: var(--sim-card); border-color: var(--sim-border);">
+                  <div class="font-bold">Fresh Milk 2L</div>
+                  <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">Supermart • ₱165.00 × 1</div>
+                </div>
+                <div class="rounded-2xl border p-3 text-xs" style="background: var(--sim-card); border-color: var(--sim-border);">
+                  <div class="font-bold">Free-range Eggs (12)</div>
+                  <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">Supermart • ₱142.00 × 1</div>
+                </div>
+                <div class="rounded-2xl border p-3 text-xs" style="background: var(--sim-card); border-color: var(--sim-border);">
+                  <div class="font-bold">Sourdough Loaf</div>
+                  <div class="mt-0.5 text-[11px]" style="color: var(--sim-muted);">Bakery Co • ₱180.00 × 1</div>
+                </div>
+                ${
+                  state.activeNoteId
+                    ? `<div class="mt-2 rounded-xl border px-3 py-2 text-[11px]" style="background: var(--sim-primary-soft); border-color: var(--sim-primary); color: var(--sim-brand-text);">
+                        Your active list is saved &amp; waiting in Lists &amp; Notes!
+                      </div>`
+                    : ''
+                }
+              </div>
+            `,
+          },
+          products: {
+            eyebrow: 'Catalog • 42 items',
+            title: 'Products',
+            body: `<div class="p-4 text-xs" style="color: var(--sim-muted);">Compare tracked product prices across stores. Swipe up the bottom bar to return to Lists &amp; Notes.</div>`,
+          },
+          stores: {
+            eyebrow: 'Vendors • 8 stores',
+            title: 'Stores',
+            body: `<div class="p-4 text-xs" style="color: var(--sim-muted);">Manage supermarkets and vendors. Swipe up the bottom bar to return to Lists &amp; Notes.</div>`,
+          },
+          settings: {
+            eyebrow: 'Preferences & Account',
+            title: 'Settings',
+            body: `<div class="p-4 text-xs" style="color: var(--sim-muted);">Theme, notifications, and account settings. Swipe up the bottom bar to return to Lists &amp; Notes.</div>`,
+          },
+        }[state.tab];
+
+        screen.innerHTML = `
+          <div class="border-b px-4 py-2.5" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sim-brand-text);">${meta.eyebrow}</div>
+            <div class="text-base font-bold">${meta.title}</div>
+          </div>
+          <div class="flex flex-1 flex-col overflow-y-auto">${meta.body}</div>
+        `;
+        return;
+      }
+
+      const navTitle = {
+        all: 'All Lists & Notes',
+        'label:groceries': 'Groceries',
+        shared: 'Shared & Live Collab',
+        archive: 'Archived Notes',
+        trash: 'Trash',
+      }[state.navView] || 'All Lists & Notes';
+
+      const visibleNotes = state.notes.filter((n) => {
+        if (state.navView === 'trash') return n.status === 'trashed';
+        if (state.navView === 'archive') return n.status === 'archived';
+        if (state.navView === 'label:groceries') return n.status === 'active' && n.label === 'Groceries';
+        if (state.navView === 'shared') return n.status === 'active' && n.label === 'Shared';
+        return n.status === 'active';
+      });
+
+      screen.innerHTML = `
+        <div class="border-b px-4 py-2.5" style="background: var(--sim-card); border-color: var(--sim-border);">
+          <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sim-brand-text);">Lists &amp; Notes • ${visibleNotes.length} items</div>
+          <div class="text-base font-bold">${escapeHtml(navTitle)}</div>
+        </div>
+
+        <div class="thin-scroll flex items-center gap-1.5 overflow-x-auto border-b px-3.5 py-2" style="border-color: var(--sim-border);">
+          ${[
+            { id: 'all', label: 'All' },
+            { id: 'label:groceries', label: '🏷 Groceries' },
+            { id: 'shared', label: '👥 Shared' },
+            { id: 'archive', label: 'Archive' },
+            { id: 'trash', label: 'Trash' },
+          ]
+            .map((v) => {
+              const active = state.navView === v.id;
+              return `<button type="button" data-set-view="${v.id}" class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition" style="background: ${active ? 'var(--sim-primary)' : 'var(--sim-secondary)'}; color: ${active ? '#fff' : 'var(--sim-muted)'};">${v.label}</button>`;
+            })
+            .join('')}
+        </div>
+
+        <div class="phone-scroll flex-1 space-y-2.5 overflow-y-auto p-3.5">
+          ${visibleNotes
+            .map((n) => {
+              const bgVar = `var(--sim-note-${n.color}-bg)`;
+              const bdVar = `var(--sim-note-${n.color}-bd)`;
+              return `
+                <button type="button" data-open-note="${n.id}" class="w-full rounded-2xl border p-3.5 text-left transition active:opacity-85" style="background: ${bgVar}; border-color: ${bdVar};">
+                  <div class="text-xs font-bold" style="color: var(--sim-fg);">${escapeHtml(n.title)}</div>
+                  <div class="mt-1.5 space-y-1">
+                    ${n.items
+                      .slice(0, 3)
+                      .map(
+                        (it) => `<div class="flex items-center gap-1.5 text-[11px]" style="color: var(--sim-fg); opacity: ${it.checked ? 0.55 : 0.9}; text-decoration: ${it.checked ? 'line-through' : 'none'};"><span>${it.checked ? '☑' : '☐'}</span><span>${escapeHtml(it.text)}</span></div>`
+                      )
+                      .join('')}
+                  </div>
+                  ${
+                    n.label
+                      ? `<div class="mt-2 inline-block rounded-full border px-2 py-0.5 text-[10px]" style="border-color: ${bdVar}; color: var(--sim-fg);">${escapeHtml(n.label)}</div>`
+                      : ''
+                  }
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+
+      screen.querySelectorAll('[data-set-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.navView = btn.getAttribute('data-set-view');
+          logEvent(`Switched Notes view → ${state.navView}`);
+          renderAll();
+        });
+      });
+
+      screen.querySelectorAll('[data-open-note]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeNoteId = btn.getAttribute('data-open-note');
+          logEvent(`Opened note "${state.notes.find((n) => n.id === state.activeNoteId)?.title}"`);
+          renderAll();
+        });
+      });
+    }
+
+    function renderStandardTabBar() {
+      const slot = document.getElementById('sim-tabbar-slot');
+      const editorVisible = state.tab === 'notes' && Boolean(state.activeNoteId);
+      if (editorVisible) {
+        slot.innerHTML = '';
+        return;
+      }
+
+      const hint = state.tabBarExpanded
+        ? 'Swipe down to close'
+        : state.tab === 'notes'
+          ? 'Lists & Notes • Swipe up for more'
+          : state.activeNoteId
+            ? 'Swipe up for more • Active list open'
+            : 'Swipe up for more';
+
+      slot.innerHTML = `
+        <div class="border-t" style="background: var(--sim-card); border-color: var(--sim-border);">
+          <button id="std-tabbar-handle" type="button" class="mb-3 flex w-full flex-col items-center justify-center pb-0.5 pt-2 active:opacity-75">
+            <div class="mb-1.5 h-1 w-10 rounded-full" style="background: var(--sim-border);"></div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px]" style="color: var(--sim-muted);">${hint}</span>
+              ${state.activeNoteId && state.tab !== 'notes' && !state.tabBarExpanded ? `<span class="h-2 w-2 rounded-full" style="background: var(--sim-primary);"></span>` : ''}
+            </div>
+          </button>
+
+          ${renderPrimaryRowHtml()}
+
+          ${
+            state.tabBarExpanded
+              ? `<div class="border-t" style="border-color: var(--sim-border);">${renderMoreFeaturesRowHtml(false)}</div>`
+              : ''
+          }
+        </div>
+      `;
+
+      const handleBtn = document.getElementById('std-tabbar-handle');
+      handleBtn.addEventListener('click', () => {
+        state.tabBarExpanded = !state.tabBarExpanded;
+        renderAll();
+      });
+
+      let startY = null;
+      handleBtn.addEventListener('pointerdown', (e) => { startY = e.clientY; });
+      handleBtn.addEventListener('pointerup', (e) => {
+        if (startY === null) return;
+        const dy = e.clientY - startY;
+        startY = null;
+        if (dy < -18 && !state.tabBarExpanded) {
+          state.tabBarExpanded = true;
+          renderAll();
+        } else if (dy > 18 && state.tabBarExpanded) {
+          state.tabBarExpanded = false;
+          renderAll();
+        }
+      });
+
+      slot.querySelectorAll('[data-go-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-go-tab')));
+      });
+    }
+
+    function renderEditor() {
+      const slot = document.getElementById('sim-editor-slot');
+      const note = state.tab === 'notes' && state.activeNoteId
+        ? state.notes.find((n) => n.id === state.activeNoteId)
+        : null;
+
+      if (!note) {
+        slot.innerHTML = '';
+        return;
+      }
+
+      const bgVar = `var(--sim-note-${note.color}-bg)`;
+      const bdVar = `var(--sim-note-${note.color}-bd)`;
+
+      slot.innerHTML = `
+        <div class="pointer-events-auto flex h-full w-full flex-col pt-9" style="background: ${bgVar};">
+          <div class="flex shrink-0 items-center justify-between border-b px-3 py-2" style="border-color: ${bdVar};">
+            <button id="editor-back-btn" type="button" class="flex h-9 w-9 items-center justify-center rounded-xl active:opacity-70" style="color: var(--sim-fg);" title="Close note">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </button>
+            <div class="flex items-center gap-2 text-xs" style="color: var(--sim-muted);">
+              <span>📌</span>
+              <span>👥</span>
+              <span>↗</span>
+              <span>📥</span>
+              <span style="color: #ef4444;">🗑</span>
+            </div>
+          </div>
+
+          <div class="phone-scroll flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
+            <div class="text-lg font-bold" style="color: var(--sim-fg);">${escapeHtml(note.title)}</div>
+
+            <div class="space-y-2">
+              ${note.items
+                .map(
+                  (it, idx) => `
+                    <button type="button" data-check-idx="${idx}" class="flex w-full items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition active:opacity-75">
+                      <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px]" style="border-color: ${it.checked ? 'var(--sim-primary)' : 'var(--sim-muted)'}; background: ${it.checked ? 'var(--sim-primary)' : 'transparent'}; color: #fff;">${it.checked ? '✓' : ''}</span>
+                      <span class="text-xs" style="color: var(--sim-fg); opacity: ${it.checked ? 0.5 : 1}; text-decoration: ${it.checked ? 'line-through' : 'none'};">${escapeHtml(it.text)}</span>
+                    </button>
+                  `
+                )
+                .join('')}
+            </div>
+
+            ${
+              note.label
+                ? `<div class="pt-1"><span class="rounded-full border px-2.5 py-1 text-[11px]" style="border-color: ${bdVar}; color: var(--sim-fg);">${escapeHtml(note.label)}</span></div>`
+                : ''
+            }
+            <div class="text-[11px]" style="color: var(--sim-muted);">Edited just now • Auto-saved</div>
+          </div>
+
+          <div class="shrink-0 border-t" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <div class="flex items-center justify-between px-3.5 py-2.5">
+              <div class="flex items-center gap-1.5">
+                <span class="rounded-xl border px-2.5 py-1.5 text-[11px]" style="background: var(--sim-secondary); border-color: var(--sim-border); color: var(--sim-fg);">Text Mode</span>
+                <span class="flex h-8 w-8 items-center justify-center rounded-xl border text-xs" style="background: var(--sim-secondary); border-color: var(--sim-border);">🎨</span>
+                <span class="flex h-8 w-8 items-center justify-center rounded-xl border text-xs" style="background: var(--sim-secondary); border-color: var(--sim-border);">🏷</span>
+              </div>
+              <button id="editor-done-btn" type="button" class="rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white" style="background: var(--sim-primary);">
+                Done
+              </button>
+            </div>
+
+            ${
+              state.keyboardOpen
+                ? `<div class="border-t px-4 py-8 text-center text-xs" style="background: var(--sim-secondary); border-color: var(--sim-border); color: var(--sim-muted);">
+                    ⌨️ Soft Keyboard Open<br/>
+                    <span class="text-[11px]">(Slide-up nav handle auto-hides while typing)</span>
+                  </div>`
+                : `<div
+                    id="editor-nav-pull-handle"
+                    class="flex cursor-grab flex-col items-center justify-center border-t pb-3 pt-2 select-none transition active:opacity-75"
+                    style="border-color: var(--sim-border); background: var(--sim-card);"
+                    title="Swipe up or click to reveal bottom navbar"
+                  >
+                    <div class="mb-1 h-1 w-10 rounded-full" style="background: var(--sim-border);"></div>
+                    <div class="flex items-center gap-1.5 text-[11px]" style="color: var(--sim-muted);">
+                      <span>Swipe up for navigation</span>
+                      <span class="rounded px-1.5 py-0.5 text-[9px] font-semibold" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">Tabs &amp; More</span>
+                    </div>
+                  </div>`
+            }
+          </div>
+        </div>
+      `;
+
+      const closeNote = () => {
+        state.activeNoteId = null;
+        state.editorNavOpen = false;
+        logEvent(`Closed "${note.title}" via Back/Done`);
+        renderAll();
+      };
+      document.getElementById('editor-back-btn').addEventListener('click', closeNote);
+      document.getElementById('editor-done-btn').addEventListener('click', closeNote);
+
+      slot.querySelectorAll('[data-check-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-check-idx'));
+          note.items[idx].checked = !note.items[idx].checked;
+          renderAll();
+        });
+      });
+
+      const pullHandle = document.getElementById('editor-nav-pull-handle');
+      if (pullHandle) {
+        let startY = null;
+        let swiped = false;
+        pullHandle.addEventListener('pointerdown', (e) => {
+          startY = e.clientY;
+          swiped = false;
+        });
+        pullHandle.addEventListener('pointermove', (e) => {
+          if (startY !== null && !swiped && e.clientY - startY < -18) {
+            swiped = true;
+            state.editorNavOpen = true;
+            logEvent('Swiped up inside Note Editor → revealed Navbar & More Features');
+            renderAll();
+          }
+        });
+        pullHandle.addEventListener('pointerup', () => {
+          if (startY !== null && !swiped) {
+            state.editorNavOpen = true;
+            logEvent('Tapped bottom handle inside Note Editor → revealed Navbar & More Features');
+            renderAll();
+          }
+          startY = null;
+        });
+      }
+    }
+
+    function renderEditorNavDrawer() {
+      const slot = document.getElementById('sim-editor-nav-slot');
+      if (!state.editorNavOpen || state.tab !== 'notes' || !state.activeNoteId) {
+        slot.innerHTML = '';
+        return;
+      }
+
+      const note = state.notes.find((n) => n.id === state.activeNoteId);
+
+      slot.innerHTML = `
+        <div id="editor-nav-backdrop" class="animate-fade-in pointer-events-auto flex h-full w-full flex-col justify-end" style="background: var(--sim-overlay);">
+          <div id="editor-nav-sheet" class="animate-drawer-up rounded-t-3xl border-t pb-3 shadow-2xl" style="background: var(--sim-card); border-color: var(--sim-border);">
+            <div id="editor-nav-close-handle" class="flex cursor-pointer flex-col items-center pb-2 pt-2.5">
+              <div class="mb-2 h-1 w-10 rounded-full" style="background: var(--sim-border);"></div>
+              <div class="flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-medium" style="background: var(--sim-primary-soft); color: var(--sim-brand-text);">
+                <span>📌</span>
+                <span>"${escapeHtml(note?.title || 'Note')}" stays open when switching tabs</span>
+              </div>
+            </div>
+
+            <div class="pt-4">
+              ${renderPrimaryRowHtml()}
+            </div>
+
+            <div class="mt-1 border-t" style="border-color: var(--sim-border);">
+              ${renderMoreFeaturesRowHtml(true)}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('editor-nav-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'editor-nav-backdrop') {
+          state.editorNavOpen = false;
+          renderAll();
+        }
+      });
+
+      const closeHandle = document.getElementById('editor-nav-close-handle');
+      let startY = null;
+      closeHandle.addEventListener('pointerdown', (e) => { startY = e.clientY; });
+      closeHandle.addEventListener('pointerup', (e) => {
+        if (startY !== null && e.clientY - startY > 16) {
+          state.editorNavOpen = false;
+          renderAll();
+        } else {
+          state.editorNavOpen = false;
+          renderAll();
+        }
+        startY = null;
+      });
+
+      slot.querySelectorAll('[data-go-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-go-tab')));
+      });
+    }
+
+    function renderInspector() {
+      const pill = document.getElementById('state-pill');
+      pill.textContent = `tab: ${state.tab}`;
+
+      const activeNote = state.activeNoteId
+        ? state.notes.find((n) => n.id === state.activeNoteId)?.title
+        : 'None';
+
+      document.getElementById('state-summary').innerHTML = `
+        <div class="rounded-lg bg-[var(--secondary)] p-2">
+          <div class="text-[10px] uppercase text-[var(--muted-foreground)]">Active Tab</div>
+          <div class="mt-0.5 font-semibold text-[var(--foreground)]">${escapeHtml(tabLabel(state.tab))}</div>
+        </div>
+        <div class="rounded-lg bg-[var(--secondary)] p-2">
+          <div class="text-[10px] uppercase text-[var(--muted-foreground)]">Notes View</div>
+          <div class="mt-0.5 font-semibold text-[var(--foreground)]">${escapeHtml(state.navView)}</div>
+        </div>
+        <div class="rounded-lg bg-[var(--secondary)] p-2">
+          <div class="text-[10px] uppercase text-[var(--muted-foreground)]">Active Open Note</div>
+          <div class="mt-0.5 truncate font-semibold text-[var(--primary)]">${escapeHtml(activeNote)}</div>
+        </div>
+        <div class="rounded-lg bg-[var(--secondary)] p-2">
+          <div class="text-[10px] uppercase text-[var(--muted-foreground)]">Editor Nav Drawer</div>
+          <div class="mt-0.5 font-semibold text-[var(--foreground)]">${state.editorNavOpen ? 'Revealed' : 'Collapsed'}</div>
+        </div>
+      `;
+
+      const logEl = document.getElementById('event-log');
+      logEl.innerHTML =
+        state.logs.length > 0
+          ? state.logs.map((l) => `<div class="truncate">${escapeHtml(l)}</div>`).join('')
+          : '<div>Interact with the simulator or click a flow button above.</div>';
+    }
+
+    function renderControls() {
+      document.getElementById('phone-shell').setAttribute('data-mode', state.mode);
+      const setBtn = (id, active) => {
+        const el = document.getElementById(id);
+        el.style.background = active ? 'var(--primary)' : 'transparent';
+        el.style.color = active ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      };
+      setBtn('btn-mode-dark', state.mode === 'dark');
+      setBtn('btn-mode-light', state.mode === 'light');
+      document.getElementById('btn-toggle-kb').textContent = `Simulate Keyboard: ${state.keyboardOpen ? 'ON' : 'OFF'}`;
+    }
+
+    function renderAll() {
+      renderControls();
+      renderScreen();
+      renderStandardTabBar();
+      renderEditor();
+      renderEditorNavDrawer();
+      renderToast();
+      renderInspector();
+    }
+
+    document.getElementById('btn-mode-dark').addEventListener('click', () => { state.mode = 'dark'; renderAll(); });
+    document.getElementById('btn-mode-light').addEventListener('click', () => { state.mode = 'light'; renderAll(); });
+    document.getElementById('btn-toggle-kb').addEventListener('click', () => {
+      state.keyboardOpen = !state.keyboardOpen;
+      if (state.keyboardOpen) state.editorNavOpen = false;
+      logEvent(`Simulated soft keyboard ${state.keyboardOpen ? 'OPEN (nav handle hidden)' : 'CLOSED (nav handle visible)'}`);
+      renderAll();
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.tab = 'notes';
+      state.navView = 'all';
+      state.activeNoteId = 'grocery';
+      state.editorNavOpen = false;
+      state.tabBarExpanded = false;
+      state.keyboardOpen = false;
+      logEvent('Reset demo to open Weekly Grocery Run');
+      renderAll();
+    });
+
+    document.querySelectorAll('[data-scenario]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = btn.getAttribute('data-scenario');
+        state.keyboardOpen = false;
+
+        if (s === 'open-editor-slide') {
+          state.tab = 'notes';
+          state.activeNoteId = 'grocery';
+          state.editorNavOpen = true;
+          logEvent('Scenario 1: Opened active note & revealed bottom navbar + More Features');
+          renderAll();
+        } else if (s === 'bounce-scanner') {
+          state.tab = 'notes';
+          state.activeNoteId = 'grocery';
+          state.editorNavOpen = false;
+          switchTab('index');
+          state.tabBarExpanded = true;
+          showToast('Tap Lists & Notes below to resume open note');
+          renderAll();
+        } else if (s === 'smart-reset-trash') {
+          state.tab = 'notes';
+          state.activeNoteId = null;
+          state.navView = 'trash';
+          switchTab('cart');
+          state.tabBarExpanded = true;
+          showToast('Left Trash → return to Notes to see All Lists & Notes');
+          renderAll();
+        } else if (s === 'preserve-label') {
+          state.tab = 'notes';
+          state.activeNoteId = null;
+          state.navView = 'label:groceries';
+          switchTab('products');
+          state.tabBarExpanded = true;
+          showToast('Left Groceries label → return to Notes to see it preserved');
+          renderAll();
+        }
+      });
+    });
+
+    state.editorNavOpen = true;
+    logEvent('Preview ready: drag/tap the bottom handle or tap Scanner/Cart to test tab return.');
+    renderAll();
+  </script>
+</body>
+</html>
