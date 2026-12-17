@@ -46,7 +46,9 @@ type NoteCardProps = {
   labelsById: Map<string, NoteLabel>;
   layout: NoteLayoutMode;
   canSyncCloud: boolean;
+  isSelected?: boolean;
   onPress: (note: NoteItem) => void;
+  onLongPress?: (note: NoteItem) => void;
   onTogglePin: (note: NoteItem) => void;
   onToggleCheckItem: (noteId: string, itemId: string) => void;
   onRequestDeleteOrLeave: (note: NoteItem) => void;
@@ -59,7 +61,9 @@ export function NoteCard({
   labelsById,
   layout,
   canSyncCloud,
+  isSelected = false,
   onPress,
+  onLongPress,
   onTogglePin,
   onToggleCheckItem,
   onRequestDeleteOrLeave,
@@ -117,11 +121,22 @@ export function NoteCard({
   const cardBody = (
     <Pressable
       onPress={() => onPress(note)}
+      onLongPress={
+        onLongPress
+          ? () => {
+              swipeableRef.current?.close();
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              onLongPress(note);
+            }
+          : undefined
+      }
+      delayLongPress={320}
       style={{
         backgroundColor: surface.bg,
-        borderColor: surface.border,
+        borderColor: isSelected ? colors.primary : surface.border,
+        borderWidth: isSelected ? 2 : 1,
       }}
-      className="overflow-hidden rounded-2xl border p-3.5 active:opacity-90"
+      className="overflow-hidden rounded-2xl p-3.5 active:opacity-90"
     >
       {/* Top Row: Title + Pin */}
       <View className="flex-row items-start justify-between gap-2">
