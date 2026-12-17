@@ -113,7 +113,16 @@ type NoteEditorDialogProps = {
   ) => void;
 };
 
-export function NoteEditorDialog({
+type NoteEditorSessionProps = Omit<NoteEditorDialogProps, 'note'> & {
+  note: NoteItem;
+};
+
+export function NoteEditorDialog(props: NoteEditorDialogProps) {
+  if (!props.note) return null;
+  return <NoteEditorSession key={props.note.id} {...props} note={props.note} />;
+}
+
+function NoteEditorSession({
   note,
   isNewNote = false,
   canSyncCloud,
@@ -124,7 +133,7 @@ export function NoteEditorDialog({
   onRequestDeleteOrLeave,
   onOpenLabelManager,
   onNotify,
-}: NoteEditorDialogProps) {
+}: NoteEditorSessionProps) {
   const insets = useSafeAreaInsets();
   const { isDark, colors, preferences } = useAppTheme();
   const { user } = useAuth();
@@ -143,9 +152,9 @@ export function NoteEditorDialog({
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastLocalWriteRef = useRef<number>(0);
 
-  const [draftTitle, setDraftTitle] = useState('');
-  const [draftTextDoc, setDraftTextDoc] = useState<RichTextBlock[]>([]);
-  const [draftChecklist, setDraftChecklist] = useState<ChecklistItem[]>([]);
+  const [draftTitle, setDraftTitle] = useState(() => note.title);
+  const [draftTextDoc, setDraftTextDoc] = useState<RichTextBlock[]>(() => note.textDoc);
+  const [draftChecklist, setDraftChecklist] = useState<ChecklistItem[]>(() => note.checklist);
   const [externalSyncKey, setExternalSyncKey] = useState(0);
   const [activePopover, setActivePopover] = useState<'none' | 'color' | 'labels'>('none');
   const [isDraggingChecklist, setIsDraggingChecklist] = useState(false);
@@ -155,38 +164,14 @@ export function NoteEditorDialog({
     size: 'md',
   });
 
-  const activeNoteIdRef = useRef<string | null>(null);
   const draftRef = useRef({
-    title: '',
-    textDoc: [] as RichTextBlock[],
-    checklist: [] as ChecklistItem[],
+    title: note.title,
+    textDoc: note.textDoc,
+    checklist: note.checklist,
   });
 
-  // Sync draft state when opening a note or when ANOTHER collaborator pushes a real remote change
+  // Sync draft state only when ANOTHER collaborator pushes a real remote change for this note
   useEffect(() => {
-    if (!note) {
-      activeNoteIdRef.current = null;
-      setActivePopover('none');
-      setIsDraggingChecklist(false);
-      return;
-    }
-
-    const switchedNote = activeNoteIdRef.current !== note.id;
-    if (switchedNote) {
-      activeNoteIdRef.current = note.id;
-      setDraftTitle(note.title);
-      setDraftTextDoc(note.textDoc);
-      setDraftChecklist(note.checklist);
-      draftRef.current = {
-        title: note.title,
-        textDoc: note.textDoc,
-        checklist: note.checklist,
-      };
-      setActivePopover('none');
-      setExternalSyncKey(0);
-      return;
-    }
-
     // Never overwrite local editor cursor with our own sync / Realtime echo
     const isOwnEcho = Boolean(user?.id && note.updatedBy === user.id);
     const recentlyEditedLocally = Date.now() - lastLocalWriteRef.current < 1500;
@@ -220,7 +205,10 @@ export function NoteEditorDialog({
   // Clear pending debounce on unmount
   useEffect(() => {
     return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -229,7 +217,16 @@ export function NoteEditorDialog({
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    if (!note || !canEditNote(note)) return;
+    if (!canEditNote(note)) return;
+
+    const hasChanges =
+      draftRef.current.title !== note.title ||
+      serializeRichBlocksForCompare(draftRef.current.textDoc) !==
+        serializeRichBlocksForCompare(note.textDoc) ||
+      serializeChecklistForCompare(draftRef.current.checklist) !==
+        serializeChecklistForCompare(note.checklist);
+    if (!hasChanges) return;
+
     lastLocalWriteRef.current = Date.now();
     updateNoteContent(note.id, {
       title: draftRef.current.title,
@@ -335,7 +332,6 @@ export function NoteEditorDialog({
   }, [flushDraft, note, onNotify, showConfirm, updateNoteContent]);
 
   const handleClose = useCallback(() => {
-    if (!note) return;
     richEditorRef.current?.blur();
     Keyboard.dismiss();
     flushDraft();
@@ -357,26 +353,23 @@ export function NoteEditorDialog({
   }, [flushDraft, isNewNote, note, onClose]);
 
   const surface = useMemo(() => {
-    if (!note) return { bg: colors.card, border: colors.border };
     return resolveNoteColorSurface(note.color, {
       isDark,
       surfaceStyle: preferences.surfaceStyle,
       cardColor: colors.card,
       borderColor: colors.border,
     });
-  }, [note, isDark, preferences.surfaceStyle, colors.card, colors.border]);
+  }, [note.color, isDark, preferences.surfaceStyle, colors.card, colors.border]);
 
   // Android hardware back button closes editor cleanly
   useEffect(() => {
-    if (Platform.OS !== 'android' || !note) return;
+    if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       handleClose();
       return true;
     });
     return () => sub.remove();
-  }, [note, handleClose]);
-
-  if (!note) return null;
+  }, [handleClose]);
 
   const owner = isNoteOwner(note);
   const editable = canEditNote(note);
@@ -637,6 +630,7 @@ export function NoteEditorDialog({
             {/* Content Area: Option A Offline WebView WYSIWYG vs. Keep Checklist */}
             {isChecklist ? (
               <NoteChecklistEditor
+                key={note.id}
                 items={draftChecklist}
                 editable={editable}
                 onChangeItems={handleChecklistChange}
@@ -644,6 +638,7 @@ export function NoteEditorDialog({
               />
             ) : (
               <NoteRichTextEditor
+                key={note.id}
                 ref={richEditorRef}
                 noteId={note.id}
                 blocks={draftTextDoc}
