@@ -5,8 +5,10 @@ import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CollaboratorsDialog } from '@/components/notes/collaborators-dialog';
 import { LabelManagerDialog } from '@/components/notes/label-manager-dialog';
 import { NoteEditorDialog } from '@/components/notes/note-editor-dialog';
+import { NotePresenceBar } from '@/components/notes/note-presence-bar';
 import { NotesFab } from '@/components/notes/notes-fab';
 import { NotesFilterBar } from '@/components/notes/notes-filter-bar';
 import { NotesHeader } from '@/components/notes/notes-header';
@@ -63,10 +65,16 @@ export default function NotesScreen() {
   const [focusCreateLabel, setFocusCreateLabel] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [isEditingNewNote, setIsEditingNewNote] = useState(false);
+  const [collaboratorsNoteId, setCollaboratorsNoteId] = useState<string | null>(null);
 
   const editingNote = useMemo(
     () => (editingNoteId ? notes.find((n) => n.id === editingNoteId) ?? null : null),
     [editingNoteId, notes]
+  );
+
+  const collaboratorsNote = useMemo(
+    () => (collaboratorsNoteId ? notes.find((n) => n.id === collaboratorsNoteId) ?? null : null),
+    [collaboratorsNoteId, notes]
   );
 
   // Deep-link handling from push notifications (/(tabs)/notes?view=invites)
@@ -282,12 +290,9 @@ export default function NotesScreen() {
         openAuthPrompt('collaborate live with other approved users');
         return;
       }
-      showAlert({
-        title: 'Collaborators',
-        description: `Live collaborator management for "${note.title.trim() || 'Untitled'}" arrives next in Step 7.`,
-      });
+      setCollaboratorsNoteId(note.id);
     },
-    [canSyncCloud, openAuthPrompt, showAlert]
+    [canSyncCloud, openAuthPrompt]
   );
 
   const handleOpenShareCopy = useCallback(
@@ -449,6 +454,14 @@ export default function NotesScreen() {
           note={editingNote}
           isNewNote={isEditingNewNote}
           canSyncCloud={canSyncCloud}
+          presenceBarSlot={
+            editingNote ? (
+              <NotePresenceBar
+                note={editingNote}
+                onPress={() => handleOpenCollaborators(editingNote)}
+              />
+            ) : null
+          }
           onClose={handleCloseEditor}
           onOpenCollaborators={handleOpenCollaborators}
           onOpenShareCopy={handleOpenShareCopy}
@@ -456,6 +469,18 @@ export default function NotesScreen() {
           onOpenLabelManager={() => {
             setFocusCreateLabel(false);
             setLabelManagerOpen(true);
+          }}
+        />
+
+        <CollaboratorsDialog
+          note={collaboratorsNote}
+          open={Boolean(collaboratorsNote)}
+          onClose={() => setCollaboratorsNoteId(null)}
+          onLeftNote={(leftId) => {
+            if (editingNoteId === leftId) {
+              setEditingNoteId(null);
+              setIsEditingNewNote(false);
+            }
           }}
         />
 
