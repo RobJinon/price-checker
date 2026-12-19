@@ -7,7 +7,7 @@ import {
   Plus,
   X,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, TextInput, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -52,6 +52,8 @@ type NoteChecklistEditorProps = {
   editable: boolean;
   onChangeItems: (items: ChecklistItem[]) => void;
   onDragStateChange?: (isDragging: boolean) => void;
+  onRowFocus?: (itemId: string, rowY: number, rowHeight: number) => void;
+  onRowBlur?: (itemId: string) => void;
 };
 
 type UncheckedChecklistRowProps = {
@@ -74,6 +76,8 @@ type UncheckedChecklistRowProps = {
   onInsertAfter: (itemId: string) => void;
   onBackspaceEmpty: (itemId: string, uncheckedIdx: number) => void;
   onDelete: (itemId: string) => void;
+  onFocus: (itemId: string, rowY: number, rowHeight: number) => void;
+  onBlur: (itemId: string) => void;
   onHandleTouchDown: () => void;
   onRowDragStart: (itemId: string) => void;
   onRowDragMove: (
@@ -89,7 +93,7 @@ type UncheckedChecklistRowProps = {
   onRowDragEnd: (itemId: string, commit: boolean) => void;
 };
 
-function UncheckedChecklistRow({
+const UncheckedChecklistRow = memo(function UncheckedChecklistRow({
   item,
   uncheckedIndex,
   slot,
@@ -109,6 +113,8 @@ function UncheckedChecklistRow({
   onInsertAfter,
   onBackspaceEmpty,
   onDelete,
+  onFocus,
+  onBlur,
   onHandleTouchDown,
   onRowDragStart,
   onRowDragMove,
@@ -125,27 +131,64 @@ function UncheckedChecklistRow({
   const slotRef = useRef(slot);
   slotRef.current = slot;
 
+  const isAnyDraggingRef = useRef(isAnyDragging);
+  isAnyDraggingRef.current = isAnyDragging;
+
   const callbacksRef = useRef({
+    onChangeText,
+    onFocus,
+    onBlur,
     onHandleTouchDown,
     onRowDragStart,
     onRowDragMove,
     onRowDragEnd,
   });
   callbacksRef.current = {
+    onChangeText,
+    onFocus,
+    onBlur,
     onHandleTouchDown,
     onRowDragStart,
     onRowDragMove,
     onRowDragEnd,
   };
 
+  // Own text natively inside Android/iOS EditText while typing so controlled prop
+  // round-trips never reset the cursor mid-string. Only re-seed on genuine external updates.
+  const localTextRef = useRef(item.text);
+  const pendingExternalTextRef = useRef<string | null>(null);
+  const isFocusedRef = useRef(false);
+  const [seededText, setSeededText] = useState(item.text);
+  const [externalRev, setExternalRev] = useState(0);
+
+  useEffect(() => {
+    if (item.text === localTextRef.current) {
+      pendingExternalTextRef.current = null;
+      return;
+    }
+    if (isFocusedRef.current) {
+      pendingExternalTextRef.current = item.text;
+      return;
+    }
+    localTextRef.current = item.text;
+    pendingExternalTextRef.current = null;
+    setSeededText(item.text);
+    setExternalRev((rev) => rev + 1);
+  }, [item.text]);
+
   const isTouchLockedRef = useRef(false);
   const isDraggingRef = useRef(false);
   const hasMountedRef = useRef(false);
   const wasActiveRef = useRef(false);
+  const dragAnchorTopRef = useRef(slot.y);
   const dragStartYRef = useRef(slot.y);
+  const lastDragTopYRef = useRef(slot.y);
   const indentAnchorXRef = useRef(0);
 
+  // posYSV drives real layout `top` so ScrollView focus & keyboard scroll math know every row's true Y.
+  // dragYSV stays 0 at rest and provides GPU-smooth translateY only while actively dragging this row.
   const posYSV = useSharedValue(slot.y);
+  const dragYSV = useSharedValue(0);
   const dragXSV = useSharedValue(0);
   const indentPxSV = useSharedValue(isChild ? NESTED_INDENT_PX : 0);
   const isDraggingSV = useSharedValue(0);
@@ -185,15 +228,56 @@ function UncheckedChecklistRow({
     }
   }, [isActiveRow, isAnyDragging, posYSV, slot.y]);
 
-  // Failsafe: if this row unmounts while locked/dragging, always release scroll & sync lock
+  // Failsafe: if this row unmounts while locked/dragging or focused, always release locks
   useEffect(() => {
     return () => {
+      if (isFocusedRef.current) {
+        isFocusedRef.current = false;
+        callbacksRef.current.onBlur(itemIdRef.current);
+      }
       if (isTouchLockedRef.current || isDraggingRef.current) {
         isTouchLockedRef.current = false;
         isDraggingRef.current = false;
         callbacksRef.current.onRowDragEnd(itemIdRef.current, false);
       }
     };
+  }, []);
+
+  const handleInputRef = useCallback(
+    (node: TextInput | null) => {
+      registerInputRef(item.id, node);
+    },
+    [item.id, registerInputRef]
+  );
+
+  const handleInputFocus = useCallback(() => {
+    isFocusedRef.current = true;
+    callbacksRef.current.onFocus(
+      itemIdRef.current,
+      slotRef.current.y,
+      slotRef.current.height
+    );
+  }, []);
+
+  const handleInputBlur = useCallback(() => {
+    isFocusedRef.current = false;
+    if (
+      pendingExternalTextRef.current !== null &&
+      pendingExternalTextRef.current !== localTextRef.current
+    ) {
+      const nextExternal = pendingExternalTextRef.current;
+      pendingExternalTextRef.current = null;
+      localTextRef.current = nextExternal;
+      setSeededText(nextExternal);
+      setExternalRev((rev) => rev + 1);
+    }
+    callbacksRef.current.onBlur(itemIdRef.current);
+  }, []);
+
+  const handleInputChangeText = useCallback((text: string) => {
+    localTextRef.current = text;
+    pendingExternalTextRef.current = null;
+    callbacksRef.current.onChangeText(itemIdRef.current, text);
   }, []);
 
   const dragGesture = useMemo(
@@ -208,12 +292,16 @@ function UncheckedChecklistRow({
         })
         .onStart(() => {
           isDraggingRef.current = true;
-          dragStartYRef.current = slotRef.current.y;
+          const startY = slotRef.current.y;
+          dragAnchorTopRef.current = startY;
+          dragStartYRef.current = startY;
+          lastDragTopYRef.current = startY;
           indentAnchorXRef.current = 0;
 
           Keyboard.dismiss();
           isDraggingSV.value = 1;
-          posYSV.value = dragStartYRef.current;
+          posYSV.value = startY;
+          dragYSV.value = 0;
           dragXSV.value = 0;
 
           callbacksRef.current.onRowDragStart(itemIdRef.current);
@@ -223,7 +311,8 @@ function UncheckedChecklistRow({
           if (!isDraggingRef.current) return;
 
           const dragTopY = dragStartYRef.current + event.translationY;
-          posYSV.value = dragTopY;
+          lastDragTopYRef.current = dragTopY;
+          dragYSV.value = dragTopY - dragAnchorTopRef.current;
 
           const result = callbacksRef.current.onRowDragMove(
             itemIdRef.current,
@@ -239,7 +328,8 @@ function UncheckedChecklistRow({
             // re-anchor dragStartY so it settles smoothly at its new position without jumping back up
             if (result.newTargetY !== null) {
               dragStartYRef.current = result.newTargetY - event.translationY;
-              posYSV.value = result.newTargetY;
+              lastDragTopYRef.current = result.newTargetY;
+              dragYSV.value = result.newTargetY - dragAnchorTopRef.current;
             }
           } else if (result.canNudgeHorizontal) {
             const dx = event.translationX - indentAnchorXRef.current;
@@ -256,13 +346,19 @@ function UncheckedChecklistRow({
           indentAnchorXRef.current = 0;
 
           isDraggingSV.value = 0;
+          if (didDrag) {
+            posYSV.value = lastDragTopYRef.current;
+            dragYSV.value = 0;
+          } else {
+            dragYSV.value = 0;
+          }
           dragXSV.value = withSpring(0, { damping: 24, stiffness: 320 });
 
           if (didDrag || wasLocked) {
             callbacksRef.current.onRowDragEnd(itemIdRef.current, didDrag);
           }
         }),
-    [dragXSV, editable, isDraggingSV, posYSV]
+    [dragXSV, dragYSV, editable, isDraggingSV, posYSV]
   );
 
   // Pure native styles (no dynamic CSS-variable className toggles) so NativeWind never remounts mid-drag
@@ -272,12 +368,12 @@ function UncheckedChecklistRow({
       position: 'absolute',
       left: 0,
       right: 0,
-      top: 0,
+      top: posYSV.value,
       paddingLeft: 4 + indentPxSV.value,
       opacity: opacitySV.value,
       transform: [
         { translateX: dragXSV.value },
-        { translateY: posYSV.value },
+        { translateY: dragYSV.value },
         { scale: active ? 1.015 : 1 },
       ],
       zIndex: active ? 30 : 1,
@@ -296,7 +392,7 @@ function UncheckedChecklistRow({
     <Animated.View
       pointerEvents={slot.hidden ? 'none' : 'auto'}
       onLayout={(e) => {
-        if (slot.hidden) return;
+        if (slotRef.current.hidden || isAnyDraggingRef.current) return;
         const h = Math.round(e.nativeEvent.layout.height);
         if (h > 0) onMeasureRowHeight(item.id, h);
       }}
@@ -338,15 +434,18 @@ function UncheckedChecklistRow({
 
       {/* Editable Item Text */}
       <TextInput
-        ref={(node) => registerInputRef(item.id, node)}
-        value={item.text}
+        key={externalRev}
+        ref={handleInputRef}
+        defaultValue={seededText}
         editable={editable}
-        onChangeText={(text) => onChangeText(item.id, text)}
+        onFocus={handleInputFocus}
+        onBlur={handleInputBlur}
+        onChangeText={handleInputChangeText}
         onSubmitEditing={() => onInsertAfter(item.id)}
         submitBehavior="submit"
         returnKeyType="next"
         onKeyPress={({ nativeEvent }) => {
-          if (nativeEvent.key === 'Backspace' && item.text === '') {
+          if (nativeEvent.key === 'Backspace' && localTextRef.current === '') {
             onBackspaceEmpty(item.id, indexRef.current);
           }
         }}
@@ -377,13 +476,49 @@ function UncheckedChecklistRow({
       ) : null}
     </Animated.View>
   );
-}
+}, (prev, next) => {
+  return (
+    prev.item.id === next.item.id &&
+    prev.item.text === next.item.text &&
+    prev.item.checked === next.item.checked &&
+    prev.uncheckedIndex === next.uncheckedIndex &&
+    prev.slot.y === next.slot.y &&
+    prev.slot.height === next.slot.height &&
+    prev.slot.hidden === next.slot.hidden &&
+    prev.slot.indent === next.slot.indent &&
+    prev.slot.childCount === next.slot.childCount &&
+    prev.isAnyDragging === next.isAnyDragging &&
+    prev.isActiveRow === next.isActiveRow &&
+    prev.editable === next.editable &&
+    prev.cardBgColor === next.cardBgColor &&
+    prev.primaryColor === next.primaryColor &&
+    prev.brandTextColor === next.brandTextColor &&
+    prev.borderColor === next.borderColor &&
+    prev.foregroundColor === next.foregroundColor &&
+    prev.mutedForegroundColor === next.mutedForegroundColor &&
+    prev.registerInputRef === next.registerInputRef &&
+    prev.onMeasureRowHeight === next.onMeasureRowHeight &&
+    prev.onToggle === next.onToggle &&
+    prev.onChangeText === next.onChangeText &&
+    prev.onInsertAfter === next.onInsertAfter &&
+    prev.onBackspaceEmpty === next.onBackspaceEmpty &&
+    prev.onDelete === next.onDelete &&
+    prev.onFocus === next.onFocus &&
+    prev.onBlur === next.onBlur &&
+    prev.onHandleTouchDown === next.onHandleTouchDown &&
+    prev.onRowDragStart === next.onRowDragStart &&
+    prev.onRowDragMove === next.onRowDragMove &&
+    prev.onRowDragEnd === next.onRowDragEnd
+  );
+});
 
 export function NoteChecklistEditor({
   items,
   editable,
   onChangeItems,
   onDragStateChange,
+  onRowFocus,
+  onRowBlur,
 }: NoteChecklistEditorProps) {
   const { colors } = useAppTheme();
   const [checkedCollapsed, setCheckedCollapsed] = useState(false);
@@ -501,7 +636,9 @@ export function NoteChecklistEditor({
     (itemId: string) => {
       if (!editable) return;
       void Haptics.selectionAsync();
-      onChangeItems(toggleChecklistItem(itemsRef.current, itemId));
+      const next = toggleChecklistItem(itemsRef.current, itemId);
+      itemsRef.current = next;
+      onChangeItems(next);
     },
     [editable, onChangeItems]
   );
@@ -510,11 +647,11 @@ export function NoteChecklistEditor({
     (itemId: string, text: string) => {
       if (!editable) return;
       const nowIso = new Date().toISOString();
-      onChangeItems(
-        itemsRef.current.map((item) =>
-          item.id === itemId ? { ...item, text, updatedAt: nowIso } : item
-        )
+      const next = itemsRef.current.map((item) =>
+        item.id === itemId ? { ...item, text, updatedAt: nowIso } : item
       );
+      itemsRef.current = next;
+      onChangeItems(next);
     },
     [editable, onChangeItems]
   );
@@ -523,9 +660,25 @@ export function NoteChecklistEditor({
     (itemId: string) => {
       if (!editable) return;
       void Haptics.selectionAsync();
-      onChangeItems(deleteChecklistItemSafely(itemsRef.current, itemId));
+      const next = deleteChecklistItemSafely(itemsRef.current, itemId);
+      itemsRef.current = next;
+      onChangeItems(next);
     },
     [editable, onChangeItems]
+  );
+
+  const handleRowFocus = useCallback(
+    (itemId: string, rowY: number, rowHeight: number) => {
+      onRowFocus?.(itemId, rowY, rowHeight);
+    },
+    [onRowFocus]
+  );
+
+  const handleRowBlur = useCallback(
+    (itemId: string) => {
+      onRowBlur?.(itemId);
+    },
+    [onRowBlur]
   );
 
   const handleInsertAfter = useCallback(
@@ -539,6 +692,7 @@ export function NoteChecklistEditor({
       if (afterItem && (afterItem.indent ?? 0) === 1 && !afterItem.text.trim()) {
         const { items: nextItems, changed } = setChecklistItemIndent(current, afterItemId, 0);
         if (changed) {
+          itemsRef.current = nextItems;
           onChangeItems(nextItems);
           focusItemInput(afterItemId);
           return;
@@ -557,6 +711,7 @@ export function NoteChecklistEditor({
       const next = [...current];
       if (idx >= 0) next.splice(idx + 1, 0, newItem);
       else next.push(newItem);
+      itemsRef.current = next;
       onChangeItems(next);
       focusItemInput(newItem.id);
     },
@@ -577,6 +732,7 @@ export function NoteChecklistEditor({
     const firstCheckedIdx = next.findIndex((i) => i.checked);
     if (firstCheckedIdx === -1) next.push(newItem);
     else next.splice(firstCheckedIdx, 0, newItem);
+    itemsRef.current = next;
     onChangeItems(next);
     focusItemInput(newItem.id);
   }, [editable, focusItemInput, onChangeItems]);
@@ -591,6 +747,7 @@ export function NoteChecklistEditor({
       if (target && (target.indent ?? 0) === 1) {
         const { items: nextItems, changed } = setChecklistItemIndent(current, itemId, 0);
         if (changed) {
+          itemsRef.current = nextItems;
           onChangeItems(nextItems);
           focusItemInput(itemId);
           return;
@@ -600,7 +757,9 @@ export function NoteChecklistEditor({
       const currentUnchecked = partitionChecklist(current).unchecked;
       if (currentUnchecked.length <= 1) return;
       const prevItem = currentUnchecked[Math.max(0, uncheckedIdx - 1)];
-      onChangeItems(deleteChecklistItemSafely(current, itemId));
+      const next = deleteChecklistItemSafely(current, itemId);
+      itemsRef.current = next;
+      onChangeItems(next);
       if (prevItem && prevItem.id !== itemId) {
         focusItemInput(prevItem.id);
       }
@@ -848,6 +1007,8 @@ export function NoteChecklistEditor({
               onInsertAfter={handleInsertAfter}
               onBackspaceEmpty={handleBackspaceOnEmpty}
               onDelete={handleDeleteItem}
+              onFocus={handleRowFocus}
+              onBlur={handleRowBlur}
               onHandleTouchDown={handleTouchDown}
               onRowDragStart={handleRowDragStart}
               onRowDragMove={handleRowDragMove}
@@ -894,7 +1055,9 @@ export function NoteChecklistEditor({
                 <Pressable
                   onPress={() => {
                     void Haptics.selectionAsync();
-                    onChangeItems(uncheckAllChecklistItems(itemsRef.current));
+                    const next = uncheckAllChecklistItems(itemsRef.current);
+                    itemsRef.current = next;
+                    onChangeItems(next);
                   }}
                   hitSlop={6}
                   className="active:opacity-70"
@@ -904,7 +1067,9 @@ export function NoteChecklistEditor({
                 <Pressable
                   onPress={() => {
                     void Haptics.selectionAsync();
-                    onChangeItems(deleteCheckedChecklistItems(itemsRef.current));
+                    const next = deleteCheckedChecklistItems(itemsRef.current);
+                    itemsRef.current = next;
+                    onChangeItems(next);
                   }}
                   hitSlop={6}
                   className="active:opacity-70"
