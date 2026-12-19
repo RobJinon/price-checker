@@ -21,6 +21,7 @@ import {
 } from 'lucide-react-native';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
@@ -154,11 +155,26 @@ function NoteEditorSession({
     toggleNoteLabel,
     setNoteColor,
     setDragSyncPaused,
+    setEditingSyncPaused,
   } = useNotes();
 
   const richEditorRef = useRef<NoteRichTextEditorHandle>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editingBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keyboardScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastLocalWriteRef = useRef<number>(0);
+  const scrollYRef = useRef<number>(0);
+  const scrollViewportHeightRef = useRef<number>(0);
+  const checklistOffsetYRef = useRef<number>(0);
+  const focusedChecklistRowRef = useRef<{
+    itemId: string;
+    rowY: number;
+    rowHeight: number;
+  } | null>(null);
+  const isTitleFocusedRef = useRef<boolean>(false);
+  const noteRef = useRef(note);
+  noteRef.current = note;
 
   const [draftTitle, setDraftTitle] = useState(() => note.title);
   const [draftTextDoc, setDraftTextDoc] = useState<RichTextBlock[]>(() => note.textDoc);
@@ -197,7 +213,7 @@ function NoteEditorSession({
       serializeChecklistForCompare(note.checklist) !==
       serializeChecklistForCompare(draftRef.current.checklist);
 
-    if (titleChanged) {
+    if (titleChanged && !isTitleFocusedRef.current) {
       setDraftTitle(note.title);
       draftRef.current.title = note.title;
     }
@@ -207,8 +223,16 @@ function NoteEditorSession({
       setExternalSyncKey((k) => k + 1);
     }
     if (checklistChanged) {
-      setDraftChecklist(note.checklist);
-      draftRef.current.checklist = note.checklist;
+      const focusedId = focusedChecklistRowRef.current?.itemId ?? null;
+      const nextChecklist = focusedId
+        ? note.checklist.map((remoteItem) => {
+            if (remoteItem.id !== focusedId) return remoteItem;
+            const localItem = draftRef.current.checklist.find((i) => i.id === focusedId);
+            return localItem ? { ...remoteItem, text: localItem.text } : remoteItem;
+          })
+        : note.checklist;
+      setDraftChecklist(nextChecklist);
+      draftRef.current.checklist = nextChecklist;
     }
   }, [note, user?.id]);
 
@@ -217,40 +241,101 @@ function NoteEditorSession({
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    if (!canEditNote(note)) return;
+    const currentNote = noteRef.current;
+    if (!canEditNote(currentNote)) return;
 
     const hasChanges =
-      draftRef.current.title !== note.title ||
+      draftRef.current.title !== currentNote.title ||
       serializeRichBlocksForCompare(draftRef.current.textDoc) !==
-        serializeRichBlocksForCompare(note.textDoc) ||
+        serializeRichBlocksForCompare(currentNote.textDoc) ||
       serializeChecklistForCompare(draftRef.current.checklist) !==
-        serializeChecklistForCompare(note.checklist);
+        serializeChecklistForCompare(currentNote.checklist);
     if (!hasChanges) return;
 
     lastLocalWriteRef.current = Date.now();
-    updateNoteContent(note.id, {
+    updateNoteContent(currentNote.id, {
       title: draftRef.current.title,
       textDoc: draftRef.current.textDoc,
       checklist: draftRef.current.checklist,
     });
-  }, [note, updateNoteContent]);
+  }, [updateNoteContent]);
 
   const flushDraftRef = useRef(flushDraft);
   flushDraftRef.current = flushDraft;
 
-  // Flush any pending unsaved edits cleanly if the editor unmounts (e.g. tab switch)
+  const ensureFocusedRowVisible = useCallback(() => {
+    const focused = focusedChecklistRowRef.current;
+    const viewportHeight = scrollViewportHeightRef.current;
+    if (!focused || viewportHeight <= 0 || !scrollViewRef.current) return;
+
+    const rowTop = checklistOffsetYRef.current + focused.rowY;
+    const rowBottom = rowTop + focused.rowHeight + 24;
+    const currentScrollY = scrollYRef.current;
+
+    if (rowBottom > currentScrollY + viewportHeight) {
+      scrollViewRef.current.scrollTo({
+        y: Math.max(0, rowBottom - viewportHeight),
+        animated: true,
+      });
+    } else if (rowTop < currentScrollY) {
+      scrollViewRef.current.scrollTo({
+        y: Math.max(0, rowTop - 16),
+        animated: true,
+      });
+    }
+  }, []);
+
+  const pauseEditingSync = useCallback(() => {
+    if (editingBlurTimerRef.current) {
+      clearTimeout(editingBlurTimerRef.current);
+      editingBlurTimerRef.current = null;
+    }
+    setEditingSyncPaused(true);
+  }, [setEditingSyncPaused]);
+
+  const scheduleResumeEditingSync = useCallback(() => {
+    if (editingBlurTimerRef.current) {
+      clearTimeout(editingBlurTimerRef.current);
+    }
+    editingBlurTimerRef.current = setTimeout(() => {
+      editingBlurTimerRef.current = null;
+      if (!focusedChecklistRowRef.current && !isTitleFocusedRef.current) {
+        flushDraftRef.current();
+        setEditingSyncPaused(false);
+      }
+    }, 250);
+  }, [setEditingSyncPaused]);
+
+  // Flush any pending unsaved edits cleanly if the editor unmounts (e.g. tab switch) or app backgrounds
   useEffect(() => {
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        flushDraftRef.current();
+      }
+    });
+
     return () => {
+      appStateSub.remove();
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
+      if (editingBlurTimerRef.current) {
+        clearTimeout(editingBlurTimerRef.current);
+        editingBlurTimerRef.current = null;
+      }
+      if (keyboardScrollTimerRef.current) {
+        clearTimeout(keyboardScrollTimerRef.current);
+        keyboardScrollTimerRef.current = null;
+      }
       setDragSyncPaused(false);
+      setEditingSyncPaused(false);
       flushDraftRef.current();
     };
-  }, [setDragSyncPaused]);
+  }, [setDragSyncPaused, setEditingSyncPaused]);
 
-  // Auto-hide the bottom navigation swipe handle while the soft keyboard is visible
+  // Auto-hide the bottom navigation swipe handle while the soft keyboard is visible,
+  // keep the focused checklist row visible above the keyboard, and resume sync on keyboard hide
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -258,23 +343,39 @@ function NoteEditorSession({
     const showSub = Keyboard.addListener(showEvent, () => {
       setIsKeyboardVisible(true);
       setNavDrawerOpen(false);
+      if (focusedChecklistRowRef.current || isTitleFocusedRef.current) {
+        pauseEditingSync();
+      }
+      if (keyboardScrollTimerRef.current) {
+        clearTimeout(keyboardScrollTimerRef.current);
+      }
+      keyboardScrollTimerRef.current = setTimeout(() => {
+        keyboardScrollTimerRef.current = null;
+        ensureFocusedRowVisible();
+      }, 90);
     });
     const hideSub = Keyboard.addListener(hideEvent, () => {
+      if (keyboardScrollTimerRef.current) {
+        clearTimeout(keyboardScrollTimerRef.current);
+        keyboardScrollTimerRef.current = null;
+      }
       setIsKeyboardVisible(false);
+      flushDraftRef.current();
+      setEditingSyncPaused(false);
     });
 
     return () => {
       showSub.remove();
       hideSub.remove();
     };
-  }, []);
+  }, [ensureFocusedRowVisible, pauseEditingSync, setEditingSyncPaused]);
 
   const scheduleDraftSave = useCallback(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
-      flushDraft();
+      flushDraftRef.current();
     }, 220);
-  }, [flushDraft]);
+  }, []);
 
   const handleTitleChange = useCallback(
     (nextTitle: string) => {
@@ -285,6 +386,16 @@ function NoteEditorSession({
     },
     [scheduleDraftSave]
   );
+
+  const handleTitleFocus = useCallback(() => {
+    isTitleFocusedRef.current = true;
+    pauseEditingSync();
+  }, [pauseEditingSync]);
+
+  const handleTitleBlur = useCallback(() => {
+    isTitleFocusedRef.current = false;
+    scheduleResumeEditingSync();
+  }, [scheduleResumeEditingSync]);
 
   const handleBlocksChange = useCallback(
     (nextBlocks: RichTextBlock[]) => {
@@ -304,6 +415,27 @@ function NoteEditorSession({
       scheduleDraftSave();
     },
     [scheduleDraftSave]
+  );
+
+  const handleChecklistRowFocus = useCallback(
+    (itemId: string, rowY: number, rowHeight: number) => {
+      focusedChecklistRowRef.current = { itemId, rowY, rowHeight };
+      pauseEditingSync();
+      requestAnimationFrame(() => {
+        ensureFocusedRowVisible();
+      });
+    },
+    [ensureFocusedRowVisible, pauseEditingSync]
+  );
+
+  const handleChecklistRowBlur = useCallback(
+    (itemId: string) => {
+      if (focusedChecklistRowRef.current?.itemId === itemId) {
+        focusedChecklistRowRef.current = null;
+      }
+      scheduleResumeEditingSync();
+    },
+    [scheduleResumeEditingSync]
   );
 
   const handleChecklistDragStateChange = useCallback(
@@ -724,15 +856,36 @@ function NoteEditorSession({
 
           {/* Main Scrollable Editor Body */}
           <ScrollView
+            ref={scrollViewRef}
             className="flex-1"
             scrollEnabled={!isDraggingChecklist}
             keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              scrollYRef.current = e.nativeEvent.contentOffset.y;
+            }}
+            onLayout={(e) => {
+              const prevHeight = scrollViewportHeightRef.current;
+              const nextHeight = e.nativeEvent.layout.height;
+              scrollViewportHeightRef.current = nextHeight;
+              if (
+                prevHeight > 0 &&
+                nextHeight < prevHeight - 40 &&
+                focusedChecklistRowRef.current
+              ) {
+                requestAnimationFrame(() => {
+                  ensureFocusedRowVisible();
+                });
+              }
+            }}
             contentContainerClassName="px-4 py-3 gap-3"
           >
             {/* Title Input */}
             <TextInput
               value={draftTitle}
               editable={editable}
+              onFocus={handleTitleFocus}
+              onBlur={handleTitleBlur}
               onChangeText={handleTitleChange}
               placeholder="Title"
               placeholderTextColor={colors.mutedForeground}
@@ -743,13 +896,21 @@ function NoteEditorSession({
 
             {/* Content Area: Option A Offline WebView WYSIWYG vs. Keep Checklist */}
             {isChecklist ? (
-              <NoteChecklistEditor
-                key={note.id}
-                items={draftChecklist}
-                editable={editable}
-                onChangeItems={handleChecklistChange}
-                onDragStateChange={handleChecklistDragStateChange}
-              />
+              <View
+                onLayout={(e) => {
+                  checklistOffsetYRef.current = e.nativeEvent.layout.y;
+                }}
+              >
+                <NoteChecklistEditor
+                  key={note.id}
+                  items={draftChecklist}
+                  editable={editable}
+                  onChangeItems={handleChecklistChange}
+                  onDragStateChange={handleChecklistDragStateChange}
+                  onRowFocus={handleChecklistRowFocus}
+                  onRowBlur={handleChecklistRowBlur}
+                />
+              </View>
             ) : (
               <NoteRichTextEditor
                 key={note.id}

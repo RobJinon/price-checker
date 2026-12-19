@@ -119,6 +119,7 @@ type NotesContextValue = {
   syncNow: () => Promise<boolean>;
   refreshPendingInvites: () => Promise<void>;
   setDragSyncPaused: (paused: boolean) => void;
+  setEditingSyncPaused: (paused: boolean) => void;
 
   // Live Collaboration (Approved Accounts Only)
   inviteCollaboratorByEmail: (
@@ -180,6 +181,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [outboxRevision, setOutboxRevision] = useState(0);
   const [isDragSyncPaused, setIsDragSyncPaused] = useState(false);
+  const [isEditingSyncPaused, setIsEditingSyncPaused] = useState(false);
   const [activeOpenNoteId, setActiveOpenNoteId] = useState<string | null>(null);
   const [resetToAllRequestId, setResetToAllRequestId] = useState(0);
 
@@ -339,7 +341,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     isHydrated,
     outboxCount: snapshot.outbox.length,
     outboxRevision,
-    isSyncPaused: isDragSyncPaused,
+    isSyncPaused: isDragSyncPaused || isEditingSyncPaused,
     lastNoteInviteEventAt,
     getSnapshot,
     applySyncedSnapshot,
@@ -1337,6 +1339,7 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
       syncNow,
       refreshPendingInvites,
       setDragSyncPaused: setIsDragSyncPaused,
+      setEditingSyncPaused: setIsEditingSyncPaused,
       inviteCollaboratorByEmail,
       updateCollaboratorPermission,
       removeCollaborator,

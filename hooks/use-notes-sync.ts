@@ -141,6 +141,8 @@ export function useNotesSync({
   const syncChannelRef = useRef<RealtimeChannel | null>(null);
   const presenceChannelsRef = useRef<Set<RealtimeChannel>>(new Set());
   const realtimeDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recentLocalNotePushesRef = useRef<Map<string, number>>(new Map());
+  const recentLocalLabelPushesRef = useRef<Map<string, number>>(new Map());
 
   // Monitor network connectivity via NetInfo
   useEffect(() => {
@@ -344,11 +346,25 @@ export function useNotesSync({
       });
 
       const failedOps: NoteOutboxOperation[] = [];
+      const justPushedNoteIds = new Set<string>();
       let firstPushError: string | null = null;
 
       for (const op of orderedOutbox) {
         try {
+          if (op.kind === 'upsert_note' || op.kind === 'update_collab_prefs') {
+            recentLocalNotePushesRef.current.set(op.noteId, Date.now());
+          } else if (op.kind === 'upsert_label') {
+            recentLocalLabelPushesRef.current.set(op.labelId, Date.now());
+          }
           await pushSingleOutboxOp(op, currentSnapshot, user.id);
+          if (op.kind === 'upsert_note') {
+            justPushedNoteIds.add(op.noteId);
+            recentLocalNotePushesRef.current.set(op.noteId, Date.now());
+          } else if (op.kind === 'update_collab_prefs') {
+            recentLocalNotePushesRef.current.set(op.noteId, Date.now());
+          } else if (op.kind === 'upsert_label') {
+            recentLocalLabelPushesRef.current.set(op.labelId, Date.now());
+          }
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           console.warn('[NotesSync] Outbox op failed:', op.kind, message);
@@ -535,9 +551,14 @@ export function useNotesSync({
         const localNote = localNotesById.get(row.id);
 
         if (localNote && pendingNoteUpsertIds.has(row.id)) {
-          // Preserve unpushed local edits; merge checklists per-item if both are checklists
+          // Only merge against remote when remote isn't merely our own push from this sync cycle.
+          // Otherwise, newly deleted or reordered local items could be resurrected/reverted mid-flight.
+          const isOwnJustPushedEcho =
+            justPushedNoteIds.has(row.id) && remoteNote.updatedBy === user.id;
           const mergedChecklist =
-            localNote.mode === 'checklist' && remoteNote.mode === 'checklist'
+            !isOwnJustPushedEcho &&
+            localNote.mode === 'checklist' &&
+            remoteNote.mode === 'checklist'
               ? mergeChecklistItems(localNote.checklist, remoteNote.checklist)
               : localNote.checklist;
 
@@ -619,10 +640,14 @@ export function useNotesSync({
       syncInFlightRef.current = false;
       setIsSyncing(false);
 
-      if (pendingResyncRef.current) {
+      if (pendingResyncRef.current && !isSyncPausedRef.current) {
         pendingResyncRef.current = false;
         setTimeout(() => {
-          void syncNow();
+          if (!isSyncPausedRef.current) {
+            void syncNow();
+          } else {
+            pendingResyncRef.current = true;
+          }
         }, 250);
       }
     }
@@ -701,6 +726,8 @@ export function useNotesSync({
       return;
     }
 
+    const SELF_ECHO_WINDOW_MS = 5000;
+
     const scheduleRealtimePull = () => {
       if (isSyncPausedRef.current) {
         pendingResyncRef.current = true;
@@ -718,12 +745,47 @@ export function useNotesSync({
       }, 450);
     };
 
+    const handleNoteRealtimeChange = (payload: {
+      eventType?: string;
+      new?: Record<string, unknown>;
+    }) => {
+      if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+        const rowId = typeof payload.new?.id === 'string' ? payload.new.id : null;
+        const updatedBy =
+          typeof payload.new?.updated_by === 'string' ? payload.new.updated_by : null;
+        if (rowId && updatedBy === user.id) {
+          const pushedAt = recentLocalNotePushesRef.current.get(rowId) ?? 0;
+          if (Date.now() - pushedAt < SELF_ECHO_WINDOW_MS) {
+            return;
+          }
+        }
+      }
+      scheduleRealtimePull();
+    };
+
+    const handleLabelRealtimeChange = (payload: {
+      eventType?: string;
+      new?: Record<string, unknown>;
+    }) => {
+      if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+        const labelId = typeof payload.new?.id === 'string' ? payload.new.id : null;
+        const rowUserId = typeof payload.new?.user_id === 'string' ? payload.new.user_id : null;
+        if (labelId && rowUserId === user.id) {
+          const pushedAt = recentLocalLabelPushesRef.current.get(labelId) ?? 0;
+          if (Date.now() - pushedAt < SELF_ECHO_WINDOW_MS) {
+            return;
+          }
+        }
+      }
+      scheduleRealtimePull();
+    };
+
     const channel = supabase
       .channel(`notes-sync-${user.id}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_notes' },
-        scheduleRealtimePull
+        handleNoteRealtimeChange
       )
       .on(
         'postgres_changes',
@@ -733,7 +795,7 @@ export function useNotesSync({
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_note_labels' },
-        scheduleRealtimePull
+        handleLabelRealtimeChange
       )
       .subscribe();
 
